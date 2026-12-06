@@ -9,10 +9,12 @@ applicability range or a violated applicability constraint as
 ``OutsideApplicability`` (``constraint_range`` names the quantity it bounds), an
 unreferenced formula as ``UnreferencedFormula``; ``checked_outputs`` refuses a result
 the formula must not return (``calculation_error``) and records the version. Nogat's
-generated tests of a spec run on the toy's ``toy_ratio``.
+generated tests of a spec run on the toy's ``toy_ratio`` through
+:func:`nogat_core.testing.formulas.as_standard`.
 
-Ported from Hydrolog's ``tests/contract/test_formulas.py``, the formula notices of its
-``tests/unit/test_notices.py`` and its ``tests/unit/_formula_checks.py``.
+Ported from Hydrolog's ``tests/contract/test_formulas.py`` and the formula notices of
+its ``tests/unit/test_notices.py``; its ``tests/unit/_formula_checks.py`` is now
+:mod:`nogat_core.testing.formulas`.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from __future__ import annotations
 import math
 import sys
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -67,6 +69,7 @@ from nogat_core.nogat_formulas import (
     type_cases,
 )
 from nogat_core.schemas import validator
+from nogat_core.testing.formulas import as_standard
 from tests.toy import TOOL
 from tests.toy.formulas import RATIO, ratio
 
@@ -220,45 +223,6 @@ class TestSpecs:
 
 
 # --- Nogat's generated tests of a spec ------------------------------------------------
-
-
-class _Applicability(UserWarning):
-    """The notice ``outside_applicability`` as Nogat's reference module reads it."""
-
-    code = "outside_applicability"
-
-    def __init__(self, details: Mapping[str, object]) -> None:
-        super().__init__(f"outside_applicability: {dict(details)}")
-        self.details = dict(details)
-
-
-def as_standard(function: Callable[..., object]) -> Callable[..., object]:
-    """Return ``function`` with its ``OutsideApplicability`` read as the standard's.
-
-    The reference module reads ``details.variable`` of an input outside its range, or
-    ``details.constraint`` of a violated constraint; the framework's warning names
-    the input ``parameter``. Every other warning is issued as it was.
-    """
-
-    def call(**inputs: object) -> object:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            result = function(**inputs)
-        for item in caught:
-            message = item.message
-            if isinstance(message, OutsideApplicability) and message.details:
-                details = dict(message.details)
-                if details.get("constraint") is None:
-                    details = {"variable": details["parameter"], **details}
-                warnings.warn(_Applicability(details), stacklevel=2)
-            else:
-                warnings.warn_explicit(
-                    message, item.category, item.filename, item.lineno
-                )
-        return result
-
-    call.__qualname__ = getattr(function, "__qualname__", "call")
-    return call
 
 
 RATIO_STANDARD = as_standard(ratio)
