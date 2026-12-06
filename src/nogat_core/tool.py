@@ -241,7 +241,7 @@ class Tool:
         if cached is None:
             cached = self._collect()
             self._cache["commands"] = cached
-        return cached  # type: ignore[no-any-return]
+        return cached
 
     def _collect(self) -> tuple[Command, ...]:
         from nogat_core.catalog.groups import collect_commands
@@ -272,7 +272,7 @@ class Tool:
         if table is None:
             table = RangeTable(self.ranges)
             self._cache["ranges"] = table
-        return table  # type: ignore[no-any-return]
+        return table
 
     def typical_range(self, method: str, parameter: str) -> TypicalRange:
         """Return a typical range of the tool's table.

@@ -301,7 +301,9 @@ def credentials(
         blank; never the value.
     """
     source = os.environ if environ is None else environ
-    return [{"name": name, "present": bool(source.get(name, "").strip())} for name in names]
+    return [
+        {"name": name, "present": bool(source.get(name, "").strip())} for name in names
+    ]
 
 
 def secret(

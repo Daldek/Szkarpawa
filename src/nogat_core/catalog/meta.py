@@ -187,7 +187,11 @@ def commands(tool: str) -> tuple[Command, ...]:
             one_of=(("input_file",), ("calls",)),
             examples=(
                 {"calls": list(_EXAMPLE_CALLS)},
-                {"calls": list(_EXAMPLE_CALLS), "output": "results.jsonl", "check": True},
+                {
+                    "calls": list(_EXAMPLE_CALLS),
+                    "output": "results.jsonl",
+                    "check": True,
+                },
             ),
             result_schema=f"{tool}-commands-batch/1",
             cardinality="bounded",
@@ -196,8 +200,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "`items`.",
                 "Paths of a line are relative to `input_file`; the path policy "
                 "applies.",
-                "A call that writes a file or goes online is refused "
-                "(`not_in_batch`).",
+                "A call that writes a file or goes online is refused (`not_in_batch`).",
                 "Run with `check` before writing a file.",
             ),
             rules_pl=(
@@ -277,7 +280,9 @@ def commands(tool: str) -> tuple[Command, ...]:
         Command(
             name="commands schema",
             operation_id=operation_id_of(tool, "commands schema"),
-            summary="Return options, result and rules of one command or a catalog page.",
+            summary=(
+                "Return options, result and rules of one command or a catalog page."
+            ),
             summary_pl=(
                 "Zwróć opcje, wynik i zasady jednej komendy albo strony katalogu."
             ),
@@ -1009,9 +1014,11 @@ def commands_batch(
     def run_all() -> Iterator[tuple[dict[str, Any], str]]:
         _progress.report(0, total)
         for number, item in enumerate(listed, start=1):
-            document, line, failure, outcome = _run_line(
-                tool, item, number, origin, allowed
-            )
+            # a call's own progress is not the batch's: the runner sees calls done
+            with _progress.reporting(None):
+                document, line, failure, outcome = _run_line(
+                    tool, item, number, origin, allowed
+                )
             items.append(outcome)
             if failure is not None:
                 failed.append(failure)

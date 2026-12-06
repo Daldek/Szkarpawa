@@ -65,7 +65,11 @@ def read_text(path: str | os.PathLike[str]) -> str:
     except UnicodeDecodeError as exc:
         raise InputDataError(
             f"{resolved}: not valid UTF-8 text (byte {exc.start})",
-            details={"path": str(resolved), "reason": "encoding", "position": exc.start},
+            details={
+                "path": str(resolved),
+                "reason": "encoding",
+                "position": exc.start,
+            },
             hint="Save the file as UTF-8 (with or without BOM).",
         ) from exc
     except OSError as exc:

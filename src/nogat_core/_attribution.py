@@ -91,7 +91,7 @@ def _union(*groups: Iterable[str]) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Attribution:
-    """Provider lines carried verbatim: each once, in the order first given.
+    r"""Provider lines carried verbatim: each once, in the order first given.
 
     The type of a tool that does not recognise its providers' lines; its
     :meth:`from_lines` is the default ``attribution`` of a :class:`~nogat_core.Tool`.
@@ -106,7 +106,7 @@ class Attribution:
     Examples
     --------
     >>> first = Attribution.from_lines(["A", "B"], ["Regulamin x: https://x"])
-    >>> (first | Attribution.from_lines(["B\\nC"])).lines
+    >>> (first | Attribution.from_lines(["B\nC"])).lines
     ('A', 'B', 'C')
     """
 
@@ -213,7 +213,9 @@ _ACTIVE: contextvars.ContextVar[Collector | None] = contextvars.ContextVar(
 
 
 @contextlib.contextmanager
-def collecting(kind: AttributionFactory = Attribution.from_lines) -> Iterator[Collector]:
+def collecting(
+    kind: AttributionFactory = Attribution.from_lines,
+) -> Iterator[Collector]:
     """Collect the lines that are cited inside the block.
 
     :func:`~nogat_core.run_command` opens it around each operation with the tool's

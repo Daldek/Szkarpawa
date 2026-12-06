@@ -152,7 +152,9 @@ class RangeTable(Mapping[tuple[str, str], TypicalRange]):
         for entry in self._ranges:
             key = (entry.method, entry.parameter)
             if key in self._by_key:
-                raise ValueError(f"typical range {entry.method}.{entry.parameter} twice")
+                raise ValueError(
+                    f"typical range {entry.method}.{entry.parameter} twice"
+                )
             self._by_key[key] = entry
 
     def __getitem__(self, key: tuple[str, str]) -> TypicalRange:

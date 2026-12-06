@@ -342,7 +342,9 @@ def capture_warnings(
     >>> import warnings
     >>> from nogat_core import UnreferencedFormula
     >>> with capture_warnings() as notices:
-    ...     warnings.warn(UnreferencedFormula(formula="f", title="F", formula_version=1))
+    ...     warnings.warn(
+    ...         UnreferencedFormula(formula="f", title="F", formula_version=1)
+    ...     )
     ...     warnings.warn("an observation of another library", UserWarning)
     >>> [n.code for n in notices]
     ['unreferenced_formula', 'user_warning']
@@ -621,7 +623,6 @@ class CommandResult:
             If the result holds an object that has no JSON form, or is not a
             document (a mapping).
         """
-
         document = to_jsonable(self.result)
         if not isinstance(document, dict):
             raise TypeError(

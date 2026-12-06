@@ -81,8 +81,7 @@ def commands(tool: str) -> tuple[Command, ...]:
             example_results=(
                 {
                     "credentials": [
-                        {"name": name, "present": False}
-                        for name in api_key_names(tool)
+                        {"name": name, "present": False} for name in api_key_names(tool)
                     ],
                     "store": None,
                 },
@@ -104,9 +103,9 @@ class ConfigShow(JsonResultMixin):
     config_file : dict
         ``path`` of ``nogat.toml`` and whether it ``exists``.
     credentials : list of dict
-        Each credential variable the tool reads (its own ``Tool.credentials``, then
-        ``<TOOL>_API_KEY`` and ``<TOOL>_API_KEY_FILE`` of its server) with ``name`` and
-        ``present``; never its value.
+        Each credential variable the tool reads (``<TOOL>_API_KEY`` and
+        ``<TOOL>_API_KEY_FILE`` of its server, then its own ``Tool.credentials``) with
+        ``name`` and ``present``; never its value.
     store : dict or None
         The store root with its source and size; ``None``: the tool writes no store.
     """
@@ -143,5 +142,5 @@ def config_show() -> ConfigShow:
     return ConfigShow(
         settings=[resolve_setting(key, tool=tool.name).to_dict() for key in KEYS],
         config_file={"path": str(path), "exists": path.is_file()},
-        credentials=credentials((*tool.credentials, *api_key_names(tool.name))),
+        credentials=credentials((*api_key_names(tool.name), *tool.credentials)),
     )

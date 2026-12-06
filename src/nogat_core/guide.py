@@ -320,7 +320,9 @@ class _Blocks:
         declared = {code for c in self.tool.commands() for code in c.errors}
         missing = sorted(declared - set(advice))
         if missing:
-            raise ValueError(f"The guide has no description of the error codes {missing}")
+            raise ValueError(
+                f"The guide has no description of the error codes {missing}"
+            )
         unknown = sorted(set(advice) - set(ERROR_CODES))
         if unknown:
             raise ValueError(f"The guide describes unknown error codes {unknown}")
@@ -328,7 +330,11 @@ class _Blocks:
 
     def errors(self) -> str:
         rows = [
-            (_code(code), str(ERROR_CODES[code].exit_code), self.guide.error_advice[code])
+            (
+                _code(code),
+                str(ERROR_CODES[code].exit_code),
+                self.guide.error_advice[code],
+            )
             for code in self._codes()
         ]
         return _table(("Code", "Exit", "What to do"), rows)
@@ -510,6 +516,4 @@ def agent_guide(tool: Tool, format: GuideFormat) -> str:
     """
     options = tool.validate_command("commands guide", {"format": format})
     guide = cast(GuideFormat, options["format"])
-    return "".join(
-        _render(tool, _template(_guide(tool), guide), _Blocks(tool).table())
-    )
+    return "".join(_render(tool, _template(_guide(tool), guide), _Blocks(tool).table()))

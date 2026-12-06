@@ -157,9 +157,7 @@ def resolve_command(
         if key in (command.name, command.operation_id):
             return command, None
         if key in command.deprecated_names:
-            return command, tool.notices.deprecated(
-                key, command.name, tool.removed_in
-            )
+            return command, tool.notices.deprecated(key, command.name, tool.removed_in)
         if key in command.deprecated_operation_ids:
             return command, tool.notices.deprecated(
                 key, command.operation_id, tool.removed_in

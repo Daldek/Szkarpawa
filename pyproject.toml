@@ -85,6 +85,9 @@ dev = [
     "jsonschema>=4.18",
     # Starlette's TestClient (tests/integration/server), which uses httpx2.
     "httpx2>=2.16,<3",
+    # The property tests that nogat_formulas.py generates from a formula's spec
+    # (Nogat CMP-6.5, CMP-6.9), as in the tools.
+    "hypothesis>=6.170.15",
 ]
 
 [tool.ruff]

@@ -162,7 +162,7 @@ class NogatCoreWarning(UserWarning):
     >>> again = UnreferencedFormula(str(warning))
     >>> str(again) == str(warning), again.details
     (True, {})
-    """
+    """  # noqa: E501
 
     level: ClassVar[Literal["info", "warning"]] = "warning"
     template: ClassVar[str] = ""
@@ -228,9 +228,7 @@ class NogatCoreWarning(UserWarning):
         return (_restore, (type(self), self.details))
 
 
-def _restore(
-    kind: type[NogatCoreWarning], details: dict[str, Any]
-) -> NogatCoreWarning:
+def _restore(kind: type[NogatCoreWarning], details: dict[str, Any]) -> NogatCoreWarning:
     """Make a warning of ``kind`` from its details (see ``__reduce__``)."""
     return kind(**details)
 
