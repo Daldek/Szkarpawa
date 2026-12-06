@@ -14,7 +14,9 @@ from nogat_core.nogat_formulas import (
     Output,
     Properties,
     Range,
+    Scaling,
     Source,
+    Tolerance,
     Variable,
 )
 
@@ -54,7 +56,17 @@ RATIO = FormulaSpec(
     validation="none",
     formula_version=3,
     status="unreferenced",
-    properties=Properties(units="unit_specific"),
+    properties=Properties(
+        units="homogeneous",
+        scalings=(
+            Scaling(
+                name="both",
+                inputs={"numerator": 1, "denominator": 1},
+                outputs={"ratio": 0},
+                tolerance=Tolerance(rel=1e-12, reason="one division"),
+            ),
+        ),
+    ),
     no_traps_reason="a toy formula of the tests",
 )
 """The spec of :func:`ratio`; its ``formula_version`` 3 shows in the envelope."""
