@@ -174,7 +174,11 @@ def _form(option: Option, value: object) -> Any:
 
 
 def _given_options(command: Command, options: object) -> dict[str, Any]:
-    """Return the given options of a call in catalog order, each of its type."""
+    """Return the given options of a call in catalog order, each of its type.
+
+    A former name of an option is written as the current one, so the line is the
+    canonical form of the call (the run gives the notice ``deprecated``).
+    """
     if options is None:
         return {}
     if not isinstance(options, Mapping):
@@ -183,6 +187,7 @@ def _given_options(command: Command, options: object) -> dict[str, Any]:
             f"got {type(options).__name__}",
             details={"option": "options", "reason": "type", "expected": "object"},
         )
+    options, _ = command.current_options(options)
     known = [option.name for option in command.options]
     for key in options:
         if key not in known:

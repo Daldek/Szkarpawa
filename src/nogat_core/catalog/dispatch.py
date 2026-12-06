@@ -266,39 +266,6 @@ def validate_command(
     return _validated(tool, _resolve(tool, name), options)[0]
 
 
-def _renamed_options(
-    tool: Tool, command: Command, given_options: Mapping[str, object]
-) -> tuple[dict[str, object], list[Notice]]:
-    """Return the options under their current names, with a notice per former name."""
-    renamed = dict(given_options)
-    notices: list[Notice] = []
-    for option in command.options:
-        for old in option.deprecated_names:
-            if old not in renamed:
-                continue
-            value = renamed.pop(old)
-            if value is None:
-                continue
-            current = renamed.get(option.name)
-            if current is not None and option.normalize(current) != option.normalize(
-                value
-            ):
-                raise InvalidParameterError(
-                    f"Options {old!r} and {option.name!r} of command "
-                    f"{command.name!r} give different values; {old!r} is the "
-                    f"deprecated name of {option.name!r}",
-                    details={
-                        "option": old,
-                        "reason": "conflict",
-                        "replacement": option.name,
-                    },
-                    hint=f"Give only {option.name!r}.",
-                )
-            renamed[option.name] = value
-            notices.append(tool.notices.deprecated(old, option.name, tool.removed_in))
-    return renamed, notices
-
-
 def _validated(
     tool: Tool, command: Command, options: Mapping[str, object] | None
 ) -> tuple[dict[str, Any], list[Notice]]:
@@ -310,7 +277,10 @@ def _validated(
             f"got {type(given_options).__name__}",
             details={"option": "options", "reason": "type", "expected": "object"},
         )
-    given_options, notices = _renamed_options(tool, command, given_options)
+    given_options, former = command.current_options(given_options)
+    notices = [
+        tool.notices.deprecated(old, new, tool.removed_in) for old, new in former
+    ]
     known = [option.name for option in command.options]
     for key in given_options:
         if key not in known:

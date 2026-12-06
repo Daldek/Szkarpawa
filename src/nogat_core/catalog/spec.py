@@ -1242,6 +1242,74 @@ class Command:
                 return option
         raise KeyError(name)
 
+    def current_options(
+        self, options: Mapping[str, object]
+    ) -> tuple[dict[str, object], tuple[tuple[str, str], ...]]:
+        """Return the options under their current names and the former names used.
+
+        A value given under a former name of an option (:attr:`Option.deprecated_names`,
+        Nogat ECO-101) is the option's value; given under both names, the two values
+        must be equal. Other keys are kept as given.
+
+        Parameters
+        ----------
+        options : Mapping
+            Option values by name, current or former.
+
+        Returns
+        -------
+        dict
+            The options under their current names.
+        tuple of (str, str)
+            Each former name used, with the current name that replaces it.
+
+        Raises
+        ------
+        InvalidParameterError
+            If a former and the current name give different values
+            (``details.reason`` ``conflict``, ``details.option`` the former name,
+            ``details.replacement`` the current one).
+
+        Examples
+        --------
+        >>> b = Option("b", "number", "B.", "B.", deprecated_names=("addend",))
+        >>> command = Command(
+        ...     name="calc add", operation_id="toy_calc_add", summary="Add.",
+        ...     summary_pl="Dodaj.", description="Add.", description_pl="Dodaj.",
+        ...     function="toy.add", result_schema="toy-calc-add/1", options=(b,),
+        ...     examples=({"b": 1},), example_results=({},),
+        ... )
+        >>> command.current_options({"addend": 2})
+        ({'b': 2}, (('addend', 'b'),))
+        """
+        renamed = dict(options)
+        former: list[tuple[str, str]] = []
+        for option in self.options:
+            for old in option.deprecated_names:
+                if old not in renamed:
+                    continue
+                value = renamed.pop(old)
+                if value is None:
+                    continue
+                current = renamed.get(option.name)
+                if current is not None and option.normalize(
+                    current
+                ) != option.normalize(value):
+                    raise InvalidParameterError(
+                        f"Options {old!r} and {option.name!r} of command "
+                        f"{self.name!r} give different values; {old!r} is the "
+                        f"deprecated name of {option.name!r}",
+                        details={
+                            "option": old,
+                            "reason": "conflict",
+                            "replacement": option.name,
+                        },
+                        hint=f"Give only {option.name!r}.",
+                    )
+                renamed[option.name] = value
+                former.append((old, option.name))
+        return renamed, tuple(former)
+
     def summarize(self, lang: Lang = "en") -> str:
         """Return the one-line summary in ``lang``."""
         return self.summary_pl if lang == "pl" else self.summary
