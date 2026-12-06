@@ -1,0 +1,151 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nogat-core"
+dynamic = ["version"]
+description = "Framework of the Nogat computation tools: a command catalog turned into a Python API, CLI, REST server and MCP server, with one result envelope, error registry, notices, formula specs and computation versions."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [
+    {name = "Piotr de Bever", email = "git@debever.pl"}
+]
+keywords = [
+    "command-catalog",
+    "cli",
+    "mcp",
+    "rest-api",
+    "agents",
+    "computation",
+    "formula-specs",
+    "nogat",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.24",
+    "platformdirs>=4.0",
+]
+
+[project.optional-dependencies]
+# Capped below 3 (DEV-6.4): the MCP server is written against the low-level Server
+# API of MCP SDK v2, which implements MCP specification 2026-07-28; a major release
+# may break it. The "all" extra repeats the requirement.
+mcp = [
+    "mcp>=2.3,<3",
+]
+# The REST server of a tool's catalog (`<tool> server`): Starlette's routing, served by
+# uvicorn. The "all" extra repeats it.
+server = [
+    "starlette>=1.10,<2",
+    "uvicorn>=0.54,<1",
+]
+all = [
+    "mcp>=2.3,<3",
+    "starlette>=1.10,<2",
+    "uvicorn>=0.54,<1",
+]
+
+[project.urls]
+Homepage = "https://github.com/Daldek/NogatCore"
+Source = "https://github.com/Daldek/NogatCore.git"
+Documentation = "https://github.com/Daldek/NogatCore/blob/main/README.md"
+Changelog = "https://github.com/Daldek/NogatCore/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Daldek/NogatCore/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["nogat_core*"]
+
+[tool.setuptools.package-data]
+nogat_core = ["py.typed", "schemas/nogat/*.json", "schemas/nogat/README.md"]
+
+[tool.setuptools.dynamic]
+version = {attr = "nogat_core.__version__"}
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "jsonschema>=4.18",
+    # Starlette's TestClient (tests/integration/server), which uses httpx2.
+    "httpx2>=2.16,<3",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+# Local Claude Code settings (also in .gitignore); Markdown code blocks are
+# documentation examples.
+extend-exclude = [".claude", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+exclude = ['^\.claude/']
+
+[[tool.mypy.overrides]]
+# jsonschema ships neither a py.typed marker nor bundled stubs.
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Shortfall of the tests (DEV-7.3; a deviation listed in CLAUDE.md)
+module = ["tests", "tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_untyped_decorators = false
+disallow_any_generics = false
+warn_return_any = false
+check_untyped_defs = false
+warn_unused_ignores = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+# The default run and the gate exclude `live` (DEV-10.1); nogat-core has no test
+# that uses the network.
+addopts = "--strict-markers -m 'not live' --tb=short"
+markers = [
+    "live: real network services; none in this project",
+    "slow: more than ~10 s or Docker",
+    "db: needs a database (none in this project)",
+]
+
+[tool.coverage.run]
+source = ["nogat_core"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

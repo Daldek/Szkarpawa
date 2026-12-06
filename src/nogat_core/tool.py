@@ -1,0 +1,583 @@
+"""The declaration of a tool built on nogat-core: its name, catalog and texts.
+
+A computation tool (Hydrolog, Statystyk, Meteorolog, Oceanolog) declares itself once,
+as a module-level :class:`Tool`::
+
+    TOOL = Tool(
+        name="statystyk",
+        title="Statystyk",
+        version=__version__,
+        package="statystyk",
+        ref="statystyk.tool:TOOL",
+        summary="General statistics of a series: ...",
+        summary_pl="Statystyka ogólna szeregu: ...",
+        groups=("statystyk.catalog.trend", "statystyk.catalog.frequency"),
+        notices=FRAMEWORK_NOTICES.extended(OWN_NOTICES),
+    )
+
+The framework turns that declaration into every interface (AGI-1.1): the five
+functions of AGI-2.1 (:meth:`Tool.run_command` and the others), the command line
+(:func:`nogat_core.cli.main`), the MCP server (:mod:`nogat_core.mcp`), the REST server
+(:mod:`nogat_core.server`) and the agent guides (:mod:`nogat_core.guide`). The tool
+keeps its own prefix in every name it publishes: ``<tool>-result/1``, ``<tool>_``
+MCP tools and operation ids, ``<TOOL>_*`` environment variables, ``[<tool>]`` of
+``nogat.toml``; the routes are ``/api/v1/<group>/<verb>`` of its own server.
+
+Groups
+------
+A group is a module named in :attr:`Tool.groups` that exports ``COMMANDS``, a tuple
+of :class:`~nogat_core.Command` whose names share the first word, or a function
+``commands(tool: str)`` that returns them for a tool's name. The framework's own
+groups work the second way: ``config`` (``config show``, DEV-18.6) and ``commands``
+(``commands list|schema|guide|batch``, AGI-2.4, AGI-3.8). A tool lists them where
+they belong in its order (``"nogat_core.catalog.config"``,
+``"nogat_core.catalog.meta"``); the ones it does not list are appended, ``config``
+then ``commands``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from types import ModuleType
+from typing import TYPE_CHECKING, Any, Final
+
+from nogat_core._attribution import Attribution, AttributionFactory, AttributionLike
+from nogat_core._ranges import RangeTable, TypicalRange
+from nogat_core.catalog.notices import FRAMEWORK_NOTICES, NoticeRegistry
+from nogat_core.catalog.spec import TOOL_NAME, Command
+
+if TYPE_CHECKING:
+    import os
+
+    from nogat_core.catalog.document import Document
+    from nogat_core.catalog.envelope import CommandResult, Notice
+    from nogat_core.catalog.lines import ParsedCommand
+    from nogat_core.guide import Guide
+    from nogat_core.nogat_formulas import FormulaSpec, TierBSpec
+
+__all__ = ["CONFIG_GROUP", "META_GROUP", "Renderer", "Tool", "current_tool"]
+
+CONFIG_GROUP: Final = "nogat_core.catalog.config"
+"""The framework's group ``config``: ``config show`` (DEV-18.6)."""
+META_GROUP: Final = "nogat_core.catalog.meta"
+"""The framework's group ``commands``: ``commands list|schema|guide|batch``."""
+REQUIRED_COMMANDS: Final = ("commands list", "commands schema", "config show")
+"""Commands every catalog has (AGI-2.4, AGI-5.9, DEV-18.6)."""
+
+Renderer = Callable[[Mapping[str, Any], str], list[str]]
+"""Writes a result document of one schema as lines of human text.
+
+Called with the ``result`` of the envelope and the language (``"pl"`` or ``"en"``); the
+CLI prints the lines instead of its generic layout (:attr:`Tool.renderers`).
+"""
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class Tool:
+    """A tool built on nogat-core: its names, its catalog and its texts.
+
+    Parameters
+    ----------
+    name : str
+        Lower-case name, ``[a-z][a-z0-9]*`` (``"hydrolog"``): the program, the prefix
+        of every ``operation_id`` and document schema, ``<TOOL>_`` of its
+        environment variables and ``[<tool>]`` of ``nogat.toml``.
+    title : str
+        The name as people read it (``"Hydrolog"``).
+    version : str
+        Version of the tool's package (``version`` of every document).
+    package : str
+        Import name of the tool's package (``"hydrolog"``): the logger the command
+        line prints to standard error.
+    ref : str
+        Where the declaration is imported from, ``"<module>:<attribute>"``
+        (``"hydrolog.tool:TOOL"``): the REST server's worker processes import it.
+    summary, summary_pl : str
+        One sentence of what the tool does (English, Polish): the top of the help, of
+        the MCP instructions and of OpenAPI.
+    groups : tuple of str
+        The tool's group modules, in presentation order (see the module).
+    notices : NoticeRegistry, optional
+        Every notice code the tool emits; :data:`~nogat_core.FRAMEWORK_NOTICES`
+        extended with the tool's own.
+    ranges : tuple of TypicalRange, optional
+        The tool's table of typical ranges, which :class:`~nogat_core.RangeCheck`
+        declarations name.
+    formula_modules : tuple of str, optional
+        The modules whose ``SPECS`` (and ``TIER_B``) declare the tool's formulas
+        (Nogat CMP-2.1).
+    attribution : AttributionFactory, optional
+        Builds the provider lines of a product from the lines an input or option
+        carries (``from_lines``); by default :meth:`Attribution.from_lines`, which
+        keeps them verbatim. A tool that orders its providers' lines (DEV-20.4)
+        gives its own type's.
+    served_lines : AttributionLike or None, optional
+        The lines of the providers whose data the tool's server fetches itself, for
+        ``attribution`` and ``terms_notice`` of ``nogat-server/1``.
+    removed_in : str or None, optional
+        The version of the tool that removes the deprecated names of its commands and
+        options, named by the notice ``deprecated``; ``None`` names none.
+    credentials : tuple of str, optional
+        Environment variables of credentials besides the server's key
+        ``<TOOL>_API_KEY``, which ``config show`` reports as present or missing.
+    guide : Guide or None, optional
+        The templates and texts of the agent guides (``commands guide``).
+    renderers : Mapping of str to Renderer, optional
+        Human renderings of result documents by their schema, for the command line.
+    mcp_instructions : str, optional
+        English paragraphs of the MCP server's instructions that only the tool can
+        say (its provenance, its inputs); within the budget of DOC-1.7 with the rest.
+    batch_refused : tuple of str, optional
+        Commands that ``commands batch`` never runs, besides itself.
+
+    Raises
+    ------
+    ValueError
+        If ``name`` is not a tool's name or ``ref`` is not ``"<module>:<attribute>"``.
+
+    Examples
+    --------
+    >>> from nogat_core import Tool
+    >>> tool = Tool(
+    ...     name="toy", title="Toy", version="1.0.0", package="toy", ref="toy:TOOL",
+    ...     summary="A toy.", summary_pl="Zabawka.", groups=(),
+    ... )
+    >>> [command.name for command in tool.commands()]
+    ['config show', 'commands batch', 'commands guide', 'commands list', 'commands schema']
+    """  # noqa: E501
+
+    name: str
+    title: str
+    version: str
+    package: str
+    ref: str
+    summary: str
+    summary_pl: str
+    groups: tuple[str, ...]
+    notices: NoticeRegistry = field(default_factory=lambda: FRAMEWORK_NOTICES)
+    ranges: tuple[TypicalRange, ...] = ()
+    formula_modules: tuple[str, ...] = ()
+    attribution: AttributionFactory = Attribution.from_lines
+    served_lines: AttributionLike | None = None
+    removed_in: str | None = None
+    credentials: tuple[str, ...] = ()
+    guide: Guide | None = None
+    renderers: Mapping[str, Renderer] = field(default_factory=dict)
+    mcp_instructions: str = ""
+    batch_refused: tuple[str, ...] = ()
+    _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        """Check the names of the declaration."""
+        if not isinstance(self.name, str) or not TOOL_NAME.fullmatch(self.name):
+            raise ValueError(f"Tool name {self.name!r} must match [a-z][a-z0-9]*")
+        module, _, attribute = str(self.ref).partition(":")
+        if not module or not attribute.isidentifier():
+            raise ValueError(f"Tool ref {self.ref!r} must be '<module>:<attribute>'")
+        if not isinstance(self.groups, tuple):
+            raise ValueError("Tool groups must be a tuple of module names")
+
+    # --- names --------------------------------------------------------------------
+
+    @property
+    def env_prefix(self) -> str:
+        """str: prefix of the tool's environment variables (``"HYDROLOG_"``)."""
+        return f"{self.name.upper()}_"
+
+    def env(self, key: str) -> str:
+        """Return the tool's environment variable of a key (``HYDROLOG_LANG``).
+
+        Parameters
+        ----------
+        key : str
+            The key in lower or upper case (``"lang"``).
+
+        Returns
+        -------
+        str
+            ``<TOOL>_<KEY>`` (DEV-18.3).
+        """
+        return f"{self.env_prefix}{key.upper()}"
+
+    def schema(self, kind: str) -> str:
+        """Return the id of one of the tool's documents: ``<tool>-<kind>/1``.
+
+        Parameters
+        ----------
+        kind : str
+            The kind (``"result"``, ``"plan"``, ``"command-list"``).
+
+        Returns
+        -------
+        str
+            The schema id (AGI-4.1).
+        """
+        return f"{self.name}-{kind}/1"
+
+    # --- catalog ------------------------------------------------------------------
+
+    def commands(self) -> tuple[Command, ...]:
+        """Return the catalog: every command, by group, then by name.
+
+        The groups are read once, at the first call (see the module for the order).
+
+        Returns
+        -------
+        tuple of Command
+            The commands.
+
+        Raises
+        ------
+        ValueError
+            If a group is malformed (``collect_commands``), a command's prefix is not
+            the tool's name, a typical range a command checks is not in
+            :attr:`ranges`, or a command of :data:`REQUIRED_COMMANDS` is missing.
+        """
+        cached = self._cache.get("commands")
+        if cached is None:
+            cached = self._collect()
+            self._cache["commands"] = cached
+        return cached  # type: ignore[no-any-return]
+
+    def _collect(self) -> tuple[Command, ...]:
+        from nogat_core.catalog.groups import collect_commands
+
+        modules = list(self.groups)
+        for framework in (CONFIG_GROUP, META_GROUP):
+            if framework not in modules:
+                modules.append(framework)
+        commands = collect_commands(modules, tool=self.name)
+        table = self.range_table
+        for command in commands:
+            for check in command.typical_ranges:
+                if (check.method, check.parameter) not in table:
+                    raise ValueError(
+                        f"Command {command.name!r}: no typical range "
+                        f"{check.method}.{check.parameter} in the tool's table"
+                    )
+        names = {command.name for command in commands}
+        missing = [name for name in REQUIRED_COMMANDS if name not in names]
+        if missing:
+            raise ValueError(f"Tool {self.name!r}: the catalog lacks {missing}")
+        return commands
+
+    @property
+    def range_table(self) -> RangeTable:
+        """RangeTable: :attr:`ranges` read by ``(method, parameter)``."""
+        table = self._cache.get("ranges")
+        if table is None:
+            table = RangeTable(self.ranges)
+            self._cache["ranges"] = table
+        return table  # type: ignore[no-any-return]
+
+    def typical_range(self, method: str, parameter: str) -> TypicalRange:
+        """Return a typical range of the tool's table.
+
+        Parameters
+        ----------
+        method, parameter : str
+            The key of the range.
+
+        Returns
+        -------
+        TypicalRange
+            The range.
+
+        Raises
+        ------
+        KeyError
+            If the table has no such range.
+        """
+        return self.range_table[method, parameter]
+
+    def get_command(self, name_or_operation_id: str) -> Command:
+        """Find a command by name or by ``operation_id`` (also a former one).
+
+        Parameters
+        ----------
+        name_or_operation_id : str
+            ``"tc kirpich"`` or ``"hydrolog_tc_kirpich"``.
+
+        Returns
+        -------
+        Command
+            The declaration.
+
+        Raises
+        ------
+        NotFoundError
+            If no command has this name; ``details.suggestions`` lists similar names.
+        """
+        from nogat_core.catalog.dispatch import get_command
+
+        return get_command(self, name_or_operation_id)
+
+    def list_commands(
+        self, *, limit: int | None = None, cursor: str | None = None
+    ) -> Document:
+        """List the catalog as a ``<tool>-command-list/1`` document (AGI-2.1).
+
+        Parameters
+        ----------
+        limit : int, optional
+            Commands per page; ``None`` (default) lists all.
+        cursor : str, optional
+            ``page.next_cursor`` of the previous page.
+
+        Returns
+        -------
+        Document
+            The command list.
+        """
+        from nogat_core.catalog.dispatch import list_commands
+
+        return list_commands(self, limit=limit, cursor=cursor)
+
+    def command_schema(self, command: str | Command) -> Document:
+        """Describe one command as a ``<tool>-commands/1`` document (AGI-2.1).
+
+        Parameters
+        ----------
+        command : str or Command
+            Command name, ``operation_id`` or declaration.
+
+        Returns
+        -------
+        Document
+            The catalog document holding that one command.
+        """
+        from nogat_core.catalog.dispatch import command_schema
+
+        return command_schema(self, command)
+
+    def validate_command(
+        self, command: str | Command, options: Mapping[str, object] | None = None
+    ) -> dict[str, Any]:
+        """Validate options against a command and fill the defaults (AGI-2.1).
+
+        Parameters
+        ----------
+        command : str or Command
+            Command name, ``operation_id`` or declaration.
+        options : Mapping, optional
+            Option values by name (JSON-native).
+
+        Returns
+        -------
+        dict
+            The normalized options in catalog order, with defaults.
+        """
+        from nogat_core.catalog.dispatch import validate_command
+
+        return validate_command(self, command, options)
+
+    def check_command(
+        self,
+        command: str | Command,
+        options: Mapping[str, object] | None = None,
+        *,
+        allowed_dirs: Sequence[str | os.PathLike[str]] | None = None,
+    ) -> CommandResult:
+        """Plan a writing command without effects (AGI-2.1).
+
+        Parameters
+        ----------
+        command : str or Command
+            Command name, ``operation_id`` or declaration.
+        options : Mapping, optional
+            Option values by name; ``check`` is added.
+        allowed_dirs : sequence of path, optional
+            As in :meth:`run_command`.
+
+        Returns
+        -------
+        CommandResult
+            The envelope of the plan (``<tool>-plan/1``).
+        """
+        from nogat_core.catalog.dispatch import check_command
+
+        return check_command(self, command, options, allowed_dirs=allowed_dirs)
+
+    def run_command(
+        self,
+        command: str | Command,
+        options: Mapping[str, object] | None = None,
+        *,
+        allowed_dirs: Sequence[str | os.PathLike[str]] | None = None,
+    ) -> CommandResult:
+        """Validate and run a command; return its ``<tool>-result/1`` envelope.
+
+        Parameters
+        ----------
+        command : str or Command
+            Command name, ``operation_id`` or declaration.
+        options : Mapping, optional
+            Option values by name (JSON-native).
+        allowed_dirs : sequence of path, optional
+            Directories every path option must stay inside; ``None`` allows any.
+
+        Returns
+        -------
+        CommandResult
+            The envelope.
+        """
+        from nogat_core.catalog.dispatch import run_command
+
+        return run_command(self, command, options, allowed_dirs=allowed_dirs)
+
+    def format_command(
+        self,
+        command: str | Command,
+        options: Mapping[str, object] | None = None,
+        *,
+        run: Mapping[str, object] | None = None,
+    ) -> str:
+        """Write a call as the tool's canonical command line (AGI-2.1).
+
+        Parameters
+        ----------
+        command : str or Command
+            Command name, ``operation_id`` or declaration.
+        options : Mapping, optional
+            Option values by name.
+        run : Mapping, optional
+            Run flags (``json``, ``lang``, ``verbose``, ``quiet``).
+
+        Returns
+        -------
+        str
+            ``<tool> <group> <verb> --option value ...``.
+        """
+        from nogat_core.catalog.lines import format_command
+
+        return format_command(self, command, options, run=run)
+
+    def parse_command(self, line: str) -> ParsedCommand:
+        """Read one of the tool's command lines (AGI-2.1).
+
+        Parameters
+        ----------
+        line : str
+            A line of the tool's program.
+
+        Returns
+        -------
+        ParsedCommand
+            The command, its options and its run flags.
+        """
+        from nogat_core.catalog.lines import parse_command
+
+        return parse_command(self, line)
+
+    def notice(self, code: str, /, **details: Any) -> Notice:
+        """Build a notice of one of the tool's codes (:attr:`notices`).
+
+        Parameters
+        ----------
+        code : str
+            A code of the registry that is not ``own_text``.
+        **details : Any
+            Exactly the detail keys of the code.
+
+        Returns
+        -------
+        Notice
+            The notice.
+        """
+        return self.notices.notice(code, **details)
+
+    # --- formulas -----------------------------------------------------------------
+
+    def formula_specs(self) -> tuple[FormulaSpec, ...]:
+        """Return the spec of every Tier A formula of the tool (CMP-2.1).
+
+        Returns
+        -------
+        tuple of FormulaSpec
+            In the order of :attr:`formula_modules`.
+        """
+        from nogat_core._formulas import specs
+
+        return specs(self.formula_modules)
+
+    def tier_b(self) -> tuple[TierBSpec, ...]:
+        """Return the Tier B formulas of the tool (CMP-2.2).
+
+        Returns
+        -------
+        tuple of TierBSpec
+            In the order of :attr:`formula_modules`.
+        """
+        from nogat_core._formulas import tier_b
+
+        return tier_b(self.formula_modules)
+
+
+def load_tool(ref: str) -> Tool:
+    """Import a tool's declaration from its ``"<module>:<attribute>"``.
+
+    Parameters
+    ----------
+    ref : str
+        :attr:`Tool.ref` (``"hydrolog.tool:TOOL"``).
+
+    Returns
+    -------
+    Tool
+        The declaration.
+
+    Raises
+    ------
+    TypeError
+        If the attribute is not a :class:`Tool`.
+    ImportError, AttributeError
+        If the module or the attribute does not exist.
+    """
+    module_name, _, attribute = ref.partition(":")
+    module: ModuleType = importlib.import_module(module_name)
+    found = getattr(module, attribute)
+    if not isinstance(found, Tool):
+        raise TypeError(f"{ref} is not a Tool but {type(found).__name__}")
+    return found
+
+
+_CURRENT: ContextVar[Tool | None] = ContextVar("nogat_core_tool", default=None)
+
+
+def current_tool() -> Tool | None:
+    """Return the tool whose command is running, ``None`` outside a run.
+
+    :meth:`Tool.run_command` sets it for the time of the operation, so the framework's
+    own operations (``commands list``, ``config show``...) know whose catalog to read.
+
+    Returns
+    -------
+    Tool or None
+        The tool of the innermost running command.
+    """
+    return _CURRENT.get()
+
+
+@contextlib.contextmanager
+def running(tool: Tool) -> Iterator[Tool]:
+    """Make ``tool`` the :func:`current_tool` inside the block.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool whose command runs.
+
+    Yields
+    ------
+    Tool
+        The same tool.
+    """
+    token = _CURRENT.set(tool)
+    try:
+        yield tool
+    finally:
+        _CURRENT.reset(token)

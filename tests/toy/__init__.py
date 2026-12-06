@@ -1,0 +1,71 @@
+"""A toy tool on nogat-core for the tests: every feature of the framework, no domain.
+
+The toy declares itself as a real tool does (:data:`TOOL`) and exposes the five
+functions of Nogat AGI-2.1 as its own public API. Its groups use every kind of option,
+a formula with a spec (``calc divide``, computation version 2), notices of its own and
+of a warning, typical ranges, a former command name and option name, a command that
+writes a file, one that reads a file with providers' lines, a long one (``slow
+count``), one that goes online (``net fetch``) and one that is not an agent tool
+(``view serve``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from nogat_core import Attribution, Tool
+from tests.toy.guide import GUIDE
+from tests.toy.registry import NOTICES, RANGES
+
+__version__ = "1.2.3"
+
+
+def _render_add(result: Mapping[str, Any], lang: str) -> list[str]:
+    """Write the sum of ``calc add`` as one line of text."""
+    label = "Suma" if lang == "pl" else "Sum"
+    return [f"{label}: {result['sum']:g}"]
+
+
+TOOL = Tool(
+    name="toy",
+    title="Toy",
+    version=__version__,
+    package="tests.toy",
+    ref="tests.toy:TOOL",
+    summary="A toy tool of the tests of nogat-core: arithmetic, files and slow runs.",
+    summary_pl=(
+        "Narzędzie-zabawka testów nogat-core: arytmetyka, pliki i powolne uruchomienia."
+    ),
+    groups=(
+        "tests.toy.calc",
+        "tests.toy.files",
+        "tests.toy.slow",
+        "tests.toy.net",
+        "nogat_core.catalog.config",
+        "tests.toy.view",
+        "nogat_core.catalog.meta",
+    ),
+    notices=NOTICES,
+    ranges=RANGES,
+    formula_modules=("tests.toy.formulas",),
+    served_lines=Attribution(
+        lines=("Źródło danych: dostawca zabawki testów",),
+        terms_notice=("Regulamin danych zabawki: https://example.org/terms",),
+    ),
+    removed_in="2.0.0",
+    credentials=("TOY_ADMIN_API_KEY", "TOY_ADMIN_API_KEY_FILE"),
+    guide=GUIDE,
+    renderers={"toy-calc-add/1": _render_add},
+    mcp_instructions="The toy tool computes nothing real; its provider is offline.",
+    batch_refused=("view serve",),
+)
+"""The toy tool."""
+
+run_command = TOOL.run_command
+check_command = TOOL.check_command
+validate_command = TOOL.validate_command
+list_commands = TOOL.list_commands
+command_schema = TOOL.command_schema
+format_command = TOOL.format_command
+parse_command = TOOL.parse_command
