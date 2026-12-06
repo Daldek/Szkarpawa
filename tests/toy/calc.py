@@ -14,7 +14,9 @@ COMMANDS: tuple[Command, ...] = (
         description_pl="Dodaje `a` i `b`. Do sumy; do średniej służy `calc mean`.",
         function="tests.toy.operations.calc_add",
         options=(
-            Option("a", "number", "The first number.", "Pierwsza liczba.", required=True),
+            Option(
+                "a", "number", "The first number.", "Pierwsza liczba.", required=True
+            ),
             Option(
                 "b",
                 "number",

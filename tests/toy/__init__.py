@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from nogat_core import Attribution, Tool
+from nogat_core import Attribution, CommandResult, Tool
 from tests.toy.guide import GUIDE
 from tests.toy.registry import NOTICES, RANGES
 
@@ -62,10 +62,23 @@ TOOL = Tool(
 )
 """The toy tool."""
 
-run_command = TOOL.run_command
-check_command = TOOL.check_command
-validate_command = TOOL.validate_command
+# The public functions of AGI-2.1: options as keyword arguments.
 list_commands = TOOL.list_commands
 command_schema = TOOL.command_schema
 format_command = TOOL.format_command
 parse_command = TOOL.parse_command
+
+
+def validate_command(command: str, **options: Any) -> dict[str, Any]:
+    """Validate the options of a command and fill its defaults (AGI-2.1)."""
+    return TOOL.validate_command(command, options)
+
+
+def check_command(command: str, **options: Any) -> CommandResult:
+    """Plan a command that writes, without effects (AGI-2.1)."""
+    return TOOL.check_command(command, options)
+
+
+def run_command(command: str, **options: Any) -> CommandResult:
+    """Run a command and return its envelope (AGI-2.1)."""
+    return TOOL.run_command(command, options)

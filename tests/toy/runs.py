@@ -63,7 +63,9 @@ NET: tuple[Command, ...] = (
             "wynik; jedyna komenda korzystająca z sieci."
         ),
         function="tests.toy.operations.net_fetch",
-        options=(Option("key", "string", "What to fetch.", "Co pobrać.", required=True),),
+        options=(
+            Option("key", "string", "What to fetch.", "Co pobrać.", required=True),
+        ),
         examples=({"key": "abc"},),
         example_results=({"value": 3},),
         result_schema="toy-net-fetch/1",

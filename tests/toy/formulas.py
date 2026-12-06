@@ -49,9 +49,7 @@ RATIO = FormulaSpec(
             typical=Range(low=0.5, high=1000.0, source=DATA),
         ),
     ),
-    outputs=(
-        Output(name="ratio", unit="-", symbol="q", physical=Range(low=0.0)),
-    ),
+    outputs=(Output(name="ratio", unit="-", symbol="q", physical=Range(low=0.0)),),
     sources=(TOY,),
     validation="none",
     formula_version=3,
