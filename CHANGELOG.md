@@ -46,3 +46,5 @@ All notable changes to nogat-core. The format follows
   form.
 - The progress of `commands batch` counts its calls only: a call that reports its own
   progress no longer moves the batch's.
+- A page whose lifespan fails to start leaves no worker process or temporary
+  directory of the server behind.
