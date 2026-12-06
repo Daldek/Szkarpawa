@@ -1,0 +1,573 @@
+"""``toy server`` against the catalog and Nogat's schemas (Nogat AGI §6).
+
+Every command of the toy's catalog has its route (or answers ``not_served``) and its
+answer validates against ``result-1`` and gives what its catalog entry promises; the
+OpenAPI document validates against OpenAPI 3.1 and agrees with the catalog; ``GET
+/api/v1/server`` is ``nogat-server/1``; the command list is ``command-list-1``; a
+sample per group answers the same envelope from the CLI, Python and REST; a command
+that uses the network answers from the cache of a day; the jobs (``nogat-job/1``) end
+``cancelled``, expire and outlast the request's time limit; a command whose
+``rest.key`` is true is refused without the key, and a path option whatever the key.
+
+Ported from Hydrolog's ``tests/integration/server/test_server.py`` onto the toy tool,
+with the check of the app's settings of its ``tests/integration/gui/test_app.py``; its
+tests of Hydrolog's domain (the schematic of ``route network``) are not.
+"""
+
+import io
+import json
+import math
+import shlex
+import time
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+pytest.importorskip("starlette")
+
+from starlette.testclient import TestClient  # noqa: E402
+
+from nogat_core.cli import main as cli  # noqa: E402
+from nogat_core.exceptions import InvalidParameterError  # noqa: E402
+from nogat_core.schemas import error_registry, validator  # noqa: E402
+from nogat_core.server import create_app  # noqa: E402
+from nogat_core.server._app import MAX_AGE_S, build_app  # noqa: E402
+from tests.toy import TOOL  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+KEY = "test-key"
+OAS = ROOT / "tests" / "fixtures" / "openapi" / "oas-3.1-schema-2022-10-07.json"
+NET = "tests.integration.server._net_worker"
+LONG = {"command": "slow count", "options": {"steps": 100, "delay_s": 1}}
+"""A job that runs until it is cancelled or its server stops."""
+WAIT_S = 30.0
+
+NOGAT_DOCUMENTS = {
+    "toy-commands/1": "commands-1",
+    "toy-command-list/1": "command-list-1",
+}
+"""The catalog's own documents, which Nogat's schemas describe."""
+
+
+def _paths(command):
+    return {option.name for option in command.options if option.path_role}
+
+
+def _inline_example(command):
+    """Return ``(number, options)`` of the first example that names no file."""
+    paths = _paths(command)
+    for number, example in enumerate(command.examples):
+        if not paths.intersection(example):
+            return number, dict(example)
+    return None
+
+
+def _call(client, command, options, **headers):
+    route = command.rest
+    if route.method == "GET":
+        return client.get(route.path, params=options, headers=headers)
+    return client.post(route.path, json=options, headers=headers)
+
+
+def _contains(actual, excerpt):
+    """Tell whether ``excerpt`` is in ``actual`` as an ``example_results`` entry is in
+    a result: a mapping's items, a list's first items, numbers within a tolerance."""
+    if isinstance(excerpt, dict):
+        return isinstance(actual, dict) and all(
+            name in actual and _contains(actual[name], value)
+            for name, value in excerpt.items()
+        )
+    if isinstance(excerpt, list):
+        return (
+            isinstance(actual, list)
+            and len(actual) >= len(excerpt)
+            and all(map(_contains, actual, excerpt))
+        )
+    if isinstance(excerpt, float):
+        return isinstance(actual, int | float) and math.isclose(actual, excerpt)
+    return actual == excerpt
+
+
+def _registered(code):
+    """Return the entry of ``code`` in Nogat's error registry."""
+    (entry,) = [e for e in error_registry()["errors"] if e["code"] == code]
+    return entry
+
+
+@pytest.fixture(scope="module")
+def client():
+    """Yield a client of one app (two workers) for the tests that need no app of their
+    own. It runs no lifespan: the workers start with the first run, inside a test and
+    so with its isolated environment, as in a host that mounts the app without its
+    lifespan; the fixture stops them."""
+    app = build_app(TOOL, workers=2, key=lambda: KEY)
+    yield TestClient(app)
+    app.state.server.close()
+
+
+def _app(**settings):
+    settings.setdefault("key", lambda: KEY)
+    return build_app(TOOL, **settings)
+
+
+def _wait(client, location, *, until=("queued", "running"), timeout_s=WAIT_S):
+    deadline = time.monotonic() + timeout_s
+    while True:
+        document = client.get(f"/api/v1/{location}").json()
+        if document["state"] not in until or time.monotonic() > deadline:
+            return document
+        time.sleep(0.05)
+
+
+# --- the routes against the catalog --------------------------------------------------
+
+
+def test_every_command_has_its_route_and_its_answer_matches_its_catalog(client):
+    answered = set()
+    for command in TOOL.commands():
+        route = command.rest
+        if route is None:
+            answer = client.get(f"/api/v1/{command.group}/{command.subcommand}")
+            assert answer.status_code == 403, command.name
+            assert answer.json()["details"]["reason"] == "not_served"
+            continue
+        assert route.path == f"/api/v1/{command.group}/{command.subcommand}"
+        found = _inline_example(command)
+        if found is None:
+            # every example names a file: the route exists and refuses the path
+            given = dict(command.examples[0])
+            answer = _call(client, command, given, **{"X-API-Key": KEY})
+            assert answer.status_code == 403, (command.name, answer.text[:300])
+            assert answer.json()["details"]["reason"] == "local_option"
+            continue
+        number, example = found
+        answer = _call(client, command, example, **{"X-API-Key": KEY})
+        assert answer.status_code == 200, (command.name, answer.text[:300])
+        envelope = answer.json()
+        validator("result-1").validate(envelope)
+        assert envelope["command"] == command.name
+        assert envelope["computation_version"] == command.computation_version
+        result = envelope["result"]
+        assert result["schema"] == command.result_schema
+        if command.result_schema in NOGAT_DOCUMENTS:
+            validator(NOGAT_DOCUMENTS[command.result_schema]).validate(result)
+        assert _contains(result, command.example_results[number]), command.name
+        answered.add(command.name)
+    # a GET, a POST, a long command, one of the network and both keyed ones
+    assert {
+        "calc add",
+        "calc mean",
+        "slow count",
+        "net fetch",
+        "config show",
+        "commands batch",
+    } <= answered
+
+
+def test_the_openapi_document_is_openapi_3_1_and_agrees_with_the_catalog(client):
+    answer = client.get("/api/v1/openapi.json")
+    document = answer.json()
+    Draft202012Validator(json.loads(OAS.read_text("utf-8"))).validate(document)
+    assert (document["info"]["title"], document["info"]["version"]) == (
+        TOOL.title,
+        TOOL.version,
+    )
+    assert document["servers"] == [
+        {"url": "../v1", "description": document["servers"][0]["description"]}
+    ]
+    operations = {
+        operation["operationId"]: (path, method)
+        for path, item in document["paths"].items()
+        for method, operation in item.items()
+    }
+    for command in TOOL.commands():
+        if command.rest is None:
+            assert command.operation_id not in operations
+            continue
+        path, method = operations.pop(command.operation_id)
+        assert "/api/v1" + path == command.rest.path
+        assert method == command.rest.method.lower()
+    assert operations == {
+        "toy_server": ("/server", "get"),
+        "toy_openapi": ("/openapi.json", "get"),
+        "toy_jobs_start": ("/jobs", "post"),
+        "toy_jobs_read": ("/jobs/{job_id}", "get"),
+        "toy_jobs_result": ("/jobs/{job_id}/result", "get"),
+        "toy_jobs_cancel": ("/jobs/{job_id}/cancel", "post"),
+    }
+    keyed = {
+        operation["operationId"]
+        for item in document["paths"].values()
+        for operation in item.values()
+        if "security" in operation
+    }
+    assert keyed == {"toy_config_show", "toy_commands_batch"}
+    scheme = document["components"]["securitySchemes"]["ApiKey"]
+    assert (scheme["type"], scheme["in"], scheme["name"]) == (
+        "apiKey",
+        "header",
+        "X-API-Key",
+    )
+    assert "TOY_API_KEY" in scheme["description"]
+    assert "hydrolog" not in answer.text.lower()
+
+
+def test_the_former_route_of_calc_add_answers_with_the_notice_deprecated(client):
+    """``calc plus`` is the former name of ``calc add`` and ``addend`` that of its
+    option ``b``: the former route and option answer until the toy's ``removed_in``,
+    and OpenAPI names only the new route."""
+    command = TOOL.get_command("calc add")
+    new = _call(client, command, {"a": 1, "b": 2})
+
+    (route,) = command.deprecated_routes
+    old = client.request(route.method, route.path, params={"a": 1, "addend": 2})
+
+    assert route.path == "/api/v1/calc/plus"
+    assert (old.status_code, new.status_code) == (200, 200)
+    assert old.json()["command"] == new.json()["command"] == "calc add"
+    assert old.json()["result"] == new.json()["result"]
+    assert new.json()["notices"] == []
+    assert [(n["code"], n["details"]["name"]) for n in old.json()["notices"]] == [
+        ("deprecated", "calc plus"),
+        ("deprecated", "addend"),
+    ]
+    paths = client.get("/api/v1/openapi.json").json()["paths"]
+    assert "/calc/add" in paths
+    assert not [path for path in paths if "plus" in path]
+    (operation,) = paths["/calc/add"].values()
+    assert "addend" not in json.dumps(operation.get("parameters", []))
+
+
+def test_the_server_document_is_nogat_server_1(client):
+    document = client.get("/api/v1/server").json()
+    validator("server-1").validate(document)
+    (service,) = document["services"]
+    assert (service["tool"], service["version"]) == ("toy", TOOL.version)
+    assert service["api"] == {"1": "/api/v1"}
+    served = [command.group for command in TOOL.commands() if command.rest]
+    assert service["capabilities"] == [*dict.fromkeys(served), "jobs"]
+    assert "view" not in service["capabilities"]  # its one command is not served
+    assert "gui" not in service
+    assert service["attribution"] == list(TOOL.served_lines.lines)
+    assert service["terms_notice"] == list(TOOL.served_lines.terms_notice)
+
+
+def test_the_command_list_gives_each_route_as_served(client):
+    answer = client.get("/api/v1/commands/list")
+    document = answer.json()["result"]
+    validator("command-list-1").validate(document)
+    entries = {entry["name"]: entry for entry in document["commands"]}
+    assert entries["commands batch"]["rest"]["key"] is True
+    assert entries["config show"]["rest"]["key"] is True
+    assert entries["view serve"]["rest"] is None
+    assert entries["files read"]["rest"] is None
+    assert entries["calc mean"]["rest"] == {
+        "method": "POST",
+        "path": "/api/v1/calc/mean",
+        "key": False,
+    }
+    assert entries["calc add"]["rest"] == {
+        "method": "GET",
+        "path": "/api/v1/calc/add",
+        "key": False,
+    }
+
+
+def test_cli_python_and_rest_give_one_envelope_per_group(client):
+    seen = set()
+    for command in TOOL.commands():
+        found = _inline_example(command)
+        if command.group in seen or command.rest is None or found is None:
+            continue
+        if command.rest.key or command.network:
+            continue
+        seen.add(command.group)
+        _, example = found
+        python = TOOL.run_command(command, example).to_dict()
+        rest = _call(client, command, example).json()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            line = shlex.split(TOOL.format_command(command, example))[1:]
+            code = cli(TOOL, [*line, "--json"])
+        assert code == 0, command.name
+        printed = json.loads(out.getvalue())
+        assert python == rest == printed, command.name
+    assert seen == {"calc", "slow", "commands"}
+
+
+# --- access, refusals, caching -------------------------------------------------------
+
+
+def test_a_keyed_command_is_refused_without_the_key(client):
+    missing = client.get("/api/v1/config/show")
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "X-API-Key"
+    validator("error-1").validate(missing.json())
+    assert missing.json()["details"]["reason"] == "api_key_missing"
+    wrong = client.get("/api/v1/config/show", headers={"X-API-Key": "nope"})
+    assert wrong.status_code == 401
+    assert wrong.json()["details"]["reason"] == "api_key_invalid"
+    batch = client.post("/api/v1/commands/batch", json={"calls": []})
+    assert batch.status_code == 401
+    job = client.post(
+        "/api/v1/jobs",
+        json={"command": "commands batch", "options": {"calls": []}},
+    )
+    assert job.status_code == 401
+    right = client.get("/api/v1/config/show", headers={"X-API-Key": KEY})
+    assert right.status_code == 200
+
+
+def test_a_server_without_a_key_refuses_every_keyed_command(monkeypatch):
+    """Without ``key`` the server's key is ``TOY_API_KEY`` (or its file), read at
+    each request: none is set here, then one is."""
+    app = _app(workers=1, key=None)
+    with TestClient(app) as made:
+        shown = made.get("/api/v1/config/show", headers={"X-API-Key": "x"})
+        batch = made.post(
+            "/api/v1/commands/batch", json={"calls": []}, headers={"X-API-Key": "x"}
+        )
+        for answer in (shown, batch):
+            assert answer.status_code == 401
+            assert answer.json()["details"]["reason"] == "api_key_not_configured"
+        monkeypatch.setenv("TOY_API_KEY", "x")
+        keyed = made.get("/api/v1/config/show", headers={"X-API-Key": "x"})
+    assert keyed.status_code == 200
+
+
+def test_a_path_option_is_forbidden_and_the_problem_names_the_inline_form(
+    client, tmp_path
+):
+    read = client.post(
+        "/api/v1/commands/batch",
+        json={"input_file": str(tmp_path / "calls.jsonl")},
+        headers={"X-API-Key": KEY},
+    )
+    assert read.status_code == 403
+    assert read.headers["content-type"] == "application/problem+json"
+    problem = read.json()
+    validator("error-1").validate(problem)
+    assert problem["details"]["reason"] == "local_option"
+    assert problem["details"]["option"] == "input_file"
+    assert ["calls"] in problem["details"]["inline"]
+    job = client.post(
+        "/api/v1/jobs",
+        json={"command": "commands batch", "options": {"input_file": "calls.jsonl"}},
+        headers={"X-API-Key": KEY},
+    )
+    assert job.status_code == 403
+    assert job.json()["details"]["reason"] == "local_option"
+    target = tmp_path / "hello.txt"
+    write = client.post(
+        "/api/v1/files/write", json={"text": "hello", "output": str(target)}
+    )
+    assert write.status_code == 403
+    assert write.json()["details"]["option"] == "output"
+    assert not target.exists()
+
+
+def test_problems_follow_accept_language_and_routing_errors_are_problems(client):
+    query = {"numerator": "abc", "denominator": 2}
+    invalid = client.get(
+        "/api/v1/calc/divide", params=query, headers={"Accept-Language": "pl"}
+    )
+    assert invalid.status_code == 400
+    assert invalid.headers["content-language"] == "pl"
+    validator("error-1").validate(invalid.json())
+    assert invalid.json()["title"] == _registered("validation_error")["title_pl"]
+    assert invalid.json()["errors"][0]["pointer"] == "/query/numerator"
+    other = client.get(
+        "/api/v1/calc/divide", params=query, headers={"Accept-Language": "de, pl;q=0.5"}
+    )
+    assert other.headers["content-language"] == "en"
+    assert other.json()["title"] == _registered("validation_error")["title_en"]
+    # the error of a run in a worker, as well
+    zero = {"numerator": 1, "denominator": 0}
+    failed = client.get(
+        "/api/v1/calc/divide", params=zero, headers={"Accept-Language": "pl"}
+    )
+    entry = _registered("calculation_error")
+    assert failed.status_code == entry["http_status"]
+    assert failed.headers["content-type"] == "application/problem+json"
+    validator("error-1").validate(failed.json())
+    assert (failed.json()["code"], failed.json()["title"]) == (
+        "calculation_error",
+        entry["title_pl"],
+    )
+    method = client.post("/api/v1/calc/divide", json={})
+    assert method.status_code == 405
+    assert method.headers["allow"] == "GET, HEAD"
+    validator("error-1").validate(method.json())
+    assert method.json()["code"] == "method_not_allowed"
+    unknown = client.get("/api/v1/no/route")
+    assert unknown.status_code == 404
+    assert unknown.headers["content-type"] == "application/problem+json"
+    validator("error-1").validate(unknown.json())
+    assert unknown.json()["details"]["reason"] == "unknown_route"
+    # outside the API, without a page: Starlette's plain answer
+    outside = client.get("/no/page")
+    assert outside.status_code == 404
+    assert outside.headers["content-type"].startswith("text/plain")
+
+
+def test_a_get_answer_is_public_with_an_etag_and_a_post_is_not_stored(client):
+    options = {"numerator": 3, "denominator": 1.5}
+    first = client.get("/api/v1/calc/divide", params=options)
+    assert first.headers["cache-control"] == f"public, max-age={MAX_AGE_S}"
+    again = client.get(
+        "/api/v1/calc/divide",
+        params=options,
+        headers={"If-None-Match": first.headers["etag"]},
+    )
+    assert again.status_code == 304
+    posted = client.post("/api/v1/calc/mean", json={"values": [1, 2]})
+    assert posted.status_code == 200
+    assert posted.headers["cache-control"] == "no-store"
+    keyed = client.get("/api/v1/config/show", headers={"X-API-Key": KEY})
+    assert keyed.status_code == 200
+    assert keyed.headers["cache-control"] == "no-store"
+
+
+def test_net_fetch_answers_from_the_cache_of_a_day():
+    """Each fetch of the worker ``_net_worker`` has an id of its own: an answer with
+    the id of an earlier one comes from the cache."""
+    now = [1000.0]
+    app = _app(workers=1, worker_module=NET, clock=lambda: now[0])
+    with TestClient(app) as made:
+        first = made.get("/api/v1/net/fetch", params={"key": "abc"})
+        assert first.status_code == 200, first.text[:300]
+        assert first.headers["cache-control"] == "public, max-age=86400"
+        fetched = first.json()["result"]["fetch"]
+        now[0] += 3600
+        second = made.get("/api/v1/net/fetch", params={"key": "abc"})
+        assert second.json() == first.json()
+        assert second.headers["cache-control"] == "public, max-age=82800"
+        assert second.headers["age"] == "3600"
+        other = made.get("/api/v1/net/fetch", params={"key": "abd"})
+        assert other.json()["result"]["fetch"] != fetched
+        now[0] += 82_800
+        later = made.get("/api/v1/net/fetch", params={"key": "abc"})
+    assert later.status_code == 200
+    assert later.json()["result"]["fetch"] != fetched
+    assert later.headers["cache-control"] == "public, max-age=86400"
+
+
+# --- jobs -----------------------------------------------------------------------------
+
+
+def test_a_long_job_outlasts_the_requests_time_limit():
+    app = _app(workers=1, run_timeout_s=0.5)
+    with TestClient(app) as made:
+        options = {"steps": 3, "delay_s": 0.4}
+        sync = made.get("/api/v1/slow/count", params=options)
+        assert sync.status_code == 200
+        validator("result-1").validate(sync.json())
+        assert sync.json()["status"] == "cancelled"
+        assert [n["code"] for n in sync.json()["notices"]] == ["timeout"]
+        started = made.post(
+            "/api/v1/jobs", json={"command": "slow count", "options": options}
+        )
+        assert started.status_code == 202
+        location = started.headers["location"]
+        assert location == f"jobs/{started.json()['id']}"
+        validator("job-1").validate(started.json())
+        running = made.get(f"/api/v1/{location}/result")
+        assert running.status_code == 409
+        assert running.json()["details"]["reason"] == "job_running"
+        ended = _wait(made, location)
+        validator("job-1").validate(ended)
+        assert ended["state"] == "succeeded"
+        assert ended["progress"] == {"done": 3, "total": 3}
+        result = made.get(f"/api/v1/{location}/result").json()
+        assert result["status"] == "ok"
+        assert result["result"]["counted"] == 3
+
+
+def test_a_cancelled_job_ends_cancelled_running_or_queued():
+    app = _app(workers=1, job_workers=1)
+    with TestClient(app) as made:
+        running = made.post("/api/v1/jobs", json=LONG).json()
+        queued = made.post("/api/v1/jobs", json=LONG).json()
+        _wait(made, f"jobs/{running['id']}", until=("queued",))
+        for job in (queued, running):
+            answer = made.post(f"/api/v1/jobs/{job['id']}/cancel")
+            assert answer.status_code == 202
+        never = _wait(made, f"jobs/{queued['id']}")
+        stopped = _wait(made, f"jobs/{running['id']}")
+        for document in (never, stopped):
+            validator("job-1").validate(document)
+            assert document["state"] == "cancelled"
+        assert never["started_at"] is None
+        assert stopped["started_at"] is not None
+        result = made.get(f"/api/v1/jobs/{running['id']}/result").json()
+        assert result["status"] == "cancelled"
+        assert [n["code"] for n in result["notices"]] == ["job_cancelled"]
+
+
+def test_an_ended_job_expires_after_its_hour():
+    now = [1000.0]
+    app = _app(workers=1, job_keep_s=3600, clock=lambda: now[0])
+    with TestClient(app) as made:
+        started = made.post(
+            "/api/v1/jobs", json={"command": "slow count", "options": {"steps": 1}}
+        ).json()
+        ended = _wait(made, f"jobs/{started['id']}")
+        assert ended["state"] == "succeeded"
+        now[0] += 3600
+        kept = made.get(f"/api/v1/jobs/{started['id']}")
+        assert kept.status_code == 200
+        now[0] += 1
+        expired = made.get(f"/api/v1/jobs/{started['id']}")
+        assert expired.status_code == 404
+        validator("error-1").validate(expired.json())
+        assert expired.json()["details"]["reason"] == "job_expired"
+        unknown = made.get("/api/v1/jobs/" + "0" * 32)
+        assert unknown.status_code == 404
+        assert unknown.json()["details"]["reason"] == "no_job"
+
+
+def test_two_active_jobs_per_client_counted_behind_a_trusted_proxy():
+    app = _app(workers=1, trusted_proxies="testclient")
+    with TestClient(app) as made:
+
+        def start(address):
+            return made.post(
+                "/api/v1/jobs", json=LONG, headers={"X-Forwarded-For": address}
+            )
+
+        assert start("203.0.113.5").status_code == 202
+        assert start("203.0.113.5").status_code == 202
+        third = start("203.0.113.5")
+        assert third.status_code == 429
+        assert third.json()["details"]["reason"] == "job_limit"
+        assert int(third.headers["retry-after"]) > 0
+        assert start("203.0.113.6").status_code == 202
+
+
+def test_a_command_that_is_not_long_is_no_job(client):
+    answer = client.post("/api/v1/jobs", json={"command": "calc add", "options": {}})
+    assert answer.status_code == 400
+    assert answer.json()["details"]["reason"] == "not_a_job"
+
+
+# --- the app's settings ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"workers": 0},
+        {"workers": 1.5},
+        {"job_workers": True},
+        {"jobs_per_client": 0},
+        {"run_timeout_s": 0},
+        {"job_timeout_s": -1.0},
+        {"job_keep_s": 0},
+    ],
+)
+def test_the_app_needs_workers_and_positive_times(arguments):
+    with pytest.raises(InvalidParameterError) as raised:
+        create_app(TOOL, **arguments)
+    assert raised.value.details["option"] == next(iter(arguments))
