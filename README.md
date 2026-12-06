@@ -30,86 +30,142 @@ REST server: Starlette and uvicorn), `all`.
 
 A tool keeps its own prefix in every name it publishes: `<tool>-result/1`,
 `<tool>-error/1`, `<tool>_<group>_<verb>` operation ids and MCP tools, `<TOOL>_*`
-environment variables, `[<tool>]` of `nogat.toml`, `/api/v1` of its own server.
+environment variables, `[<tool>]` of `nogat.toml`, `/api/v1` of its own server. The
+four files below are a whole tool, `demo`, with one command:
 
-```python
-# statystyk/tool.py
-from nogat_core import FRAMEWORK_NOTICES, Tool
+```python demo/__init__.py
+"""Demo: a tool on nogat-core with one command."""
 
-from statystyk import __version__
+__version__ = "0.1.0"
+```
+
+```python demo/tool.py
+from nogat_core import Tool
+
+from demo import __version__
 
 TOOL = Tool(
-    name="statystyk",
-    title="Statystyk",
+    name="demo",
+    title="Demo",
     version=__version__,
-    package="statystyk",
-    ref="statystyk.tool:TOOL",
-    summary="General statistics of a series: trends, frequencies, homogeneity.",
-    summary_pl="Statystyka ogólna szeregu: trendy, częstości, jednorodność.",
-    groups=("statystyk.catalog.trend",),
-    notices=FRAMEWORK_NOTICES.extended(()),
+    package="demo",
+    ref="demo.tool:TOOL",
+    summary="A demo tool: the mean of a series.",
+    summary_pl="Narzędzie pokazowe: średnia szeregu.",
+    groups=("demo.series",),
 )
 ```
 
-```python
-# statystyk/catalog/trend.py: a group exports COMMANDS
+A group is a module that exports `COMMANDS`; each command names the function that
+runs it, a keyword-only function of its options:
+
+```python demo/series.py
 from nogat_core import Command, Option
 
 COMMANDS = (
     Command(
-        name="trend mann-kendall",
-        operation_id="statystyk_trend_mann_kendall",
-        summary="Test a series for a monotonic trend (Mann-Kendall).",
-        summary_pl="Zbadaj trend monotoniczny szeregu (Mann-Kendall).",
-        description="...",
-        description_pl="...",
-        function="statystyk.operations.trend_mann_kendall",
-        options=(Option("values", "number_list", "The series.", "Szereg.", required=True),),
-        examples=({"values": [1, 2, 4, 3, 5]},),
-        example_results=({"trend": "increasing"},),
-        result_schema="statystyk-trend-mann-kendall/1",
+        name="series mean",
+        operation_id="demo_series_mean",
+        summary="Return the arithmetic mean of a series.",
+        summary_pl="Zwróć średnią arytmetyczną szeregu.",
+        description="Averages `values`, a list of numbers.",
+        description_pl="Uśrednia `values`, listę liczb.",
+        function="demo.operations.series_mean",
+        options=(
+            Option("values", "number_list", "The series.", "Szereg.", required=True),
+        ),
+        examples=({"values": [1.0, 2.0, 4.5]},),
+        example_results=({"mean": 2.5},),
+        result_schema="demo-series-mean/1",
         computation_version=1,
     ),
 )
 ```
 
-The interfaces:
-
-- Python: `TOOL.run_command("trend mann-kendall", {"values": [...]})` returns the
-  envelope (`to_dict()`, `to_json()`); also `check_command`, `validate_command`,
-  `list_commands`, `command_schema`, `format_command`, `parse_command`.
-- CLI: a console script `def main() -> None: raise SystemExit(nogat_core.cli.main(TOOL))`
-  gives `statystyk <group> <verb> --option value --json`, `statystyk mcp` and
-  `statystyk server`.
-- MCP: `nogat_core.mcp.server.main(TOOL)` for a `<tool>-mcp` script.
-- REST: `nogat_core.server.create_app(TOOL)` or `serve(TOOL, host=..., port=...)`.
+```python demo/operations.py
+def series_mean(*, values: list[float]) -> dict[str, float]:
+    """Return the arithmetic mean of ``values`` (``series mean``)."""
+    return {"mean": sum(values) / len(values)}
+```
 
 The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
-`commands list|schema|guide|batch` (AGI-2.4, AGI-3.8). A tool's `Guide` (templates
-and texts) gives its `AGENTS.md`, `llms.txt` and consumer block.
+`commands list|schema|guide|batch` (AGI-2.4, AGI-3.8). The interfaces:
+
+- Python: `TOOL.run_command` returns the envelope (`to_dict()`, `to_json()`); also
+  `check_command`, `validate_command`, `list_commands`, `command_schema`,
+  `format_command` and `parse_command`.
+
+  ```python
+  import json
+
+  from demo.tool import TOOL
+
+  envelope = TOOL.run_command("series mean", {"values": [1.0, 2.0, 4.5]})
+  print(json.dumps(envelope.to_dict()["result"]))
+  ```
+
+  ```json output
+  {"schema": "demo-series-mean/1", "mean": 2.5}
+  ```
+
+- CLI: the console script `demo = "demo.cli:main"` with `def main() -> int: return
+  nogat_core.cli.main(TOOL)` gives `demo <group> <verb> --option value`, `--json`,
+  `--check`, `--schema`, `--lang`, `demo mcp` and `demo server`:
+
+  ```bash
+  demo series mean --values 1,2,4.5 --json
+  ```
+
+  ```json output
+  {
+    "schema": "demo-result/1",
+    "tool": "demo",
+    "command": "series mean",
+    "status": "ok",
+    "result": {"schema": "demo-series-mean/1", "mean": 2.5},
+    "computation_version": 1
+  }
+  ```
+
+- MCP: `nogat_core.mcp.main(TOOL)` for a `demo-mcp` script, or `demo mcp`; tools
+  `demo_series_mean` and the framework's, families with `--tools`.
+- REST: `nogat_core.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
+  port=...)`, or `demo server`; `GET /api/v1/server` is `nogat-server/1`, long
+  commands run as jobs (`nogat-job/1`).
+- Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
+  `llms.txt` and consumer block through `commands guide`.
 
 ## Computation versions and the reference corpus
 
 Each command has an integer `computation_version`, 1 at first, raised whenever its
-result or error for the same input and options can change (Nogat CMP-2.9). It is
-published in `commands list`, `commands schema` and every envelope, beside
+result or error for the same input and options can change (Nogat CMP-2.9, ECO-107).
+It is published in `commands list`, `commands schema` and every envelope, beside
 `formula_versions`, so a consumer that stores results can tell which ones to compute
 again.
 
-`nogat_core.testing.corpus` keeps a tool's `tests/reference/`: per command, recorded
-options and the canonical result with its SHA-256. A tool's test
+`nogat_core.testing.corpus` keeps a tool's `tests/reference/<group>/<verb>.json`: per
+command, its recorded version and cases, each with its options, its canonical result
+(status, result, items, notices without their text; or the error's code and details)
+and that result's SHA-256. The check fails, naming the command, when a result changes
+under an unchanged version, and asks to record again when the version was raised;
+when only floating values changed, all within a relative 1e-12 (the bounded case of a
+dependency update), it prints the largest relative difference.
 
 ```python
 from nogat_core.testing import corpus
 
-def test_reference_corpus():
-    corpus.assert_corpus(TOOL, Path(__file__).parent / "reference")
+from demo.tool import TOOL
+
+corpus.record(TOOL, "tests/reference")  # a new command, a raised version
+corpus.assert_corpus(TOOL, "tests/reference")  # in the tool's tests
 ```
 
-fails, naming the command, when a result changes under an unchanged version, and
-prints the largest relative difference when only floating values changed within
-1e-12 (the bounded case of a dependency update). Record with
-`python -m nogat_core.testing.corpus record --tool statystyk.tool:TOOL --directory tests/reference`.
+The same from the command line:
+
+```sh
+python -m nogat_core.testing.corpus record --tool demo.tool:TOOL --directory tests/reference
+python -m nogat_core.testing.corpus check --tool demo.tool:TOOL --directory tests/reference
+```
 
 ## Environment
 
@@ -123,19 +179,23 @@ README and `.env.example` (DEV-18.3).
 
 `nogat_core.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
 `error_registry.json`; `nogat_core.nogat_formulas` and `nogat_core.nogat_logging` are
-Nogat's reference modules. All are byte-for-byte copies (DEV-15.6); a tool on
-nogat-core takes them from here and keeps no copy of its own (ECO-106).
+Nogat's reference modules. All are byte-for-byte copies (DEV-15.6), listed with their
+Nogat commits in
+[src/nogat_core/schemas/nogat/README.md](src/nogat_core/schemas/nogat/README.md); a
+tool on nogat-core takes them from here and keeps no copy of its own (ECO-106).
 
 ## Development
 
-```bash
+```sh
 uv sync --locked --all-extras
-scripts/gate.sh                 # ruff, mypy, pytest with coverage, commit checks
-uv run pytest tests/unit -q     # a part of the tests
+scripts/gate.sh                     # ruff, mypy, pytest with coverage, commit checks
+uv run pytest tests/unit -q         # a part of the tests
 uv run scripts/generate_errors.py   # regenerate src/nogat_core/_errors.py
 ```
 
-The tests use a toy tool (`tests/toy`) that exercises every feature of the framework.
+The tests use a toy tool (`tests/toy`, its program `python -m tests.toy`) that
+exercises every feature of the framework. The examples of this README run as tests
+(`tests/contract/test_docs_examples.py`, DOC-2.6).
 
 ## Licence
 
