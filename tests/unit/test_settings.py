@@ -11,7 +11,7 @@ from pathlib import Path
 import platformdirs
 import pytest
 
-from nogat_core._settings import (
+from szkarpawa._settings import (
     DEFAULTS,
     KEYS,
     api_key,

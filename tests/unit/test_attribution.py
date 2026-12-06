@@ -15,7 +15,7 @@ from collections.abc import Iterable
 
 import pytest
 
-from nogat_core._attribution import (
+from szkarpawa._attribution import (
     Attribution,
     AttributionLike,
     cite,

@@ -1,6 +1,6 @@
 """A stand-in for the server's worker: its protocol, without a tool's libraries.
 
-The runner's tests start it instead of ``nogat_core.server._worker`` (it starts in
+The runner's tests start it instead of ``szkarpawa.server._worker`` (it starts in
 milliseconds); like the real worker it takes the tool's ``ref`` as its argument.
 Commands:
 

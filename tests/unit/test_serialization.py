@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 import numpy as np
 import pytest
 
-from nogat_core._serialization import JsonResultMixin, to_jsonable
+from szkarpawa._serialization import JsonResultMixin, to_jsonable
 
 
 class Color(Enum):
@@ -130,7 +130,7 @@ class TestToJsonable:
             import sys
             from enum import Enum
             from pathlib import PurePosixPath
-            from nogat_core._serialization import to_jsonable
+            from szkarpawa._serialization import to_jsonable
 
             class Kind(Enum):
                 A = "a"

@@ -1,7 +1,7 @@
 """The runner of the server: its queue, the newest run of a channel, timeouts, cancels.
 
 The workers here are ``tests.unit.server._fake_worker`` processes, which speak the
-protocol of ``nogat_core.server._worker`` and start in milliseconds; the tests of the
+protocol of ``szkarpawa.server._worker`` and start in milliseconds; the tests of the
 app (``tests/integration/server``) and the last test here run the real worker.
 """
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.server._runner import Job, Runner
+from szkarpawa.server._runner import Job, Runner
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[3]

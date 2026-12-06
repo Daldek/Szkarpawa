@@ -12,7 +12,7 @@ imports ``demo.tool`` as a tool's own code would. The other info strings:
 
 ``bash``
     Executed. A line that starts with ``demo `` runs in-process as
-    ``nogat_core.cli.main(TOOL, shlex.split(line)[1:])`` with the ``TOOL`` of
+    ``szkarpawa.cli.main(TOOL, shlex.split(line)[1:])`` with the ``TOOL`` of
     ``demo.tool`` and must exit with 0. Empty and comment lines are skipped, a trailing
     ``\\`` continues the line on the next one and a trailing ``# comment`` is dropped.
     Lines that do not start with ``demo `` are ignored; a block without any is not a
@@ -54,8 +54,8 @@ from typing import Any
 
 import pytest
 
-from nogat_core import _settings
-from nogat_core.cli import main
+from szkarpawa import _settings
+from szkarpawa.cli import main
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 DOCUMENTS = ("README.md",)

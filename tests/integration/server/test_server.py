@@ -29,11 +29,11 @@ pytest.importorskip("starlette")
 
 from starlette.testclient import TestClient  # noqa: E402
 
-from nogat_core.cli import main as cli  # noqa: E402
-from nogat_core.exceptions import InvalidParameterError  # noqa: E402
-from nogat_core.schemas import error_registry, validator  # noqa: E402
-from nogat_core.server import create_app  # noqa: E402
-from nogat_core.server._app import MAX_AGE_S, build_app  # noqa: E402
+from szkarpawa.cli import main as cli  # noqa: E402
+from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
+from szkarpawa.schemas import error_registry, validator  # noqa: E402
+from szkarpawa.server import create_app  # noqa: E402
+from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
 from tests.toy import TOOL  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]

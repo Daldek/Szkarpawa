@@ -14,7 +14,7 @@ from typing import Any
 import platformdirs
 import pytest
 
-from nogat_core import InvalidParameterError
+from szkarpawa import InvalidParameterError
 from tests.toy import TOOL
 
 CREDENTIALS = (

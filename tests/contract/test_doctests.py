@@ -1,4 +1,4 @@
-"""The examples in the docstrings run: every module of nogat-core.
+"""The examples in the docstrings run: every module of Szkarpawa.
 
 ``pytest tests`` does not collect the docstrings of ``src/``; this test runs the
 examples of every module of the package (the server and MCP extras are installed in
@@ -15,15 +15,15 @@ import pkgutil
 
 import pytest
 
-import nogat_core
+import szkarpawa
 
-MODULES = ("nogat_core",) + tuple(
-    module.name for module in pkgutil.walk_packages(nogat_core.__path__, "nogat_core.")
+MODULES = ("szkarpawa",) + tuple(
+    module.name for module in pkgutil.walk_packages(szkarpawa.__path__, "szkarpawa.")
 )
 
 
 def test_the_modules_are_found():
-    assert {"nogat_core.tool", "nogat_core.guide", "nogat_core.catalog.lines"} <= set(
+    assert {"szkarpawa.tool", "szkarpawa.guide", "szkarpawa.catalog.lines"} <= set(
         MODULES
     )
 

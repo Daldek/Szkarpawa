@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from nogat_core import Tool
+from szkarpawa import Tool
 from tests.toy import TOOL as TOY
 from tests.toy.calc import COMMANDS as CALC
 

@@ -1,6 +1,6 @@
-# Contributing to nogat-core
+# Contributing to Szkarpawa
 
-Thanks for your interest in improving nogat-core! Contributions of all kinds —
+Thanks for your interest in improving Szkarpawa! Contributions of all kinds —
 bug reports, fixes, features, and documentation — are welcome.
 
 ## Getting started
@@ -53,7 +53,7 @@ Please also tick the CLA box in the pull-request template.
 ## Reporting issues
 
 Found a bug or have a feature idea? Please open an issue at
-<https://github.com/Daldek/NogatCore/issues> with as much detail as you can
+<https://github.com/Daldek/Szkarpawa/issues> with as much detail as you can
 (steps to reproduce, expected vs. actual behaviour, environment).
 
 Security problems are not reported as public issues: see [`SECURITY.md`](SECURITY.md).

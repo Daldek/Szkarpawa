@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 import numpy as np
 import pytest
 
-from nogat_core.exceptions import (
+from szkarpawa.exceptions import (
     COMMAND_ERRORS,
     ERROR_CODES,
     CalculationError,
@@ -17,9 +17,9 @@ from nogat_core.exceptions import (
     InputDataError,
     InvalidParameterError,
     MissingDependencyError,
-    NogatCoreError,
     NotFoundError,
     OutputError,
+    SzkarpawaError,
     error_document,
     error_schema,
 )
@@ -113,7 +113,7 @@ class TestExceptionClasses:
     @pytest.mark.parametrize(
         ("cls", "code"),
         [
-            (NogatCoreError, "internal_error"),
+            (SzkarpawaError, "internal_error"),
             (InvalidParameterError, "validation_error"),
             (ConflictError, "conflict"),
             (CalculationError, "calculation_error"),
@@ -131,9 +131,9 @@ class TestExceptionClasses:
         assert exc.exit_code == SPEC_TABLE[code]
 
     def test_all_classes_derive_from_the_base_error(self):
-        """Every error class can be caught as ``NogatCoreError``."""
+        """Every error class can be caught as ``SzkarpawaError``."""
         for cls in ERROR_CLASSES:
-            assert issubclass(cls, NogatCoreError)
+            assert issubclass(cls, SzkarpawaError)
 
     def test_positional_message_call(self):
         """``raise InvalidParameterError("...")`` keeps its meaning and ``str``."""
@@ -149,8 +149,8 @@ class TestExceptionClasses:
             raise CalculationError("fit did not converge")
 
     def test_message_may_be_omitted(self):
-        """A bare ``NogatCoreError()`` is valid."""
-        assert str(NogatCoreError()) == ""
+        """A bare ``SzkarpawaError()`` is valid."""
+        assert str(SzkarpawaError()) == ""
 
     def test_code_override_and_exit_code(self):
         """``code=`` replaces the class default; ``exit_code`` follows the registry."""
@@ -163,7 +163,7 @@ class TestExceptionClasses:
         """An unknown code, or a code of the REST server alone, is a programming
         error."""
         with pytest.raises(ValueError):
-            NogatCoreError("x", code=code)  # type: ignore[arg-type]
+            SzkarpawaError("x", code=code)  # type: ignore[arg-type]
 
     def test_details_are_copied(self):
         """Mutating the caller's mapping afterwards does not change the exception."""
@@ -199,10 +199,10 @@ class TestValueErrorCompatibility:
         for cls in ERROR_CLASSES:
             if cls is not InvalidParameterError:
                 assert not issubclass(cls, ValueError), cls.__name__
-        assert not issubclass(NogatCoreError, ValueError)
+        assert not issubclass(SzkarpawaError, ValueError)
 
     def test_a_value_error_of_the_framework_is_not_reported_as_a_bug(self):
-        """The document checks ``NogatCoreError`` before the foreign-exception
+        """The document checks ``SzkarpawaError`` before the foreign-exception
         branch, so the ``ValueError`` base does not turn it into ``internal_error``."""
         exc = InvalidParameterError(
             "bad", details={"option": "mode"}, hint="Use arithmetic."
@@ -343,7 +343,7 @@ class TestErrorDocument:
 
     def test_unserializable_details_fall_back_to_text(self):
         """Reporting an error never fails because of an odd ``details`` value."""
-        exc = NogatCoreError("x", details={"obj": object, "n": 1})
+        exc = SzkarpawaError("x", details={"obj": object, "n": 1})
         doc = error_document(exc, tool="toy")
         assert doc["details"]["n"] == 1
         assert isinstance(doc["details"]["obj"], str)

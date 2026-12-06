@@ -28,13 +28,13 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
-from nogat_core import Tool, schemas
-from nogat_core.catalog import input_schema
-from nogat_core.exceptions import ERROR_CODES, InvalidParameterError, NotFoundError
-from nogat_core.guide import principles
-from nogat_core.mcp import create_server
-from nogat_core.mcp._instructions import MAX_CHARS
-from nogat_core.mcp.server import main, run_arguments
+from szkarpawa import Tool, schemas
+from szkarpawa.catalog import input_schema
+from szkarpawa.exceptions import ERROR_CODES, InvalidParameterError, NotFoundError
+from szkarpawa.guide import principles
+from szkarpawa.mcp import create_server
+from szkarpawa.mcp._instructions import MAX_CHARS
+from szkarpawa.mcp.server import main, run_arguments
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -588,7 +588,7 @@ class TestCalls:
             raise ZeroDivisionError("a bug")
 
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr("nogat_core.mcp._calls.run_command", broken)
+            patch.setattr("szkarpawa.mcp._calls.run_command", broken)
             result = call("toy_calc_add", {"a": 1, "b": 2})
 
         error = error_of(result)
@@ -621,7 +621,7 @@ class TestCalls:
     def test_two_calls_of_one_connection_run_at_the_same_time(self):
         """A call runs in a worker thread: a second one is served meanwhile."""
         inside = threading.Barrier(2)
-        from nogat_core.catalog.dispatch import run_command as original
+        from szkarpawa.catalog.dispatch import run_command as original
 
         def meeting(tool, command, options=None, *, allowed_dirs=None):
             inside.wait(timeout=20)  # returns only when both calls are inside
@@ -639,7 +639,7 @@ class TestCalls:
             return answers
 
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr("nogat_core.mcp._calls.run_command", meeting)
+            patch.setattr("szkarpawa.mcp._calls.run_command", meeting)
             answers = anyio.run(scenario)
 
         assert [a.is_error for a in answers] == [False, False]
@@ -1004,12 +1004,12 @@ class TestFamilies:
 
 def launcher_arguments(launcher, *server_arguments, prelude=""):
     """Arguments of ``sys.executable`` that serve the toy: through
-    :func:`nogat_core.mcp.server.main`, the body of a ``toy-mcp`` console script, or
+    :func:`szkarpawa.mcp.server.main`, the body of a ``toy-mcp`` console script, or
     through the word ``mcp`` of its command line."""
     entry = (
-        "from nogat_core.mcp.server import main; sys.exit(main(TOOL, sys.argv[1:]))"
+        "from szkarpawa.mcp.server import main; sys.exit(main(TOOL, sys.argv[1:]))"
         if launcher == "console"
-        else "from nogat_core.cli import main; "
+        else "from szkarpawa.cli import main; "
         "sys.exit(main(TOOL, ['mcp', *sys.argv[1:]]))"
     )
     code = f"{prelude}import sys; from tests.toy import TOOL; {entry}"
@@ -1176,7 +1176,7 @@ class TestCommandLine:
 
 COLD_START_SERVER = """\
 import atexit, json, sys
-from nogat_core.mcp.server import main
+from szkarpawa.mcp.server import main
 from tests.toy import TOOL
 
 WATCHED = {watched!r}
@@ -1254,8 +1254,8 @@ class TestColdStart:
 
 NOISY_SERVER = """\
 import sys
-from nogat_core import Command, Tool
-from nogat_core.mcp.server import main
+from szkarpawa import Command, Tool
+from szkarpawa.mcp.server import main
 
 
 def noisy():

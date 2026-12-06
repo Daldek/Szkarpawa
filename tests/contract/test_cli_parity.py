@@ -8,7 +8,7 @@ redirected to a scratch directory. The envelopes are compared in full; the only 
 left out is the SHA-256 of a written file (``result.files``; a generated file may embed
 the date or time), which is instead checked against the file on disk.
 
-The MCP server is the toy's, in memory (:func:`nogat_core.mcp.create_server`), with
+The MCP server is the toy's, in memory (:func:`szkarpawa.mcp.create_server`), with
 the repository and the scratch directory allowed and writes allowed, so that it runs
 every example as Python does.
 
@@ -23,17 +23,17 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.catalog.envelope import sha256_file
-from nogat_core.catalog.lines import format_command, option_arguments
-from nogat_core.cli import main
-from nogat_core.cli.args import MCP_WORD, SERVER_WORD
-from nogat_core.cli.parser import (
+from szkarpawa.catalog.envelope import sha256_file
+from szkarpawa.catalog.lines import format_command, option_arguments
+from szkarpawa.cli import main
+from szkarpawa.cli.args import MCP_WORD, SERVER_WORD
+from szkarpawa.cli.parser import (
     GLOBAL_FLAGS,
     build_command_parser,
     parse_command_line,
 )
-from nogat_core.cli.texts import text
-from nogat_core.exceptions import InvalidParameterError, error_document
+from szkarpawa.cli.texts import text
+from szkarpawa.exceptions import InvalidParameterError, error_document
 from tests.toy import TOOL
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -110,7 +110,7 @@ def _mcp_call(command, arguments, *allowed_dirs: Path) -> tuple[bool, dict]:
     import anyio
     from mcp import Client
 
-    from nogat_core.mcp import create_server
+    from szkarpawa.mcp import create_server
 
     server = create_server(TOOL, allowed_dirs=allowed_dirs, allow_writes=True)
 

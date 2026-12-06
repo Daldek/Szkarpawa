@@ -6,7 +6,7 @@ routes after those of the API, its middleware around every answer inside the tru
 proxies' and the access log, its lifespan with the server's, its address and
 regulamin in ``nogat-server/1``, its static content out of the access log, a call of
 ``computed`` per computation answered ``ok``, the whole under a host's prefix too, and
-``public`` in the record ``start`` of :func:`nogat_core.server.serve`.
+``public`` in the record ``start`` of :func:`szkarpawa.server.serve`.
 
 Ported from the generic part of Hydrolog's ``tests/integration/gui/test_app.py`` and
 ``test_public.py``: the page's contract with the server. The GUI's own routes,
@@ -33,9 +33,9 @@ from starlette.routing import Mount, Route  # noqa: E402
 from starlette.staticfiles import StaticFiles  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
-from nogat_core.nogat_logging import ServerLog  # noqa: E402
-from nogat_core.schemas import validator  # noqa: E402
-from nogat_core.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
+from szkarpawa.nogat_logging import ServerLog  # noqa: E402
+from szkarpawa.schemas import validator  # noqa: E402
+from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
 from tests.integration.server._started import (  # noqa: E402
     Started,
     get,
@@ -54,8 +54,8 @@ SERVE_PAGE = (
     "import json\n"
     "from starlette.responses import PlainTextResponse\n"
     "from starlette.routing import Route\n"
-    "from nogat_core.server import serve\n"
-    "from nogat_core.server._app import Page, build_app\n"
+    "from szkarpawa.server import serve\n"
+    "from szkarpawa.server._app import Page, build_app\n"
     "from tests.toy import TOOL\n"
     "async def start(request):\n"
     "    return PlainTextResponse('toy page')\n"

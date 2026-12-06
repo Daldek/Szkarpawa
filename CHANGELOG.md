@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to nogat-core. The format follows
+All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
@@ -10,9 +10,9 @@ All notable changes to nogat-core. The format follows
 
 - The framework of the computation tools, extracted from Hydrolog's at Hydrolog
   `2199720` (step F1 of Nogat's plan of 2026-12-06): a `Tool` declaration from which
-  the Python functions of AGI-2.1, the CLI (`nogat_core.cli.main`), the MCP server
-  (`nogat_core.mcp`), the REST server with `nogat-server/1` and `nogat-job/1`
-  (`nogat_core.server`) and the agent guides (`nogat_core.guide`) are generated; the
+  the Python functions of AGI-2.1, the CLI (`szkarpawa.cli.main`), the MCP server
+  (`szkarpawa.mcp`), the REST server with `nogat-server/1` and `nogat-job/1`
+  (`szkarpawa.server`) and the agent guides (`szkarpawa.guide`) are generated; the
   catalog (commands, options, dispatch, the `<tool>-result/1` envelope, catalog
   documents, command lines, notice registries), the error registry of Nogat ERR-3,
   settings of DEV-18.1, providers' lines (DEV §20) carried verbatim or by a tool's
@@ -23,16 +23,16 @@ All notable changes to nogat-core. The format follows
   list|schema|guide|batch`.
 - `computation_version` per command (Nogat CMP-2.9, ECO-107), 1 by default, in
   `commands list`, `commands schema` and every envelope beside `formula_versions`.
-- `nogat_core.testing.corpus`: the reference corpus that guards the computation
+- `szkarpawa.testing.corpus`: the reference corpus that guards the computation
   versions (record, check, `assert_corpus`, canonical form and digest, the bounded
   case of 1e-12).
-- `nogat_core.testing.formulas`: Nogat's generated tests of a formula on a tool's
+- `szkarpawa.testing.formulas`: Nogat's generated tests of a formula on a tool's
   function (`as_standard`, `ERRORS`; Hydrolog's `tests/unit/_formula_checks.py`).
 - `plan_json_schema(tool)`: the JSON Schema of `<tool>-plan/1`, which a tool ships
   with the schemas of its documents.
 - `Command.current_options`: the options of a call under their current names.
 - Nogat's schemas, error registry and reference modules as package data and modules
-  (`nogat_core.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106).
+  (`szkarpawa.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106).
 
 ### Changed (from Hydrolog `2199720`)
 

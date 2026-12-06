@@ -3,7 +3,7 @@
 Every command of the toy's catalog, the framework's among them, is exercised through
 its own examples: each one runs offline from the repository root, produces a
 ``toy-result/1`` envelope that validates against Nogat's ``result-1`` (the copy that
-nogat-core ships) and contains the ``example_results`` excerpt that the catalog
+Szkarpawa ships) and contains the ``example_results`` excerpt that the catalog
 publishes. The catalog documents validate against ``commands-1`` and
 ``command-list-1`` and carry the ``computation_version`` of every command.
 
@@ -19,9 +19,9 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Command, Option, RangeCheck, Tool, TypicalRange
-from nogat_core.catalog.document import catalog_document
-from nogat_core.schemas import error_registry, validator
+from szkarpawa import Command, Option, RangeCheck, Tool, TypicalRange
+from szkarpawa.catalog.document import catalog_document
+from szkarpawa.schemas import error_registry, validator
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]

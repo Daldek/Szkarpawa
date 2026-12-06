@@ -1,6 +1,6 @@
 """The JSON Schema of the plan of a ``check`` run, ``<tool>-plan/1`` (DEV-19.10).
 
-nogat-core writes the schema of every tool's plan (:func:`nogat_core.plan_json_schema`);
+Szkarpawa writes the schema of every tool's plan (:func:`szkarpawa.plan_json_schema`);
 the plans of the toy's writing commands, of one output file or of a directory of
 files, obey it.
 
@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from nogat_core import plan_directory, plan_json_schema, plan_output
+from szkarpawa import plan_directory, plan_json_schema, plan_output
 from tests.toy import TOOL
 
 PLAN = "toy-plan/1"

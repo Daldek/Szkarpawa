@@ -21,14 +21,14 @@ from typing import Any
 
 import pytest
 
-from nogat_core import (
+from szkarpawa import (
     ConflictError,
     InputDataError,
     InvalidParameterError,
 )
-from nogat_core._progress import reporting
-from nogat_core.catalog.lines import option_arguments
-from nogat_core.cli import main
+from szkarpawa._progress import reporting
+from szkarpawa.catalog.lines import option_arguments
+from szkarpawa.cli import main
 from tests.toy import TOOL
 
 RECORD = Path(__file__).resolve().parents[1] / "toy" / "data" / "record.json"

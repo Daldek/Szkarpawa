@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.exceptions import ERROR_CODES
-from nogat_core.server import _worker
+from szkarpawa.exceptions import ERROR_CODES
+from szkarpawa.server import _worker
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,7 +32,7 @@ def request(command, options, root, check=False):
 def started(*argv, cwd):
     environment = {**os.environ, "PYTHONPATH": str(ROOT)}
     return subprocess.Popen(
-        [sys.executable, "-m", "nogat_core.server._worker", *argv],
+        [sys.executable, "-m", "szkarpawa.server._worker", *argv],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -176,7 +176,7 @@ def test_a_worker_whose_tool_does_not_import_ends_before_it_is_ready(tmp_path):
 def test_a_worker_caps_its_address_space():
     script = (
         "import resource\n"
-        "from nogat_core.server._worker import _limit_memory\n"
+        "from szkarpawa.server._worker import _limit_memory\n"
         "_limit_memory()\n"
         "print(resource.getrlimit(resource.RLIMIT_AS)[0])\n"
     )

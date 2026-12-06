@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Command, Option
-from nogat_core.catalog.lines import format_command, option_arguments, parse_command
-from nogat_core.cli.parser import UsageError, parse_command_line
-from nogat_core.exceptions import InvalidParameterError, NotFoundError
+from szkarpawa import Command, Option
+from szkarpawa.catalog.lines import format_command, option_arguments, parse_command
+from szkarpawa.cli.parser import UsageError, parse_command_line
+from szkarpawa.exceptions import InvalidParameterError, NotFoundError
 from tests.toy import TOOL
 
 

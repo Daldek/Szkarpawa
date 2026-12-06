@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core import _atomic
-from nogat_core._atomic import atomic_output, staging_directory, staging_name
-from nogat_core.exceptions import NogatCoreError
+from szkarpawa import _atomic
+from szkarpawa._atomic import atomic_output, staging_directory, staging_name
+from szkarpawa.exceptions import SzkarpawaError
 from tests.toy import TOOL
 
 
@@ -188,7 +188,7 @@ def _race(command, options_of, tmp_path, *, workers=4, rounds=12):
             barrier.wait()
             try:
                 TOOL.run_command(command, options_of(target))
-            except NogatCoreError as exc:
+            except SzkarpawaError as exc:
                 errors.append(f"{type(exc).__name__}: {exc}")
 
         threads = [threading.Thread(target=call) for _ in range(workers)]

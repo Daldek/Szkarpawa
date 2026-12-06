@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Option
-from nogat_core.cli.values import parse_option_value
-from nogat_core.exceptions import InvalidParameterError
+from szkarpawa import Option
+from szkarpawa.cli.values import parse_option_value
+from szkarpawa.exceptions import InvalidParameterError
 from tests.toy import TOOL
 
 

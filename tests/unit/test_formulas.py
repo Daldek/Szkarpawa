@@ -10,11 +10,11 @@ applicability range or a violated applicability constraint as
 unreferenced formula as ``UnreferencedFormula``; ``checked_outputs`` refuses a result
 the formula must not return (``calculation_error``) and records the version. Nogat's
 generated tests of a spec run on the toy's ``toy_ratio`` through
-:func:`nogat_core.testing.formulas.as_standard`.
+:func:`szkarpawa.testing.formulas.as_standard`.
 
 Ported from Hydrolog's ``tests/contract/test_formulas.py`` and the formula notices of
 its ``tests/unit/test_notices.py``; its ``tests/unit/_formula_checks.py`` is now
-:mod:`nogat_core.testing.formulas`.
+:mod:`szkarpawa.testing.formulas`.
 """
 
 from __future__ import annotations
@@ -29,9 +29,9 @@ from types import ModuleType
 import pytest
 from hypothesis import assume, example, given, settings
 
-from nogat_core import _formulas
-from nogat_core._formula_versions import recording
-from nogat_core._formulas import (
+from szkarpawa import _formulas
+from szkarpawa._formula_versions import recording
+from szkarpawa._formulas import (
     ERRORS,
     checked_inputs,
     checked_outputs,
@@ -42,10 +42,10 @@ from nogat_core._formulas import (
     specs,
     tier_b,
 )
-from nogat_core._warnings import OutsideApplicability, UnreferencedFormula
-from nogat_core.catalog.envelope import capture_warnings
-from nogat_core.exceptions import CalculationError, InvalidParameterError
-from nogat_core.nogat_formulas import (
+from szkarpawa._warnings import OutsideApplicability, UnreferencedFormula
+from szkarpawa.catalog.envelope import capture_warnings
+from szkarpawa.exceptions import CalculationError, InvalidParameterError
+from szkarpawa.nogat_formulas import (
     Case,
     Constraint,
     FormulaSpec,
@@ -68,8 +68,8 @@ from nogat_core.nogat_formulas import (
     tolerance_problems,
     type_cases,
 )
-from nogat_core.schemas import validator
-from nogat_core.testing.formulas import as_standard
+from szkarpawa.schemas import validator
+from szkarpawa.testing.formulas import as_standard
 from tests.toy import TOOL
 from tests.toy.formulas import RATIO, ratio
 

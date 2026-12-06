@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from nogat_core import Command, Option
-from nogat_core.catalog.options import CHECK, FORCE
+from szkarpawa import Command, Option
+from szkarpawa.catalog.options import CHECK, FORCE
 
 COMMANDS: tuple[Command, ...] = (
     Command(

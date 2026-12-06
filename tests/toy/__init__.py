@@ -1,4 +1,4 @@
-"""A toy tool on nogat-core for the tests: every feature of the framework, no domain.
+"""A toy tool on Szkarpawa for the tests: every feature of the framework, no domain.
 
 The toy declares itself as a real tool does (:data:`TOOL`) and exposes the five
 functions of Nogat AGI-2.1 as its own public API. Its groups use every kind of option,
@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from nogat_core import Attribution, CommandResult, Tool
+from szkarpawa import Attribution, CommandResult, Tool
 from tests.toy.guide import GUIDE
 from tests.toy.registry import NOTICES, RANGES
 
@@ -33,18 +33,18 @@ TOOL = Tool(
     version=__version__,
     package="tests.toy",
     ref="tests.toy:TOOL",
-    summary="A toy tool of the tests of nogat-core: arithmetic, files and slow runs.",
+    summary="A toy tool of the tests of Szkarpawa: arithmetic, files and slow runs.",
     summary_pl=(
-        "Narzędzie-zabawka testów nogat-core: arytmetyka, pliki i powolne uruchomienia."
+        "Narzędzie-zabawka testów Szkarpawy: arytmetyka, pliki i powolne uruchomienia."
     ),
     groups=(
         "tests.toy.calc",
         "tests.toy.files",
         "tests.toy.slow",
         "tests.toy.net",
-        "nogat_core.catalog.config",
+        "szkarpawa.catalog.config",
         "tests.toy.view",
-        "nogat_core.catalog.meta",
+        "szkarpawa.catalog.meta",
     ),
     notices=NOTICES,
     ranges=RANGES,

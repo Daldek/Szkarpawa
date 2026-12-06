@@ -1,8 +1,8 @@
-"""Contract tests of the public Python API of nogat-core (AGI-7.1, AGI-7.3).
+"""Contract tests of the public Python API of Szkarpawa (AGI-7.1, AGI-7.3).
 
-``nogat_core.__all__`` is the public API; every name of it imports, lazily: importing
+``szkarpawa.__all__`` is the public API; every name of it imports, lazily: importing
 the package loads none of its modules and no heavy library. A tool that declares
-itself with a :class:`~nogat_core.Tool` and calls the functions of AGI-2.1 on it
+itself with a :class:`~szkarpawa.Tool` and calls the functions of AGI-2.1 on it
 type-checks under ``mypy --strict``.
 
 Ported from Hydrolog's ``tests/contract/test_public_api.py``; the behaviour of the
@@ -18,10 +18,10 @@ import textwrap
 
 import pytest
 
-import nogat_core
+import szkarpawa
 
 CONSUMER = """
-from nogat_core import CommandResult, Tool
+from szkarpawa import CommandResult, Tool
 
 TOOL = Tool(
     name="demo",
@@ -84,11 +84,11 @@ def _mypy(snippet, tmp_path) -> tuple[str, int]:
 
 
 class TestAll:
-    """``nogat_core.__all__`` is the public API."""
+    """``szkarpawa.__all__`` is the public API."""
 
-    @pytest.mark.parametrize("name", nogat_core.__all__)
+    @pytest.mark.parametrize("name", szkarpawa.__all__)
     def test_every_name_is_importable(self, name):
-        module = importlib.import_module("nogat_core")
+        module = importlib.import_module("szkarpawa")
         assert getattr(module, name) is not None
 
     def test_the_names_a_tool_declares_itself_with_are_exported(self):
@@ -102,21 +102,21 @@ class TestAll:
             "Flow",
             "Step",
             "NoticeRegistry",
-        } <= set(nogat_core.__all__)
+        } <= set(szkarpawa.__all__)
 
     def test_the_error_classes_and_the_registry_are_exported(self):
-        assert issubclass(nogat_core.InvalidParameterError, nogat_core.NogatCoreError)
-        assert "validation_error" in nogat_core.ERROR_CODES
+        assert issubclass(szkarpawa.InvalidParameterError, szkarpawa.SzkarpawaError)
+        assert "validation_error" in szkarpawa.ERROR_CODES
 
     def test_there_are_no_duplicates(self):
-        assert len(set(nogat_core.__all__)) == len(nogat_core.__all__)
+        assert len(set(szkarpawa.__all__)) == len(szkarpawa.__all__)
 
     def test_dir_lists_the_public_names(self):
-        assert set(nogat_core.__all__) <= set(dir(nogat_core))
+        assert set(szkarpawa.__all__) <= set(dir(szkarpawa))
 
     def test_an_unknown_name_is_an_attribute_error(self):
         with pytest.raises(AttributeError):
-            nogat_core.no_such_name  # type: ignore[attr-defined]  # noqa: B018
+            szkarpawa.no_such_name  # type: ignore[attr-defined]  # noqa: B018
 
 
 class TestImport:
@@ -124,14 +124,14 @@ class TestImport:
 
     HEAVY = ("numpy", "scipy", "jsonschema", "hypothesis", "mcp", "starlette")
 
-    def test_import_nogat_core_loads_no_module_of_it_and_no_heavy_library(self):
+    def test_import_szkarpawa_loads_no_module_of_it_and_no_heavy_library(self):
         done = _python(
             f"""
             import sys
-            import nogat_core
+            import szkarpawa
             loaded = [m for m in {self.HEAVY!r} if m in sys.modules]
             assert not loaded, loaded
-            own = [m for m in sys.modules if m.startswith("nogat_core.")]
+            own = [m for m in sys.modules if m.startswith("szkarpawa.")]
             assert not own, own
             """
         )
@@ -141,7 +141,7 @@ class TestImport:
         done = _python(
             f"""
             import sys
-            from nogat_core import Command, Option, OperationOutput, Tool
+            from szkarpawa import Command, Option, OperationOutput, Tool
             Tool(
                 name="demo", title="Demo", version="1", package="demo",
                 ref="demo:TOOL", summary="s", summary_pl="s", groups=(),
@@ -156,10 +156,10 @@ class TestImport:
         done = _python(
             """
             import sys
-            import nogat_core
-            assert "nogat_core.guide" not in sys.modules
-            nogat_core.Guide
-            assert "nogat_core.guide" in sys.modules
+            import szkarpawa
+            assert "szkarpawa.guide" not in sys.modules
+            szkarpawa.Guide
+            assert "szkarpawa.guide" in sys.modules
             """
         )
         assert done.returncode == 0, done.stderr

@@ -1,6 +1,6 @@
 """The copies of Nogat's schemas are valid, name themselves and are the listed bytes.
 
-``src/nogat_core/schemas/nogat/`` holds byte-for-byte copies of Nogat's files
+``src/szkarpawa/schemas/nogat/`` holds byte-for-byte copies of Nogat's files
 (DEV-15.6); its ``README.md`` lists the first 16 hex digits of each copy's SHA-256.
 Every schema is valid JSON Schema 2020-12, names itself by its ``$id`` and refers only
 to the copies; the toy's envelope and error document validate against them.
@@ -15,12 +15,12 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-import nogat_core
-from nogat_core.exceptions import error_document
-from nogat_core.schemas import SCHEMA_NAMES, load, validator
+import szkarpawa
+from szkarpawa.exceptions import error_document
+from szkarpawa.schemas import SCHEMA_NAMES, load, validator
 from tests.toy import TOOL
 
-NOGAT = Path(nogat_core.__file__).parent / "schemas" / "nogat"
+NOGAT = Path(szkarpawa.__file__).parent / "schemas" / "nogat"
 NOGAT_ID = "https://github.com/Daldek/Nogat/schemas/"
 ROW = re.compile(r"^\| `(?P<file>[^`]+)` \|.*\| `(?P<sha>[0-9a-f]{16})` \|$")
 
@@ -114,7 +114,7 @@ def test_a_toy_envelope_validates_against_result_1(command, options):
 )
 @pytest.mark.parametrize("lang", ["en", "pl"])
 def test_a_toy_error_document_validates_against_error_1(command, options, code, lang):
-    with pytest.raises(nogat_core.NogatCoreError) as caught:
+    with pytest.raises(szkarpawa.SzkarpawaError) as caught:
         TOOL.run_command(command, options)
 
     document = error_document(caught.value, command, lang, tool=TOOL.name)

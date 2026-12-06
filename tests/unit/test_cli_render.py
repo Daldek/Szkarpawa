@@ -15,10 +15,10 @@ import re
 
 import pytest
 
-from nogat_core import Command, Option
-from nogat_core.cli import render
-from nogat_core.cli.render import format_number, render_error, render_result
-from nogat_core.cli.texts import text
+from szkarpawa import Command, Option
+from szkarpawa.cli import render
+from szkarpawa.cli.render import format_number, render_error, render_result
+from szkarpawa.cli.texts import text
 from tests.toy import TOOL
 
 COMMAND = Command(

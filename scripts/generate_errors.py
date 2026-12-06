@@ -1,8 +1,8 @@
-"""Generate ``src/nogat_core/_errors.py`` from the copy of Nogat's error registry.
+"""Generate ``src/szkarpawa/_errors.py`` from the copy of Nogat's error registry.
 
 ERR-3: the error module of a project is generated from the copy of
-``error_registry.json`` that the project keeps (``src/nogat_core/schemas/nogat/``,
-package data that the tools on nogat-core read); a contract test
+``error_registry.json`` that the project keeps (``src/szkarpawa/schemas/nogat/``,
+package data that the tools on Szkarpawa read); a contract test
 (``tests/contract/test_error_registry.py``) compares the module with this output.
 
 Usage::
@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-REGISTRY = ROOT / "src" / "nogat_core" / "schemas" / "nogat" / "error_registry.json"
-MODULE = ROOT / "src" / "nogat_core" / "_errors.py"
+REGISTRY = ROOT / "src" / "szkarpawa" / "schemas" / "nogat" / "error_registry.json"
+MODULE = ROOT / "src" / "szkarpawa" / "_errors.py"
 
 _WIDTH = 70  # text per line of a wrapped string literal (indent 12 + quotes <= 88)
 

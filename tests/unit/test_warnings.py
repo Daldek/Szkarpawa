@@ -1,6 +1,6 @@
 """Tests of the warnings with a code: the framework's and a tool's own.
 
-A warning (``nogat_core._warnings``) is made from its details and gives the code,
+A warning (``szkarpawa._warnings``) is made from its details and gives the code,
 message and details of its class; the registry of notices words a notice of its code
 as the class does, so a caught warning and a notice built from the same details say
 the same.
@@ -15,27 +15,27 @@ import warnings
 
 import pytest
 
-from nogat_core._warnings import (
+from szkarpawa._warnings import (
     FRAMEWORK_WARNINGS,
     Deprecated,
-    NogatCoreWarning,
     OutsideApplicability,
     OutsideUnverifiedRange,
+    SzkarpawaWarning,
     UnreferencedFormula,
     render,
     typical_range_fields,
     warn_outside_applicability,
     warning_code,
 )
-from nogat_core.catalog.envelope import capture_warnings
-from nogat_core.catalog.notices import FRAMEWORK_NOTICES
+from szkarpawa.catalog.envelope import capture_warnings
+from szkarpawa.catalog.notices import FRAMEWORK_NOTICES
 from tests.toy import TOOL
 from tests.toy.registry import ShortList
 
 RANGE = {"constraint": None, "condition": None, "source": None}
 """The details of ``outside_applicability`` that only a violated condition fills."""
 
-SAMPLES: dict[type[NogatCoreWarning], dict[str, object]] = {
+SAMPLES: dict[type[SzkarpawaWarning], dict[str, object]] = {
     OutsideApplicability: {
         "method": "toy_ratio",
         "parameter": "denominator",
@@ -133,8 +133,8 @@ class TestFrameworkWarnings:
     def test_the_framework_lists_every_warning_class_of_its_own(self):
         own = {
             kind
-            for kind in _subclasses(NogatCoreWarning)
-            if kind.__module__ == NogatCoreWarning.__module__
+            for kind in _subclasses(SzkarpawaWarning)
+            if kind.__module__ == SzkarpawaWarning.__module__
         }
         assert own == set(FRAMEWORK_WARNINGS)
 
@@ -249,7 +249,7 @@ class TestWarningClasses:
 
     def test_the_base_class_has_no_code_to_warn_with(self):
         with pytest.raises(TypeError):
-            NogatCoreWarning()
+            SzkarpawaWarning()
 
 
 class TestOutsideApplicability:

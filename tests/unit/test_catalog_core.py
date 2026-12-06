@@ -26,8 +26,8 @@ import jsonschema
 import numpy as np
 import pytest
 
-import nogat_core.catalog.config as config_group
-from nogat_core import (
+import szkarpawa.catalog.config as config_group
+from szkarpawa import (
     CalculationError,
     Command,
     CommandResult,
@@ -36,7 +36,6 @@ from nogat_core import (
     ForbiddenPathError,
     InvalidParameterError,
     Item,
-    NogatCoreError,
     NotFoundError,
     Notice,
     OperationOutput,
@@ -44,6 +43,7 @@ from nogat_core import (
     OutputError,
     RangeCheck,
     RestRoute,
+    SzkarpawaError,
     Tool,
     call_allowed_dirs,
     capture_warnings,
@@ -51,10 +51,10 @@ from nogat_core import (
     input_schema,
     load_tool,
 )
-from nogat_core.catalog.dispatch import resolve_command
-from nogat_core.catalog.envelope import sha256_file
-from nogat_core.catalog.groups import collect_commands
-from nogat_core.catalog.spec import (
+from szkarpawa.catalog.dispatch import resolve_command
+from szkarpawa.catalog.envelope import sha256_file
+from szkarpawa.catalog.groups import collect_commands
+from szkarpawa.catalog.spec import (
     MCP_DESCRIPTION_MAX_CHARS,
     SUMMARY_MAX_CHARS,
     TOOL_NAME_MAX_CHARS,
@@ -765,9 +765,9 @@ class TestGroups:
             collect_commands([module], tool="toy")
 
     def test_modules_are_given_by_name_or_as_objects(self):
-        from nogat_core.catalog import meta
+        from szkarpawa.catalog import meta
 
-        by_name = collect_commands(["nogat_core.catalog.meta"], tool="toy")
+        by_name = collect_commands(["szkarpawa.catalog.meta"], tool="toy")
         assert by_name == collect_commands([meta], tool="toy")
 
     def test_unknown_module_name_is_an_import_error(self):
@@ -832,7 +832,7 @@ class TestTool:
             "view",
             "commands",
         ]
-        first = _tool(groups=("nogat_core.catalog.meta", "tests.toy.files"))
+        first = _tool(groups=("szkarpawa.catalog.meta", "tests.toy.files"))
         assert _groups(first) == ["commands", "files", "config"]
 
     def test_a_command_of_another_tool_is_refused(self):
@@ -1743,14 +1743,14 @@ class TestRunCommand:
     def test_unimportable_operation_is_an_internal_error(self):
         """A declaration pointing nowhere is a bug, reported as ``internal_error``."""
         for function in (f"{__name__}.missing", "tests.no_such_module.f"):
-            with pytest.raises(NogatCoreError) as caught:
+            with pytest.raises(SzkarpawaError) as caught:
                 TOOL.run_command(_command(function=function), {})
             assert caught.value.code == "internal_error"
             assert caught.value.details == {"function": function}
 
     def test_operation_that_is_not_callable(self):
         function = f"{__name__}.CALLS"
-        with pytest.raises(NogatCoreError) as caught:
+        with pytest.raises(SzkarpawaError) as caught:
             TOOL.run_command(_command(function=function), {})
         assert caught.value.code == "internal_error"
         assert caught.value.details == {"function": function}

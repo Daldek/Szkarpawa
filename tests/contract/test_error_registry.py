@@ -10,8 +10,8 @@ from types import ModuleType
 
 import pytest
 
-from nogat_core import _errors
-from nogat_core.exceptions import (
+from szkarpawa import _errors
+from szkarpawa.exceptions import (
     ERROR_CODES,
     CalculationError,
     ConflictError,
@@ -19,12 +19,12 @@ from nogat_core.exceptions import (
     InputDataError,
     InvalidParameterError,
     MissingDependencyError,
-    NogatCoreError,
     NotFoundError,
     OutputError,
+    SzkarpawaError,
     error_document,
 )
-from nogat_core.schemas import error_registry, load, validator
+from szkarpawa.schemas import error_registry, load, validator
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "generate_errors.py"
 
@@ -124,7 +124,7 @@ def test_the_error_schema_lists_the_registry_codes():
         InvalidParameterError("bad", hint="Use 0 or more."),
         NotFoundError("missing", details={"path": "x.json"}),
         ConflictError("exists", details={"reason": "output_exists", "paths": ["a"]}),
-        MissingDependencyError("extra", hint="uv add 'nogat-core[server]'"),
+        MissingDependencyError("extra", hint="uv add 'szkarpawa[server]'"),
         InputDataError("malformed"),
         OutputError("not writable", details={"reason": "output_unwritable"}),
         ForbiddenPathError("outside"),
@@ -143,7 +143,7 @@ def test_error_documents_validate_against_the_error_schema(exc, lang):
 
 @pytest.mark.parametrize("code", list(ERROR_CODES))
 def test_every_code_of_a_call_gives_a_valid_error_document(code):
-    document = error_document(NogatCoreError("failed", code=code), tool="toy")
+    document = error_document(SzkarpawaError("failed", code=code), tool="toy")
 
     validator("error-1").validate(document)
     assert (document["code"], document["exit_code"]) == (

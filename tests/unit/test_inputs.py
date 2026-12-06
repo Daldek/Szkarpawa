@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core._inputs import read_json, read_json_lines, read_text
-from nogat_core.exceptions import InputDataError, InvalidParameterError, NotFoundError
+from szkarpawa._inputs import read_json, read_json_lines, read_text
+from szkarpawa.exceptions import InputDataError, InvalidParameterError, NotFoundError
 
 READERS = [read_text, read_json, read_json_lines]
 """Every reader: they share the errors of a file."""

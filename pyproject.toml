@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nogat-core"
+name = "szkarpawa"
 dynamic = ["version"]
 description = "Framework of the Nogat computation tools: a command catalog turned into a Python API, CLI, REST server and MCP server, with one result envelope, error registry, notices, formula specs and computation versions."
 readme = "README.md"
@@ -60,21 +60,21 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Daldek/NogatCore"
-Source = "https://github.com/Daldek/NogatCore.git"
-Documentation = "https://github.com/Daldek/NogatCore/blob/main/README.md"
-Changelog = "https://github.com/Daldek/NogatCore/blob/main/CHANGELOG.md"
-Issues = "https://github.com/Daldek/NogatCore/issues"
+Homepage = "https://github.com/Daldek/Szkarpawa"
+Source = "https://github.com/Daldek/Szkarpawa.git"
+Documentation = "https://github.com/Daldek/Szkarpawa/blob/main/README.md"
+Changelog = "https://github.com/Daldek/Szkarpawa/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Daldek/Szkarpawa/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["nogat_core*"]
+include = ["szkarpawa*"]
 
 [tool.setuptools.package-data]
-nogat_core = ["py.typed", "schemas/nogat/*.json", "schemas/nogat/README.md"]
+szkarpawa = ["py.typed", "schemas/nogat/*.json", "schemas/nogat/README.md"]
 
 [tool.setuptools.dynamic]
-version = {attr = "nogat_core.__version__"}
+version = {attr = "szkarpawa.__version__"}
 
 [dependency-groups]
 dev = [
@@ -136,7 +136,7 @@ warn_unused_ignores = false
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
-# The default run and the gate exclude `live` (DEV-10.1); nogat-core has no test
+# The default run and the gate exclude `live` (DEV-10.1); Szkarpawa has no test
 # that uses the network.
 addopts = "--strict-markers -m 'not live' --tb=short"
 markers = [
@@ -146,14 +146,14 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["nogat_core"]
+source = ["szkarpawa"]
 branch = true
 # Nogat's reference modules are verbatim copies (DEV-15.6), tested by Nogat's own
 # suite (tests/unit/test_nogat_formulas.py, test_nogat_logging.py); the floor is
-# that of nogat-core's code.
+# that of Szkarpawa's code.
 omit = [
-    "*/nogat_core/nogat_formulas.py",
-    "*/nogat_core/nogat_logging.py",
+    "*/szkarpawa/nogat_formulas.py",
+    "*/szkarpawa/nogat_logging.py",
 ]
 
 [tool.coverage.report]

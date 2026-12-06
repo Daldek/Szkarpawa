@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Command, Option
-from nogat_core.cli.parser import (
+from szkarpawa import Command, Option
+from szkarpawa.cli.parser import (
     UsageError,
     build_command_parser,
     build_group_parser,
@@ -23,8 +23,8 @@ from nogat_core.cli.parser import (
     join_negative_values,
     parse_command_line,
 )
-from nogat_core.cli.texts import text
-from nogat_core.exceptions import InvalidParameterError
+from szkarpawa.cli.texts import text
+from szkarpawa.exceptions import InvalidParameterError
 from tests.toy import TOOL
 
 

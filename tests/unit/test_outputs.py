@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core import ConflictError, InvalidParameterError
-from nogat_core._outputs import (
+from szkarpawa import ConflictError, InvalidParameterError
+from szkarpawa._outputs import (
     STORE_MARKERS,
     conflict_error,
     plan_directory,

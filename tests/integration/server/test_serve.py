@@ -3,7 +3,7 @@ Nogat's logs (DEV-12.4 to DEV-12.9), and refuses a port in use, an unknown host 
 missing extra.
 
 Ported from Hydrolog's ``tests/integration/gui/test_serve.py``: the server without a
-page, which is all nogat-core serves; the GUI's page, its stylesheet and security
+page, which is all Szkarpawa serves; the GUI's page, its stylesheet and security
 headers, its terms and its public mode are Hydrolog's.
 """
 
@@ -17,13 +17,13 @@ import pytest
 
 pytest.importorskip("uvicorn")
 
-from nogat_core.exceptions import (  # noqa: E402
+from szkarpawa.exceptions import (  # noqa: E402
     ConflictError,
     InvalidParameterError,
     MissingDependencyError,
 )
-from nogat_core.schemas import validator  # noqa: E402
-from nogat_core.server import create_app, loopback, serve, url_of  # noqa: E402
+from szkarpawa.schemas import validator  # noqa: E402
+from szkarpawa.server import create_app, loopback, serve, url_of  # noqa: E402
 from tests.integration.server._started import (  # noqa: E402
     Started,
     free_port,
@@ -35,7 +35,7 @@ from tests.toy import TOOL  # noqa: E402
 
 SERVE = (
     "import json\n"
-    "from nogat_core.server import serve\n"
+    "from szkarpawa.server import serve\n"
     "from tests.toy import TOOL\n"
     "print(json.dumps(serve(TOOL, host='127.0.0.1', port=0, open_browser=False)))\n"
 )
@@ -148,7 +148,7 @@ def test_warnings_before_the_log_starts_go_to_the_app_log_not_to_stderr(
         RECORD.validate(record)
     assert [(r["level"], r["event"]) for r in held] == [
         ("warning", "exposed_without_auth"),
-        ("warning", "nogat_core.server._jobs"),
+        ("warning", "szkarpawa.server._jobs"),
     ]
 
 
@@ -188,7 +188,7 @@ def test_without_the_extra_the_server_says_how_to_install_it(monkeypatch, module
     ):
         with pytest.raises(MissingDependencyError) as raised:
             start()
-        assert raised.value.hint == 'pip install "nogat-core[server]"'
+        assert raised.value.hint == 'pip install "szkarpawa[server]"'
         assert raised.value.details == {"extra": "server", "module": module}
 
 

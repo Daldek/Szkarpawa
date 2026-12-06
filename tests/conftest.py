@@ -1,4 +1,4 @@
-"""Pytest configuration and shared fixtures of nogat-core's tests.
+"""Pytest configuration and shared fixtures of Szkarpawa's tests.
 
 The tests exercise the framework through a toy tool (:mod:`tests.toy`), which declares
 itself as a real tool does and uses every feature of the framework.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core import Tool
+from szkarpawa import Tool
 from tests.toy import TOOL
 
 

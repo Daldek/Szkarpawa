@@ -1,7 +1,7 @@
 """Guide for AI agents (AGI section 8): AGENTS.md, llms.txt and the block, of the toy.
 
 The guide is rendered from a tool's templates (``tests/toy/_data/agents/``) and its
-:class:`~nogat_core.Guide`: the tests check the size budgets (DOC-1.7), the structure
+:class:`~szkarpawa.Guide`: the tests check the size budgets (DOC-1.7), the structure
 rules of the files (DOC-4.2, DOC-5.1), that every marker is filled, that the guide says
 what the catalog says (commands, errors, schemas), that its flows really run, that a
 stale flow or template stops the generator, that ``inject_block`` is idempotent and
@@ -22,14 +22,14 @@ from typing import Any, get_args
 
 import pytest
 
-from nogat_core import Tool
-from nogat_core.exceptions import (
+from szkarpawa import Tool
+from szkarpawa.exceptions import (
     ERROR_CODES,
     ConflictError,
     InvalidParameterError,
     NotFoundError,
 )
-from nogat_core.guide import (
+from szkarpawa.guide import (
     GUIDE_FORMATS,
     Flow,
     GuideFormat,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nogat_core import Command, Option
+from szkarpawa import Command, Option
 
 SLOW: tuple[Command, ...] = (
     Command(

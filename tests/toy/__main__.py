@@ -6,7 +6,7 @@ A tool's console script does the same with its own declaration (``hydrolog =
 
 import sys
 
-from nogat_core.cli import main
+from szkarpawa.cli import main
 from tests.toy import TOOL
 
 sys.exit(main(TOOL))

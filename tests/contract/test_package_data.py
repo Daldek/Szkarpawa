@@ -1,7 +1,7 @@
 """Package data is read from the installed package, not from the source tree.
 
 Ported from Hydrolog's ``tests/contract/test_package_data.py``: there the agent guide
-templates ship with the package; nogat-core ships the copies of Nogat's schemas and
+templates ship with the package; Szkarpawa ships the copies of Nogat's schemas and
 error registry, which every tool's contract tests read from it (Nogat ECO-106).
 """
 
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.schemas import SCHEMA_NAMES, error_registry, load
+from szkarpawa.schemas import SCHEMA_NAMES, error_registry, load
 
-DATA = resources.files("nogat_core")
+DATA = resources.files("szkarpawa")
 NOGAT = DATA / "schemas" / "nogat"
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -50,7 +50,7 @@ def test_an_unknown_schema_is_a_key_error():
 def test_every_copy_is_matched_by_the_package_data_patterns():
     """A copy outside the ``package-data`` patterns would be missing from a wheel."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    patterns = pyproject["tool"]["setuptools"]["package-data"]["nogat_core"]
+    patterns = pyproject["tool"]["setuptools"]["package-data"]["szkarpawa"]
     copies = sorted(
         f"schemas/nogat/{entry.name}" for entry in NOGAT.iterdir() if entry.is_file()
     )

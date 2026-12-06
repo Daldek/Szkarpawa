@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Command
+from szkarpawa import Command
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]

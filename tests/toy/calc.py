@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nogat_core import Command, Option, RangeCheck
+from szkarpawa import Command, Option, RangeCheck
 
 COMMANDS: tuple[Command, ...] = (
     Command(

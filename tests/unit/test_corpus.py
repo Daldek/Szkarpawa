@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.testing import corpus
+from szkarpawa.testing import corpus
 from tests.toy import TOOL
 from tests.unit._corpus_toys import RAISED
 
@@ -64,7 +64,7 @@ def test_canonical_leaves_out_texts_lines_inputs_and_version():
 
 
 def test_canonical_of_an_error_keeps_code_and_details():
-    from nogat_core import error_document
+    from szkarpawa import error_document
 
     with pytest.raises(Exception) as caught:
         TOOL.run_command(DIVIDE, {"numerator": 3, "denominator": 0})

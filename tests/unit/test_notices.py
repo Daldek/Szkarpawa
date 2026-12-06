@@ -19,7 +19,7 @@ import warnings
 import numpy as np
 import pytest
 
-from nogat_core import (
+from szkarpawa import (
     FRAMEWORK_NOTICES,
     Notice,
     NoticeRegistry,
@@ -28,7 +28,7 @@ from nogat_core import (
     capture_warnings,
     warning_spec,
 )
-from nogat_core.catalog.envelope import NOTICE_LEVELS
+from szkarpawa.catalog.envelope import NOTICE_LEVELS
 from tests.toy import TOOL
 from tests.toy.registry import NOTICES, ShortList
 

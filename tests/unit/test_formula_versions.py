@@ -6,7 +6,7 @@ run is the toy's ``toy_ratio`` (``formula_version`` 3, behind ``calc divide``).
 
 from __future__ import annotations
 
-from nogat_core import CommandResult, record_formula, recording_formulas
+from szkarpawa import CommandResult, record_formula, recording_formulas
 from tests.toy import TOOL
 
 

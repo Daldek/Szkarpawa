@@ -1,7 +1,7 @@
 """Contract tests of the ``toy-result/1`` envelope and the ``toy-error/1`` documents.
 
 Every envelope validates against Nogat's ``result-1`` and every error document
-against ``error-1`` (the copies that nogat-core ships). The fields come in a fixed
+against ``error-1`` (the copies that Szkarpawa ships). The fields come in a fixed
 order: ``computation_version`` right after ``result``, then ``formula_versions``
 when a formula with a spec ran, ``items`` for a batch, ``attribution`` and
 ``terms_notice`` when a provider's data was used, ``notices`` and ``inputs``, and
@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from nogat_core import (
+from szkarpawa import (
     CalculationError,
     ConflictError,
     ForbiddenPathError,
@@ -27,7 +27,7 @@ from nogat_core import (
     NotFoundError,
     error_document,
 )
-from nogat_core.schemas import validator
+from szkarpawa.schemas import validator
 from tests import toy
 from tests.toy import TOOL
 

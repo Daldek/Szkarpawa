@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nogat_core import Flow, Guide, Step
+from szkarpawa import Flow, Guide, Step
 
 GUIDE = Guide(
     templates=("tests.toy", "_data", "agents"),

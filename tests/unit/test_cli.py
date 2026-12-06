@@ -1,4 +1,4 @@
-"""Tests for the command line of a tool (``nogat_core.cli.main``) on the toy tool.
+"""Tests for the command line of a tool (``szkarpawa.cli.main``) on the toy tool.
 
 Ported from Hydrolog's ``tests/unit/test_cli.py``: ``main(TOOL, argv)`` runs in the
 test's process, ``TestModuleExecution`` and one test of ``SIGTERM`` run the toy's
@@ -23,16 +23,16 @@ from pathlib import Path
 
 import pytest
 
-from nogat_core.catalog.document import catalog_document
-from nogat_core.catalog.lines import format_command
-from nogat_core.cli import main
-from nogat_core.cli.texts import text
-from nogat_core.exceptions import ERROR_CODES, CalculationError, ForbiddenPathError
-from nogat_core.schemas import validator
+from szkarpawa.catalog.document import catalog_document
+from szkarpawa.catalog.lines import format_command
+from szkarpawa.cli import main
+from szkarpawa.cli.texts import text
+from szkarpawa.exceptions import ERROR_CODES, CalculationError, ForbiddenPathError
+from szkarpawa.schemas import validator
 from tests.toy import TOOL
 
-# The module `nogat_core.cli.main`; the attribute of that name is the function.
-CLI_MAIN = importlib.import_module("nogat_core.cli.main")
+# The module `szkarpawa.cli.main`; the attribute of that name is the function.
+CLI_MAIN = importlib.import_module("szkarpawa.cli.main")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RECORD = REPO_ROOT / "tests" / "toy" / "data" / "record.json"
 VERSION = f"{TOOL.name} {TOOL.version}\n"
@@ -1081,7 +1081,7 @@ class TestSigterm:
         code = (
             "import importlib, os, signal, sys\n"
             "from tests.toy import TOOL\n"
-            "m = importlib.import_module('nogat_core.cli.main')\n"
+            "m = importlib.import_module('szkarpawa.cli.main')\n"
             "def run(*a, **k):\n"
             "    os.kill(os.getpid(), signal.SIGTERM)\n"
             "m.run_command = run\n"
@@ -1133,7 +1133,7 @@ class TestLogging:
         assert out.count("\n") == 1, "logs never reach stdout"
         assert "DEBUG tests.toy.noise: a debug note" in err
         lines = err.splitlines()
-        assert any(line.startswith("DEBUG nogat_core.cli.main: ") for line in lines)
+        assert any(line.startswith("DEBUG szkarpawa.cli.main: ") for line in lines)
 
     def test_verbose_flag_may_come_before_the_command(self, capsys, monkeypatch):
         self._noisy(monkeypatch)
@@ -1183,10 +1183,10 @@ class TestLogging:
         assert code == 2 and out == ""
         lines = err.splitlines()
         assert _error_document(lines[-1])["code"] == "validation_error"
-        assert any(line.startswith("DEBUG nogat_core.cli.main: ") for line in lines)
+        assert any(line.startswith("DEBUG szkarpawa.cli.main: ") for line in lines)
 
     def test_the_loggers_are_left_as_they_were(self, capsys, monkeypatch):
-        loggers = [logging.getLogger(name) for name in ("tests.toy", "nogat_core")]
+        loggers = [logging.getLogger(name) for name in ("tests.toy", "szkarpawa")]
         before = [(list(logger.handlers), logger.level) for logger in loggers]
         self._noisy(monkeypatch)
         _run(capsys, *ADD, "-v")
@@ -1245,8 +1245,8 @@ def _headline(key, lang, **values):
 
 @pytest.fixture
 def mcp_stub(monkeypatch):
-    """Replace the MCP server of ``nogat_core.mcp.server``; record its starts."""
-    server = importlib.import_module("nogat_core.mcp.server")
+    """Replace the MCP server of ``szkarpawa.mcp.server``; record its starts."""
+    server = importlib.import_module("szkarpawa.mcp.server")
     starts = []
 
     def run_stdio(tool, **kwargs):
@@ -1318,14 +1318,14 @@ class TestMcp:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "mcp"
-        assert "nogat-core[mcp]" in document["hint"]
+        assert "szkarpawa[mcp]" in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 
 @pytest.fixture
 def serve_stub(monkeypatch):
-    """Replace ``nogat_core.server.serve``; record the warnings it is started with."""
-    server = importlib.import_module("nogat_core.server")
+    """Replace ``szkarpawa.server.serve``; record the warnings it is started with."""
+    server = importlib.import_module("szkarpawa.server")
     starts = []
 
     def serve(tool, *, host, port, warnings=(), **kwargs):
@@ -1397,7 +1397,7 @@ class TestServer:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "server"
-        assert "nogat-core[server]" in document["hint"]
+        assert "szkarpawa[server]" in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 

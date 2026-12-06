@@ -1,6 +1,6 @@
 """The toy tool's one Tier A formula, a ratio, with its spec (Nogat CMP-2.1).
 
-The constants, ranges and sources are made up for the tests of nogat-core and stand
+The constants, ranges and sources are made up for the tests of Szkarpawa and stand
 for no published value. ``toy_ratio`` has an applicability range of its denominator,
 so a small denominator gives the notice ``outside_applicability``, and its physical
 range of the output, so a zero denominator gives ``calculation_error``.
@@ -8,8 +8,8 @@ range of the output, so a zero denominator gives ``calculation_error``.
 
 from __future__ import annotations
 
-from nogat_core import checked_inputs, checked_outputs
-from nogat_core.nogat_formulas import (
+from szkarpawa import checked_inputs, checked_outputs
+from szkarpawa.nogat_formulas import (
     FormulaSpec,
     Output,
     Properties,
@@ -21,10 +21,10 @@ from nogat_core.nogat_formulas import (
 )
 
 TOY = Source(
-    citation="Toy source of the tests of nogat-core, no published value",
+    citation="Toy source of the tests of Szkarpawa, no published value",
     locator="eq. 1",
 )
-DATA = Source(citation="Toy data of the tests of nogat-core", locator="table 1")
+DATA = Source(citation="Toy data of the tests of Szkarpawa", locator="table 1")
 
 RATIO = FormulaSpec(
     name="toy_ratio",

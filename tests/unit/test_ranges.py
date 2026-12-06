@@ -6,8 +6,8 @@ import warnings
 
 import pytest
 
-from nogat_core._ranges import RangeTable, TypicalRange
-from nogat_core._warnings import OutsideApplicability, OutsideUnverifiedRange
+from szkarpawa._ranges import RangeTable, TypicalRange
+from szkarpawa._warnings import OutsideApplicability, OutsideUnverifiedRange
 from tests.toy import TOOL
 from tests.toy.registry import RANGES
 

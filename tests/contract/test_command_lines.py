@@ -16,9 +16,9 @@ from typing import Any
 
 import pytest
 
-from nogat_core import Command
-from nogat_core.catalog.document import catalog_document
-from nogat_core.catalog.lines import format_command, parse_command
+from szkarpawa import Command
+from szkarpawa.catalog.document import catalog_document
+from szkarpawa.catalog.lines import format_command, parse_command
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -1,17 +1,18 @@
-# nogat-core
+# Szkarpawa
 
 The framework of the [Nogat](https://github.com/Daldek/Nogat) computation tools
 (Hydrolog, Statystyk, Meteorolog, Oceanolog). A tool declares its command catalog and
-its operations once; nogat-core turns that declaration into every interface of the
+its operations once; Szkarpawa turns that declaration into every interface of the
 tool: the Python functions of Nogat AGI-2.1, the command line, the MCP server, the
 REST server (`nogat-server/1`, `nogat-job/1`) and the guides for agents. Every tool
 on it answers with the same result envelope, error registry and notices, follows
 Nogat's computation standard (formula specs and versions) and publishes a
 `computation_version` per command, guarded by a reference corpus.
 
-nogat-core is a library: it has no command catalog, CLI, MCP or REST server of its
-own (Nogat ECO-106). It was extracted from Hydrolog's framework at Hydrolog
-`2199720` (2026-12-06), as step F1 of Nogat's plan
+Szkarpawa is a library: it has no command catalog, CLI, MCP or REST server of its
+own (Nogat ECO-106), so, like the Nogat, it is named after a distributary of the
+Vistula delta. It was extracted from Hydrolog's framework at Hydrolog `2199720`
+(2026-12-06), as step F1 of Nogat's plan
 [the computation tools](https://github.com/Daldek/Nogat/blob/main/docs/plans/2026-12-06-computation-tools.md).
 
 ## Install
@@ -20,13 +21,13 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["nogat-core[mcp,server] @ git+https://github.com/Daldek/NogatCore@v0.1.0"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa@v0.1.0"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the
 REST server: Starlette and uvicorn), `all`.
 
-## A tool on nogat-core
+## A tool on Szkarpawa
 
 A tool keeps its own prefix in every name it publishes: `<tool>-result/1`,
 `<tool>-error/1`, `<tool>_<group>_<verb>` operation ids and MCP tools, `<TOOL>_*`
@@ -34,13 +35,13 @@ environment variables, `[<tool>]` of `nogat.toml`, `/api/v1` of its own server. 
 four files below are a whole tool, `demo`, with one command:
 
 ```python demo/__init__.py
-"""Demo: a tool on nogat-core with one command."""
+"""Demo: a tool on Szkarpawa with one command."""
 
 __version__ = "0.1.0"
 ```
 
 ```python demo/tool.py
-from nogat_core import Tool
+from szkarpawa import Tool
 
 from demo import __version__
 
@@ -60,7 +61,7 @@ A group is a module that exports `COMMANDS`; each command names the function tha
 runs it, a keyword-only function of its options:
 
 ```python demo/series.py
-from nogat_core import Command, Option
+from szkarpawa import Command, Option
 
 COMMANDS = (
     Command(
@@ -109,7 +110,7 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
   ```
 
 - CLI: the console script `demo = "demo.cli:main"` with `def main() -> int: return
-  nogat_core.cli.main(TOOL)` gives `demo <group> <verb> --option value`, `--json`,
+  szkarpawa.cli.main(TOOL)` gives `demo <group> <verb> --option value`, `--json`,
   `--check`, `--schema`, `--lang`, `demo mcp` and `demo server`:
 
   ```bash
@@ -127,9 +128,9 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
   }
   ```
 
-- MCP: `nogat_core.mcp.main(TOOL)` for a `demo-mcp` script, or `demo mcp`; tools
+- MCP: `szkarpawa.mcp.main(TOOL)` for a `demo-mcp` script, or `demo mcp`; tools
   `demo_series_mean` and the framework's, families with `--tools`.
-- REST: `nogat_core.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
+- REST: `szkarpawa.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
   port=...)`, or `demo server`; `GET /api/v1/server` is `nogat-server/1`, long
   commands run as jobs (`nogat-job/1`).
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
@@ -143,7 +144,7 @@ It is published in `commands list`, `commands schema` and every envelope, beside
 `formula_versions`, so a consumer that stores results can tell which ones to compute
 again.
 
-`nogat_core.testing.corpus` keeps a tool's `tests/reference/<group>/<verb>.json`: per
+`szkarpawa.testing.corpus` keeps a tool's `tests/reference/<group>/<verb>.json`: per
 command, its recorded version and cases, each with its options, its canonical result
 (status, result, items, notices without their text; or the error's code and details)
 and that result's SHA-256. The check fails, naming the command, when a result changes
@@ -152,7 +153,7 @@ when only floating values changed, all within a relative 1e-12 (the bounded case
 dependency update), it prints the largest relative difference.
 
 ```python
-from nogat_core.testing import corpus
+from szkarpawa.testing import corpus
 
 from demo.tool import TOOL
 
@@ -163,13 +164,13 @@ corpus.assert_corpus(TOOL, "tests/reference")  # in the tool's tests
 The same from the command line:
 
 ```sh
-python -m nogat_core.testing.corpus record --tool demo.tool:TOOL --directory tests/reference
-python -m nogat_core.testing.corpus check --tool demo.tool:TOOL --directory tests/reference
+python -m szkarpawa.testing.corpus record --tool demo.tool:TOOL --directory tests/reference
+python -m szkarpawa.testing.corpus check --tool demo.tool:TOOL --directory tests/reference
 ```
 
 ## Environment
 
-nogat-core reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
+Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
 `<TOOL>_LANG`, `<TOOL>_LOG_LEVEL`, `<TOOL>_DATA_DIR`, `<TOOL>_STATE_DIR`,
 `<TOOL>_REQUEST_LIMIT`, `<TOOL>_REQUEST_WINDOW` (each before `NOGAT_<KEY>`), and the
 server's key `<TOOL>_API_KEY` or `<TOOL>_API_KEY_FILE`. A tool lists them in its own
@@ -177,12 +178,12 @@ README and `.env.example` (DEV-18.3).
 
 ## Nogat's shared files
 
-`nogat_core.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `nogat_core.nogat_formulas` and `nogat_core.nogat_logging` are
+`szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
+`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
 Nogat's reference modules. All are byte-for-byte copies (DEV-15.6), listed with their
 Nogat commits in
-[src/nogat_core/schemas/nogat/README.md](src/nogat_core/schemas/nogat/README.md); a
-tool on nogat-core takes them from here and keeps no copy of its own (ECO-106).
+[src/szkarpawa/schemas/nogat/README.md](src/szkarpawa/schemas/nogat/README.md); a
+tool on Szkarpawa takes them from here and keeps no copy of its own (ECO-106).
 
 ## Development
 
@@ -190,7 +191,7 @@ tool on nogat-core takes them from here and keeps no copy of its own (ECO-106).
 uv sync --locked --all-extras
 scripts/gate.sh                     # ruff, mypy, pytest with coverage, commit checks
 uv run pytest tests/unit -q         # a part of the tests
-uv run scripts/generate_errors.py   # regenerate src/nogat_core/_errors.py
+uv run scripts/generate_errors.py   # regenerate src/szkarpawa/_errors.py
 ```
 
 The tests use a toy tool (`tests/toy`, its program `python -m tests.toy`) that
@@ -199,4 +200,4 @@ exercises every feature of the framework. The examples of this README run as tes
 
 ## Licence
 
-MIT, see [LICENSE](https://github.com/Daldek/NogatCore/blob/main/LICENSE).
+MIT, see [LICENSE](https://github.com/Daldek/Szkarpawa/blob/main/LICENSE).

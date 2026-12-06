@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from nogat_core import (
+from szkarpawa import (
     FRAMEWORK_NOTICES,
-    NogatCoreWarning,
     NoticeSpec,
+    SzkarpawaWarning,
     TypicalRange,
     own_text_spec,
     warning_spec,
 )
 
 
-class ShortList(NogatCoreWarning):
+class ShortList(SzkarpawaWarning):
     """A list has fewer values than an estimate needs (a toy warning)."""
 
     template = "Only {count} value(s), fewer than {minimum}: the mean is uncertain."
