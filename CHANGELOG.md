@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to nogat-core. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
+
+## [Unreleased]
+
+### Added
+
+- The framework of the computation tools, extracted from Hydrolog's at Hydrolog
+  `2199720` (step F1 of Nogat's plan of 2026-12-06): a `Tool` declaration from which
+  the Python functions of AGI-2.1, the CLI (`nogat_core.cli.main`), the MCP server
+  (`nogat_core.mcp`), the REST server with `nogat-server/1` and `nogat-job/1`
+  (`nogat_core.server`) and the agent guides (`nogat_core.guide`) are generated; the
+  catalog (commands, options, dispatch, the `<tool>-result/1` envelope, catalog
+  documents, command lines, notice registries), the error registry of Nogat ERR-3,
+  settings of DEV-18.1, providers' lines (DEV §20) carried verbatim or by a tool's
+  own type, formula specs and versions of Nogat's computation standard, typical
+  ranges, plans of outputs and atomic writes. Every name a tool publishes keeps its
+  prefix.
+- The framework's groups of every catalog: `config show` and `commands
+  list|schema|guide|batch`.
+- `computation_version` per command (Nogat CMP-2.9, ECO-107), 1 by default, in
+  `commands list`, `commands schema` and every envelope beside `formula_versions`.
+- `nogat_core.testing.corpus`: the reference corpus that guards the computation
+  versions (record, check, `assert_corpus`, canonical form and digest, the bounded
+  case of 1e-12).
+- Nogat's schemas, error registry and reference modules as package data and modules
+  (`nogat_core.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106).
