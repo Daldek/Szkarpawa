@@ -158,7 +158,8 @@ class Page:
         Called with the command's name once per computation answered ``ok`` (not a
         plan): a daily total.
     lifespan : callable, optional
-        ``() -> async context manager`` entered with the server's lifespan.
+        ``() -> async context manager`` entered with the server's lifespan once its
+        workers have started; it ends after they have stopped.
     public : bool
         The GUI is public (``[nogat.operator]``); the start record says so.
     state : object, optional
@@ -949,11 +950,13 @@ def build_app(
         state.runner.start()
         state.job_runner.start()
         async with contextlib.AsyncExitStack() as stack:
-            if page is not None and page.lifespan is not None:
-                await stack.enter_async_context(page.lifespan())
             try:
+                if page is not None and page.lifespan is not None:
+                    await stack.enter_async_context(page.lifespan())
                 yield
             finally:
+                # also when the page's lifespan fails to start; and before it ends,
+                # so that no computation reaches a page that has ended
                 await anyio.to_thread.run_sync(state.close)
 
     middleware: list[Middleware] = [*(page.middleware if page is not None else ())]

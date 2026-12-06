@@ -7,18 +7,11 @@ page, which is all nogat-core serves; the GUI's page, its stylesheet and securit
 headers, its terms and its public mode are Hydrolog's.
 """
 
-import contextlib
 import json
-import os
-import queue
 import re
 import signal
 import socket
-import subprocess
 import sys
-import threading
-import urllib.request
-from pathlib import Path
 
 import pytest
 
@@ -31,9 +24,15 @@ from nogat_core.exceptions import (  # noqa: E402
 )
 from nogat_core.schemas import validator  # noqa: E402
 from nogat_core.server import create_app, loopback, serve, url_of  # noqa: E402
+from tests.integration.server._started import (  # noqa: E402
+    Started,
+    free_port,
+    get,
+    log_records,
+    posix_signals,
+)
 from tests.toy import TOOL  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
 SERVE = (
     "import json\n"
     "from nogat_core.server import serve\n"
@@ -43,14 +42,7 @@ SERVE = (
 PROGRAM = [sys.executable, "-m", "tests.toy", "server"]
 """``toy server``: the toy's program, run from the repository."""
 TIMESTAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-START_TIMEOUT_S = 20
-STOP_TIMEOUT_S = 20
 RECORD = validator("record-1")
-
-posix_signals = pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="SIGINT and SIGTERM are POSIX signals; Windows stops a console with Ctrl+C",
-)
 
 
 @pytest.fixture
@@ -59,79 +51,9 @@ def state_dir(tmp_path_factory):
     return tmp_path_factory.mktemp("state")
 
 
-class Started:
-    """A server process, the address of its record ``start`` and its standard error."""
-
-    def __init__(self, argv, tmp_path, state_dir):
-        environment = {
-            **os.environ,
-            "TMPDIR": str(tmp_path),
-            "TOY_STATE_DIR": str(state_dir),
-            "PYTHONPATH": str(ROOT),
-        }
-        self.process = subprocess.Popen(
-            argv,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=environment,
-            cwd=tmp_path,
-        )
-        self.stderr = []
-        lines = queue.Queue()
-
-        def read():
-            for line in self.process.stderr:
-                self.stderr.append(line)
-                lines.put(line)
-            lines.put(None)
-
-        self._reader = threading.Thread(target=read, daemon=True)
-        self._reader.start()
-        while True:
-            try:
-                line = lines.get(timeout=START_TIMEOUT_S)
-            except queue.Empty:
-                self.process.kill()
-                pytest.fail(f"the server did not announce itself: {self.stderr}")
-            if line is None:
-                pytest.fail(f"the server ended: {self.stderr}")
-            with contextlib.suppress(ValueError):
-                record = json.loads(line)
-                if record.get("event") == "start":
-                    self.url = record["settings"]["url"]
-                    return
-
-    def stop(self, number):
-        """Send the signal; return standard output once the process has ended."""
-        try:
-            self.process.send_signal(number)
-            self.process.wait(timeout=STOP_TIMEOUT_S)
-            out = self.process.stdout.read()
-            self._reader.join(timeout=STOP_TIMEOUT_S)
-        finally:
-            self.process.kill()
-        return out
-
-
-def free_port():
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def log_records(state_dir, kind):
-    """Return the records of ``<state_dir>/toy/logs/<kind>-*.jsonl``, in order."""
-    return [
-        json.loads(line)
-        for path in sorted((state_dir / "toy" / "logs").glob(f"{kind}-*.jsonl"))
-        for line in path.read_text(encoding="utf-8").splitlines()
-    ]
-
-
-def get(url):
-    with urllib.request.urlopen(url, timeout=STOP_TIMEOUT_S) as response:
-        return response.status, response.headers, response.read()
+def logs_of(state_dir, kind):
+    """Return the records of the toy's ``<state_dir>/toy/logs/<kind>-*.jsonl``."""
+    return log_records(state_dir / "toy" / "logs", kind)
 
 
 @posix_signals
@@ -183,8 +105,8 @@ def test_toy_server_logs_to_files_and_prints_only_its_lifecycle(tmp_path, state_
         ("lifecycle", "stop"),
     ]
     assert printed[0]["settings"] == {"url": url, "public": False}
-    assert log_records(state_dir, "lifecycle") == printed
-    access = log_records(state_dir, "access")
+    assert logs_of(state_dir, "lifecycle") == printed
+    access = logs_of(state_dir, "access")
     for record in [*printed, *access]:
         RECORD.validate(record)
     # the value of a secret's parameter (``key``) stays out of the log
@@ -221,7 +143,7 @@ def test_warnings_before_the_log_starts_go_to_the_app_log_not_to_stderr(
         ("lifecycle", "start"),
         ("lifecycle", "stop"),
     ]
-    held = log_records(state_dir, "app")
+    held = logs_of(state_dir, "app")
     for record in held:
         RECORD.validate(record)
     assert [(r["level"], r["event"]) for r in held] == [
