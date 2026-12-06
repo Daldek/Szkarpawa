@@ -32,7 +32,9 @@ All notable changes to Szkarpawa. The format follows
   with the schemas of its documents.
 - `Command.current_options`: the options of a call under their current names.
 - Nogat's schemas, error registry and reference modules as package data and modules
-  (`szkarpawa.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106).
+  (`szkarpawa.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106). Coverage omits
+  the two verbatim module copies (floor 80 %) and the gate checks their SHA-256
+  against the listed source hashes (Fable's decision 6 of 2026-12-06).
 
 ### Changed (from Hydrolog `2199720`)
 

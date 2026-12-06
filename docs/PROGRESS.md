@@ -19,5 +19,4 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 
 - [ ] The author creates the remote `Daldek/Szkarpawa`.
 - [ ] After N1 merges in Nogat: copy the three agent schemas again from `develop`; release `0.1.0` and tag `v0.1.0` with the author's approval.
-- [ ] Confirm that coverage leaves out the verbatim Nogat copies `nogat_formulas.py` and `nogat_logging.py` (Nogat's suite tests them); without it the floor fails at about 79.5 %.
 - [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) after H0; the list of what Hydrolog removes and declares is in the plan's Results.

@@ -148,9 +148,12 @@ markers = [
 [tool.coverage.run]
 source = ["szkarpawa"]
 branch = true
-# Nogat's reference modules are verbatim copies (DEV-15.6), tested by Nogat's own
-# suite (tests/unit/test_nogat_formulas.py, test_nogat_logging.py); the floor is
-# that of Szkarpawa's code.
+# nogat_formulas.py and nogat_logging.py are verbatim copies of Nogat's reference
+# modules (standards/reference/, DEV-15.6), tested by Nogat's own suite
+# (tests/unit/test_nogat_formulas.py, test_nogat_logging.py); the floor is that of
+# Szkarpawa's code. Omitted by Fable's decision of 2026-12-06
+# (fable-pending-2026-12-06.md, decision 6); the gate checks both copies' SHA-256
+# against src/szkarpawa/schemas/nogat/README.md (tests/contract/test_schemas.py).
 omit = [
     "*/szkarpawa/nogat_formulas.py",
     "*/szkarpawa/nogat_logging.py",
