@@ -29,19 +29,21 @@ import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, get_args
 
 from nogat_core._atomic import is_same_file
 from nogat_core.catalog.envelope import OperationOutput
 from nogat_core.exceptions import ConflictError, InvalidParameterError
 
 __all__ = [
+    "CONFLICT_REASONS",
     "STORE_MARKERS",
     "OutputPlan",
     "PlannedOutput",
     "conflict_error",
     "join_plans",
     "plan_directory",
+    "plan_json_schema",
     "plan_output",
     "plan_outputs",
     "plan_schema",
@@ -82,6 +84,64 @@ store is recognised by the name of this file alone, nothing is imported from tho
 tools."""
 
 Action = Literal["write", "replace", "conflict"]
+
+CONFLICT_REASONS: Final = ("duplicate_output_name", "output_in_store", "output_exists")
+"""The reasons of a ``conflict``, in the order :func:`conflict_error` reports them."""
+
+
+def plan_json_schema(tool: str) -> dict[str, Any]:
+    """Return the JSON Schema of the plan of a ``check`` run, ``<tool>-plan/1``.
+
+    The framework writes the plan (:meth:`OutputPlan.document`), so its schema is the
+    framework's: a tool ships it among the schemas of its documents (AGI-4.1), under
+    the ``$id`` it gives them. Unknown fields are allowed, so a tool's plan may say
+    more (the address of a server it would start) and adding an optional field keeps
+    the version.
+
+    Parameters
+    ----------
+    tool : str
+        Name of the tool.
+
+    Returns
+    -------
+    dict
+        A JSON Schema (draft 2020-12) without ``$id``.
+
+    Examples
+    --------
+    >>> schema = plan_json_schema("toy")
+    >>> schema["title"], schema["properties"]["schema"]
+    ('toy-plan/1', {'const': 'toy-plan/1'})
+    """
+    identifier = plan_schema(tool)
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": identifier,
+        "description": (
+            "Plan of a `check` run: each output file with its action (DEV-19.10). "
+            "Unknown fields are allowed: adding optional fields keeps the version "
+            "(AGI-4.1)."
+        ),
+        "type": "object",
+        "required": ["schema", "targets"],
+        "properties": {
+            "schema": {"const": identifier},
+            "targets": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["option", "path", "action"],
+                    "properties": {
+                        "option": {"type": "string"},
+                        "path": {"type": "string"},
+                        "action": {"enum": list(get_args(Action))},
+                        "reason": {"enum": list(CONFLICT_REASONS)},
+                    },
+                },
+            },
+        },
+    }
 
 
 @dataclass(frozen=True)
@@ -330,7 +390,7 @@ def conflict_error(plan: OutputPlan) -> ConflictError | None:
         return None
     reason, offending = next(
         (reason, found)
-        for reason in ("duplicate_output_name", "output_in_store", "output_exists")
+        for reason in CONFLICT_REASONS
         if (found := [item for item in conflicts if item.reason == reason])
     )
     paths = [item.path for item in offending]
