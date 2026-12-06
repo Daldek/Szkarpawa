@@ -26,5 +26,23 @@ All notable changes to nogat-core. The format follows
 - `nogat_core.testing.corpus`: the reference corpus that guards the computation
   versions (record, check, `assert_corpus`, canonical form and digest, the bounded
   case of 1e-12).
+- `nogat_core.testing.formulas`: Nogat's generated tests of a formula on a tool's
+  function (`as_standard`, `ERRORS`; Hydrolog's `tests/unit/_formula_checks.py`).
+- `plan_json_schema(tool)`: the JSON Schema of `<tool>-plan/1`, which a tool ships
+  with the schemas of its documents.
+- `Command.current_options`: the options of a call under their current names.
 - Nogat's schemas, error registry and reference modules as package data and modules
   (`nogat_core.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106).
+
+### Changed (from Hydrolog `2199720`)
+
+- `config show` lists the server's key (`<TOOL>_API_KEY`, `<TOOL>_API_KEY_FILE`)
+  before the tool's own credentials.
+
+### Fixed (from Hydrolog `2199720`)
+
+- `format_command` writes a former option name as the current one, so the line that
+  `parse_command` reads from a call with a former name goes back to its canonical
+  form.
+- The progress of `commands batch` counts its calls only: a call that reports its own
+  progress no longer moves the batch's.

@@ -148,6 +148,13 @@ markers = [
 [tool.coverage.run]
 source = ["nogat_core"]
 branch = true
+# Nogat's reference modules are verbatim copies (DEV-15.6), tested by Nogat's own
+# suite (tests/unit/test_nogat_formulas.py, test_nogat_logging.py); the floor is
+# that of nogat-core's code.
+omit = [
+    "*/nogat_core/nogat_formulas.py",
+    "*/nogat_core/nogat_logging.py",
+]
 
 [tool.coverage.report]
 fail_under = 80
