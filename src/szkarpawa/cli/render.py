@@ -14,10 +14,17 @@ The summary is *generic*: it walks the JSON form of the envelope
   :data:`RECORD_BLOCKS` blocks are shown;
 * several long numeric arrays of equal length in one object (a time axis and its
   values) become one table of the first :data:`ARRAY_ROWS` rows;
+* in an object whose ``intervals`` is a list of interval entries (``confidence_level``,
+  ``ci_method``, ``ci_lower``, ``ci_upper``), the bounds of the first level are shown
+  beside the first field of :attr:`~szkarpawa.Tool.interval_estimates` present: an
+  inline list as ``estimate [lower–upper]`` items (the estimate alone where a bound is
+  null), a long one with ``ci_lower`` and ``ci_upper`` columns in its table; the
+  ``intervals`` themselves become one line of the levels and their methods;
 * the ``schema`` of the result is not shown, its ``files`` come last as the written
   files, after the notices; the lines of the data providers (``attribution`` and
   ``terms_notice`` of the envelope, Nogat DEV-20.5) come before the notices, verbatim
-  in every language.
+  in every language. A tool's :attr:`~szkarpawa.Tool.result_view` replaces the result
+  by what the layout shows of it.
 
 The framework's documents of the running tool have a layout of their own: the plan of
 ``--check`` (``<tool>-plan/1``: each target with its action, and a line that nothing
@@ -27,7 +34,8 @@ its options, rules and examples), ``commands guide`` (``<tool>-guide/1``: the te
 the guide, or the written file) and ``config show`` (``<tool>-config/1``: a table of
 the settings with their source, the settings file, credentials and store). A result
 whose schema the tool renders itself (:attr:`~szkarpawa.Tool.renderers`) is shown in
-the tool's lines instead of the generic layout.
+the tool's lines instead of the generic layout, after the title line unless the
+renderer returns :class:`~szkarpawa.Rendered` with ``title=False``.
 
 Tables are fitted to the terminal width by shortening their text columns; numbers and
 headers are never cut. The full data is always available with ``--json``.
@@ -43,6 +51,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from szkarpawa.catalog.spec import Command, Lang
 from szkarpawa.cli.texts import text
+from szkarpawa.tool import Rendered
 
 if TYPE_CHECKING:
     from szkarpawa.tool import Tool
@@ -77,6 +86,10 @@ _SLACK: Final = 2
 """A list that exceeds its limit by at most this much is shown in full."""
 _ENVELOPE_KEYS: Final = ("schema", "files")
 """Keys of a result that the summary shows as sections, not as fields."""
+_INTERVAL_KEYS: Final = frozenset(
+    {"confidence_level", "ci_method", "ci_lower", "ci_upper"}
+)
+"""Keys of every entry of ``intervals``."""
 _CONFLICT_REASONS: Final = ("output_exists", "duplicate_output_name", "output_in_store")
 
 
@@ -130,6 +143,16 @@ def _is_long_numbers(value: object) -> bool:
     )
 
 
+def _intervals_of(value: object) -> Sequence[Mapping[str, Any]] | None:
+    """Return ``value`` if it is a list of interval entries, else ``None``."""
+    items = _as_list(value)
+    if not items or not all(
+        isinstance(item, Mapping) and set(item) >= _INTERVAL_KEYS for item in items
+    ):
+        return None
+    return items
+
+
 def _limit(total: int, limit: int) -> int:
     """Rows to show of ``total``: ``limit``, or all when only a few would be left."""
     return total if total <= limit + _SLACK else limit
@@ -138,9 +161,10 @@ def _limit(total: int, limit: int) -> int:
 class _Renderer:
     """Renders JSON-native values as lines of text for one language and width."""
 
-    def __init__(self, lang: Lang, width: int) -> None:
+    def __init__(self, lang: Lang, width: int, estimates: Sequence[str] = ()) -> None:
         self.lang = lang
         self.width = max(width, 40)
+        self.estimates = tuple(estimates)
 
     def label(self, key: str, **values: object) -> str:
         return text(key, self.lang, **values)
@@ -362,6 +386,52 @@ class _Renderer:
             lines.append(self.more(len(items) - len(shown), indent))
         return lines
 
+    def with_intervals(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        """Show the bounds of the first level of ``intervals`` beside the estimates.
+
+        An inline list of estimates becomes ``estimate [lower–upper]`` items (the
+        estimate alone where a bound is null), a long one gets ``ci_lower`` and
+        ``ci_upper`` columns in its table; ``intervals`` itself becomes one line of
+        the levels and their methods. Without estimate fields the data is unchanged.
+        """
+        intervals = _intervals_of(data.get("intervals")) if self.estimates else None
+        if intervals is None:
+            return data
+        first = intervals[0]
+        lower, upper = _as_list(first["ci_lower"]), _as_list(first["ci_upper"])
+        key = next((name for name in self.estimates if _as_list(data.get(name))), None)
+        estimates = _as_list(data.get(key)) if key else None
+        shown: dict[str, Any] = {}
+        for name, value in data.items():
+            if name == "intervals":
+                value = ", ".join(
+                    f"{self.scalar(entry['confidence_level'])} "
+                    + self.scalar(entry["ci_method"])
+                    for entry in intervals
+                )
+            elif (
+                name == key
+                and estimates is not None
+                and lower is not None
+                and upper is not None
+                and len(lower) == len(upper) == len(estimates)
+            ):
+                if _is_long_numbers(estimates):
+                    shown[name] = value
+                    shown["ci_lower"], shown["ci_upper"] = lower, upper
+                    continue
+                value = [
+                    self.scalar(estimate)
+                    if low is None or high is None
+                    else (
+                        f"{self.scalar(estimate)} "
+                        f"[{self.scalar(low)}–{self.scalar(high)}]"
+                    )
+                    for estimate, low, high in zip(estimates, lower, upper, strict=True)
+                ]
+            shown[name] = value
+        return shown
+
     def mapping(
         self,
         data: Mapping[str, Any],
@@ -371,6 +441,7 @@ class _Renderer:
     ) -> list[str]:
         """Lines of an object: aligned scalars, nested blocks and tables."""
         unit_of = units or {}
+        data = self.with_intervals(data)
         groups = self.parallel_arrays(data)
         first = {group[0]: group for group in groups}
         tabled = {key for group in groups for key in group}
@@ -659,7 +730,7 @@ def _config_lines(renderer: _Renderer, result: Mapping[str, Any]) -> list[str]:
 
 
 def _generic_lines(
-    renderer: _Renderer, command: Command, data: Mapping[str, Any]
+    renderer: _Renderer, tool: Tool, command: Command, data: Mapping[str, Any]
 ) -> list[str]:
     """Render the inputs and the result of any command, walked generically."""
     units = {option.name: option.unit for option in command.options if option.unit}
@@ -673,6 +744,8 @@ def _generic_lines(
         result = {
             key: value for key, value in result.items() if key not in _ENVELOPE_KEYS
         }
+        if tool.result_view is not None:
+            result = tool.result_view(result, renderer.lang)
     lines.extend(renderer.result(result))
     return lines
 
@@ -708,24 +781,32 @@ def render_result(
         The summary without a trailing newline: a title line (the command and its
         summary), the body and, last, the providers' lines, the notices and the
         written files (``result.files``). The body of a result whose schema the tool
-        renders is the tool's lines; the plan of ``--check``, ``commands list`` and
-        ``schema``, ``commands guide`` and ``config show`` have their own layout (see
-        the module docstring; ``commands schema`` and the text of a guide have no
-        title line); any other is the inputs with their units and the result
-        (without its ``schema`` and ``files``).
+        renders is the tool's lines (with no title line if the renderer returns
+        :class:`~szkarpawa.Rendered` with ``title=False``); the plan of ``--check``,
+        ``commands list`` and ``schema``, ``commands guide`` and ``config show`` have
+        their own layout (see the module docstring; ``commands schema`` and the text
+        of a guide have no title line); any other is the inputs with their units and
+        the result (without its ``schema`` and ``files``, through the tool's
+        :attr:`~szkarpawa.Tool.result_view`).
     """
-    renderer = _Renderer(lang, width)
+    renderer = _Renderer(lang, width, tool.interval_estimates)
     result = data.get("result")
     page = data.get("page")
     head = [_header(command, lang)]
     body: list[str]
     if not isinstance(result, Mapping):
-        body = _generic_lines(renderer, command, data)
+        body = _generic_lines(renderer, tool, command, data)
         return "\n".join([*head, *body, *_tail(renderer, data)])
     schema = result.get("schema")
     own = tool.renderers.get(schema) if isinstance(schema, str) else None
     if own is not None:
-        body = own(result, lang)
+        rendered = own(result, lang)
+        if isinstance(rendered, Rendered):
+            body = list(rendered.lines)
+            if not rendered.title:
+                head = []
+        else:
+            body = rendered
     elif schema == tool.schema("plan"):
         body = _plan_lines(renderer, result)
     elif schema == tool.schema("command-list"):
@@ -740,7 +821,7 @@ def render_result(
         else:
             head, body = [], str(result.get("text", "")).rstrip("\n").splitlines()
     else:
-        body = _generic_lines(renderer, command, data)
+        body = _generic_lines(renderer, tool, command, data)
     return "\n".join([*head, *body, *_tail(renderer, data)])
 
 

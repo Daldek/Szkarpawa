@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from szkarpawa import Command, Option
+from szkarpawa import Command, Option, Rendered
 from szkarpawa.cli import render
 from szkarpawa.cli.render import format_number, render_error, render_result
 from szkarpawa.cli.texts import text
@@ -458,6 +458,156 @@ class TestToolRenderers:
             "  sum:   3.5",
             "  total: 3.5",
         ]
+
+
+class TestRenderedWithoutTitle:
+    """A renderer that returns ``Rendered(title=False)`` prints its lines alone."""
+
+    def test_no_title_line_and_the_sections_still_follow(self):
+        tool = dataclasses.replace(
+            TOOL,
+            renderers={
+                "toy-demo-run/1": lambda result, lang: Rendered(
+                    ["# A", "b"], title=False
+                )
+            },
+        )
+        notice = {"level": "info", "code": "note", "message": "FYI"}
+
+        summary = _render(
+            {"schema": "toy-demo-run/1", "markdown": "# A\nb"},
+            notices=[notice],
+            lang="en",
+            tool=tool,
+        )
+
+        assert summary.splitlines() == [
+            "# A",
+            "b",
+            f"{_label('notices', 'en')}:",
+            f"  [{_label('level_info', 'en')}] note: FYI",
+        ]
+
+    def test_rendered_with_a_title_is_a_plain_list(self):
+        tool = dataclasses.replace(
+            TOOL, renderers={"toy-demo-run/1": lambda result, lang: Rendered(["x"])}
+        )
+
+        summary = _render({"schema": "toy-demo-run/1"}, lang="en", tool=tool)
+
+        assert summary.splitlines() == ["demo run: Summary.", "x"]
+
+
+class TestResultView:
+    """A tool's ``result_view`` is what the generic layout shows of a result."""
+
+    @staticmethod
+    def _view(result, lang):
+        return {**result, "drawing": f"SVG, {len(result['drawing'])} B"}
+
+    def test_the_view_replaces_the_result_and_keeps_the_inputs(self):
+        tool = dataclasses.replace(TOOL, result_view=self._view)
+
+        summary = _render(
+            {"schema": "toy-demo-run/1", "drawing": "<svg></svg>", "n": 2},
+            inputs={"mode": "fast"},
+            lang="en",
+            tool=tool,
+        )
+
+        assert summary.splitlines()[1:] == [
+            f"{_label('input', 'en')}:",
+            "  mode: fast",
+            f"{_label('result', 'en')}:",
+            "  drawing: SVG, 11 B",
+            "  n:       2",
+        ]
+
+    def test_the_view_gets_the_result_without_its_envelope_keys_and_the_lang(self):
+        seen = []
+        tool = dataclasses.replace(
+            TOOL, result_view=lambda result, lang: seen.append((result, lang)) or result
+        )
+
+        _render({"schema": "toy-demo-run/1", "x": 1}, files=[], lang="pl", tool=tool)
+
+        assert seen == [({"x": 1}, "pl")]
+
+
+class TestIntervals:
+    """The first level's bounds stand beside the estimates; the levels in one line."""
+
+    TOOL = dataclasses.replace(
+        TOOL, interval_estimates=("quantiles", "annual_median_values")
+    )
+
+    @staticmethod
+    def _interval(level, method, lower, upper):
+        return {
+            "confidence_level": level,
+            "ci_method": method,
+            "ci_lower": lower,
+            "ci_upper": upper,
+            "ci_samples": None,
+        }
+
+    def test_inline_quantiles_carry_the_bounds_of_the_first_level(self):
+        fit = {
+            "quantiles": [10.0, 20.0, 30.0],
+            "intervals": [
+                self._interval(0.68, "delta", [9.5, 18.25, None], [10.5, 21.0, None]),
+                self._interval(0.95, "delta", [9.0, 17.0, None], [11.0, 23.0, None]),
+            ],
+        }
+        summary = _render({"fit": fit}, lang="en", tool=self.TOOL)
+        assert summary.splitlines()[-2:] == [
+            "    quantiles: [10 [9.5–10.5], 20 [18.25–21], 30]",
+            "    intervals: 0.68 delta, 0.95 delta",
+        ]
+
+    def test_an_interval_not_computed_leaves_the_quantiles_alone(self):
+        fit = {
+            "quantiles": [10.0, 20.0],
+            "intervals": [self._interval(0.95, None, None, None)],
+        }
+        summary = _render(fit, lang="en", tool=self.TOOL)
+        assert summary.splitlines()[-2:] == [
+            "  quantiles: [10, 20]",
+            f"  intervals: 0.95 {_label('none', 'en')}",
+        ]
+
+    def test_a_long_curve_gets_columns_of_the_bounds(self):
+        count = 10
+        result = {
+            "curve_exceedance_percents": [float(p) for p in range(count)],
+            "annual_median_values": [float(100 - p) for p in range(count)],
+            "intervals": [
+                self._interval(
+                    0.9,
+                    "order_statistics",
+                    [float(99 - p) for p in range(count)],
+                    [float(101 - p) for p in range(count)],
+                )
+            ],
+        }
+        lines = _render(result, lang="en", tool=self.TOOL).splitlines()
+        assert lines[2].split() == [
+            "curve_exceedance_percents",
+            "annual_median_values",
+            "ci_lower",
+            "ci_upper",
+        ]
+        assert lines[4].split() == ["0", "100", "99", "101"]
+        assert lines[-1] == "  intervals: 0.9 order_statistics"
+
+    def test_without_estimate_fields_intervals_are_an_ordinary_field(self):
+        fit = {
+            "quantiles": [10.0],
+            "intervals": [self._interval(0.95, "delta", [9.0], [11.0])],
+        }
+        lines = _render(fit, lang="en").splitlines()
+        assert "  quantiles: [10]" in lines
+        assert "  intervals (1):" in lines
 
 
 class TestPlan:
