@@ -4,7 +4,15 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-07
+
+The reference corpus compares values within a per-case bound, 1e-12 or 1e-6 for a
+case flagged `iterative` (Fable's rule of 2026-12-07 for the plan's question 6, under
+the author's delegation): a new corpus field and a new comparison rule, so a minor
+(Nogat REL-1.1). An individual release by Nogat REL-2.1; tools pin
+`git+https://github.com/Daldek/Szkarpawa@v0.3.0` (REL-5.1). An unflagged corpus
+recorded under 0.2.x holds as before, except that floats within the bound now pass
+instead of failing as `within_bound`; nothing needs recording again.
 
 ### Added
 
