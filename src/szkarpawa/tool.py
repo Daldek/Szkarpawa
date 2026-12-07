@@ -59,7 +59,15 @@ if TYPE_CHECKING:
     from szkarpawa.guide import Guide
     from szkarpawa.nogat_formulas import FormulaSpec, TierBSpec
 
-__all__ = ["CONFIG_GROUP", "META_GROUP", "Renderer", "Tool", "current_tool"]
+__all__ = [
+    "CONFIG_GROUP",
+    "META_GROUP",
+    "Rendered",
+    "Renderer",
+    "ResultView",
+    "Tool",
+    "current_tool",
+]
 
 CONFIG_GROUP: Final = "szkarpawa.catalog.config"
 """The framework's group ``config``: ``config show`` (DEV-18.6)."""
@@ -68,11 +76,39 @@ META_GROUP: Final = "szkarpawa.catalog.meta"
 REQUIRED_COMMANDS: Final = ("commands list", "commands schema", "config show")
 """Commands every catalog has (AGI-2.4, AGI-5.9, DEV-18.6)."""
 
-Renderer = Callable[[Mapping[str, Any], str], list[str]]
+
+@dataclass(frozen=True)
+class Rendered:
+    """A tool's rendering of a result, and whether the title line precedes it.
+
+    Parameters
+    ----------
+    lines : list of str
+        The lines of human text that replace the generic layout of the result.
+    title : bool, optional
+        ``False`` prints the lines without the title line (``<command>: <summary>``),
+        for a result that is a text of its own (a report's markdown); the providers'
+        lines, the notices and the written files still follow.
+    """
+
+    lines: list[str]
+    title: bool = True
+
+
+Renderer = Callable[[Mapping[str, Any], str], list[str] | Rendered]
 """Writes a result document of one schema as lines of human text.
 
 Called with the ``result`` of the envelope and the language (``"pl"`` or ``"en"``); the
-CLI prints the lines instead of its generic layout (:attr:`Tool.renderers`).
+CLI prints the lines instead of its generic layout (:attr:`Tool.renderers`), after the
+title line unless the renderer returns :class:`Rendered` with ``title=False``.
+"""
+
+ResultView = Callable[[Mapping[str, Any], str], Mapping[str, Any]]
+"""Turns a result into what the generic layout of the command line shows.
+
+Called with the ``result`` of the envelope without its ``schema`` and ``files`` and the
+language; the generic layout walks its return instead (:attr:`Tool.result_view`). The
+JSON output is not affected.
 """
 
 
@@ -128,6 +164,15 @@ class Tool:
         The templates and texts of the agent guides (``commands guide``).
     renderers : Mapping of str to Renderer, optional
         Human renderings of result documents by their schema, for the command line.
+    interval_estimates : tuple of str, optional
+        Fields of a result whose bounds its ``intervals`` hold (``"quantiles"``), in
+        the order they are looked for: the command line shows the bounds of the
+        first level beside the first of them present (see
+        :mod:`szkarpawa.cli.render`). Empty, the default, shows ``intervals`` as any
+        field.
+    result_view : ResultView or None, optional
+        What the generic layout of the command line shows of a result (a nested
+        document as one line); ``None`` shows the result itself.
     mcp_instructions : str, optional
         English paragraphs of the MCP server's instructions that only the tool can
         say (its provenance, its inputs); within the budget of DOC-1.7 with the rest.
@@ -167,6 +212,8 @@ class Tool:
     credentials: tuple[str, ...] = ()
     guide: Guide | None = None
     renderers: Mapping[str, Renderer] = field(default_factory=dict)
+    interval_estimates: tuple[str, ...] = ()
+    result_view: ResultView | None = None
     mcp_instructions: str = ""
     batch_refused: tuple[str, ...] = ()
     _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
