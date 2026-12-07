@@ -147,10 +147,14 @@ again.
 `szkarpawa.testing.corpus` keeps a tool's `tests/reference/<group>/<verb>.json`: per
 command, its recorded version and cases, each with its options, its canonical result
 (status, result, items, notices without their text; or the error's code and details)
-and that result's SHA-256. The check fails, naming the command, when a result changes
-under an unchanged version, and asks to record again when the version was raised;
-when only floating values changed, all within a relative 1e-12 (the bounded case of a
-dependency update), it prints the largest relative difference.
+and that result's SHA-256, which identifies the recording. The check compares each
+case's current canonical result with the recorded one, value by value: non-float
+values must be identical, and two floats pass when `|a - b| <= bound * max(1, |a|,
+|b|)`, with a bound of 1e-12, or 1e-6 for a case whose record carries `"iterative":
+"<reason naming the optimizer>"` (set by the author who records it, per case, never
+per command). A case outside its bound under an unchanged version fails, naming the
+command; a raised version asks to record again. The check must hold on any machine
+with the pinned dependencies.
 
 ```python
 from szkarpawa.testing import corpus

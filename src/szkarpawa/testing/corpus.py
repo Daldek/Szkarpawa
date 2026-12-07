@@ -5,16 +5,29 @@ raised whenever the command's result or error for the same input and options can
 change. The reference corpus checks that it was: ``tests/reference/`` of the tool
 holds, per command, recorded inputs and options and the canonical ``result`` stored
 beside its SHA-256 (or the ``error`` code and ``details``), and the tool's gate runs
-:func:`assert_corpus`:
+:func:`assert_corpus`, which compares the current canonical form of each case with
+the recorded one, value by value (Fable's rule of 2026-12-07, the plan's question 6
+amended):
 
-* a changed digest under an unchanged version fails and names the command;
-* a version that differs from the recorded one fails until the cases are recorded
-  again (:func:`record`, in the same commit as the raise);
-* a change whose only differences are floating values within a relative
-  :data:`RELATIVE_BOUND` (1e-12) is the bounded case of a dependency update (NumPy,
-  SciPy): the failure prints the largest relative difference, and the corpus may be
-  recorded again without a raise in a commit that names the dependency and that
-  figure. Nothing else decides it.
+* non-float values (integers, strings, the length of a list, keys, the place of a
+  ``null``) must be identical;
+* two floats pass when ``|a - b| <= bound * max(1, |a|, |b|)``: relative, with an
+  absolute floor equal to the bound so that a value near zero does not fail on
+  rounding. The bound is :data:`RELATIVE_BOUND` (1e-12), or :data:`ITERATIVE_BOUND`
+  (1e-6) for a case whose record carries ``"iterative": "<reason>"``, the reason
+  naming the iterative optimizer its code path calls (``scipy.optimize.minimize via
+  stats.genextreme.fit``). Only the author who records a case flags it, per case,
+  never per command; Szkarpawa never flags one itself;
+* the stored SHA-256 identifies the recording (a digest that is not that of the
+  stored form is ``corrupt``); it is not compared with the current one;
+* a case outside its bound, or with any other difference, under an unchanged version
+  fails and names the command: raise the version and record again (:func:`record`,
+  in the same commit as the raise); a version that differs from the recorded one
+  fails until the cases are recorded again.
+
+The check must hold on any machine with the pinned dependencies; a difference within
+the bound is none. A dependency update whose cases all hold may record again without
+a raise.
 
 Layout
 ------
@@ -26,7 +39,9 @@ for ``calc add``)::
       "computation_version": 1,
       "cases": [
         {"name": "example-1", "options": {...}, "canonical": {...},
-         "sha256": "<hex>"}
+         "sha256": "<hex>"},
+        {"name": "fit", "options": {...}, "canonical": {...}, "sha256": "<hex>",
+         "iterative": "scipy.optimize.minimize via stats.genextreme.fit"}
       ]
     }
 
@@ -56,7 +71,7 @@ Use from a tool's tests::
     def test_reference_corpus():
         corpus.assert_corpus(TOOL, Path(__file__).parent / "reference")
 
-and to record (a new command, a raised version, the bounded case)::
+and to record (a new command, a raised version, a dependency update)::
 
     python -m szkarpawa.testing.corpus record --tool hydrolog.tool:TOOL \
         --directory tests/reference [--command "tc kirpich"]
@@ -84,6 +99,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_EXCLUDED",
+    "ITERATIVE_BOUND",
     "RELATIVE_BOUND",
     "Case",
     "CommandCorpus",
@@ -105,8 +121,9 @@ __all__ = [
 ]
 
 RELATIVE_BOUND: Final = 1e-12
-"""The relative difference of floating values that a dependency update may bring
-without a raise of ``computation_version`` (the plan's decision 6)."""
+"""The bound of the floats of a case: ``|a - b| <= bound * max(1, |a|, |b|)``."""
+ITERATIVE_BOUND: Final = 1e-6
+"""The bound of the floats of a case flagged ``iterative`` (an optimizer's noise)."""
 DEFAULT_EXCLUDED: Final = (
     "config show",
     "commands batch",
@@ -347,22 +364,35 @@ class Case:
     canonical : dict
         The canonical form it gave when it was recorded.
     sha256 : str
-        The digest of ``canonical``.
+        The digest of ``canonical``: it identifies the recording.
+    iterative : str or None
+        Why its floats are compared at :data:`ITERATIVE_BOUND`: the iterative
+        optimizer its code path calls, set by the author who records it; ``None``
+        compares them at :data:`RELATIVE_BOUND`.
     """
 
     name: str
     options: dict[str, Any]
     canonical: dict[str, Any]
     sha256: str
+    iterative: str | None = None
+
+    @property
+    def bound(self) -> float:
+        """float: the bound of its floats (see the module)."""
+        return RELATIVE_BOUND if self.iterative is None else ITERATIVE_BOUND
 
     def to_dict(self) -> dict[str, Any]:
         """Return the case as the corpus file holds it."""
-        return {
+        data: dict[str, Any] = {
             "name": self.name,
             "options": self.options,
             "canonical": self.canonical,
             "sha256": self.sha256,
         }
+        if self.iterative is not None:
+            data["iterative"] = self.iterative
+        return data
 
 
 @dataclass(frozen=True)
@@ -408,16 +438,24 @@ def load(path: str | os.PathLike[str]) -> CommandCorpus:
     Raises
     ------
     ValueError
-        If the file is not a corpus file.
+        If the file is not a corpus file, if a case's ``iterative`` is not a reason
+        (a non-blank string), or if the command itself carries ``iterative``: a flag
+        is per case.
     """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     try:
+        if "iterative" in data:
+            raise ValueError(
+                f"{path}: 'iterative' flags a case, not a command: move it to each "
+                "case whose code path calls an iterative optimizer"
+            )
         cases = tuple(
             Case(
                 name=str(item["name"]),
                 options=dict(item["options"]),
                 canonical=dict(item["canonical"]),
                 sha256=str(item["sha256"]),
+                iterative=_reason(path, item),
             )
             for item in data["cases"]
         )
@@ -428,6 +466,19 @@ def load(path: str | os.PathLike[str]) -> CommandCorpus:
         )
     except (KeyError, TypeError) as exc:
         raise ValueError(f"{path}: not a corpus file of a command: {exc}") from exc
+
+
+def _reason(path: str | os.PathLike[str], item: Mapping[str, Any]) -> str | None:
+    """Return the ``iterative`` reason of a case, ``None`` without the key."""
+    if "iterative" not in item:
+        return None
+    reason = item["iterative"]
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(
+            f"{path}: case {item.get('name')!r}: 'iterative' must name the iterative "
+            f"optimizer its code path calls, not {reason!r}"
+        )
+    return reason
 
 
 def _write(path: Path, corpus: CommandCorpus) -> None:
@@ -462,11 +513,12 @@ def record(
 ) -> list[Path]:
     """Record the cases of commands: their canonical forms and digests.
 
-    A command whose file exists keeps its cases (names and options) and gets their
-    current canonical forms and its current ``computation_version``; a command
-    without a file gets one case per catalog example (``example-<n>``). Record after
-    raising a command's version, for a new command, or in the bounded case of a
-    dependency update (see the module); never to make a failing check pass silently.
+    A command whose file exists keeps its cases (names, options and ``iterative``
+    flags) and gets their current canonical forms and its current
+    ``computation_version``; a command without a file gets one case per catalog
+    example (``example-<n>``), unflagged. Record after raising a command's version,
+    for a new command, or after a dependency update whose cases all hold (see the
+    module); never to make a failing check pass silently.
 
     Parameters
     ----------
@@ -491,17 +543,19 @@ def record(
     for command in _selected(tool, commands, exclude, include_network):
         path = corpus_path(directory, command.name)
         if path.exists():
-            seeds = [(case.name, case.options) for case in load(path).cases]
+            seeds = [
+                (case.name, case.options, case.iterative) for case in load(path).cases
+            ]
         else:
             seeds = [
-                (f"example-{number}", dict(example))
+                (f"example-{number}", dict(example), None)
                 for number, example in enumerate(command.examples, start=1)
             ]
         files = path.with_suffix("")
         cases = []
-        for name, options in seeds:
+        for name, options, iterative in seeds:
             form = run_case(tool, command.name, options, files=files)
-            cases.append(Case(name, dict(options), form, digest(form)))
+            cases.append(Case(name, dict(options), form, digest(form), iterative))
         _write(
             path, CommandCorpus(command.name, command.computation_version, tuple(cases))
         )
@@ -523,7 +577,8 @@ class Difference:
     recorded, current : object
         The two values (``None`` for a missing one).
     relative : float or None
-        The relative difference of two floating values, ``|a - b| / max(|a|, |b|)``;
+        The difference of two floating values relative to the larger of 1 and their
+        magnitudes, ``|a - b| / max(1, |a|, |b|)``, which a case's bound limits;
         ``None`` for any other difference.
     """
 
@@ -553,11 +608,21 @@ class Comparison:
         ]
         return max(values) if values else None
 
-    @property
-    def within_bound(self) -> bool:
-        """bool: every difference is of floats within :data:`RELATIVE_BOUND`."""
-        return bool(self.differences) and all(
-            item.relative is not None and item.relative <= RELATIVE_BOUND
+    def holds(self, bound: float = RELATIVE_BOUND) -> bool:
+        """Return whether every difference is of floats within ``bound``.
+
+        Parameters
+        ----------
+        bound : float, optional
+            The case's bound (:attr:`Case.bound`).
+
+        Returns
+        -------
+        bool
+            ``True`` for no difference, or only floats with ``relative <= bound``.
+        """
+        return all(
+            item.relative is not None and item.relative <= bound
             for item in self.differences
         )
 
@@ -567,8 +632,7 @@ def _number(value: Any) -> bool:
 
 
 def _relative(first: float, second: float) -> float:
-    scale = max(abs(first), abs(second))
-    return 0.0 if scale == 0 else abs(first - second) / scale
+    return abs(first - second) / max(1.0, abs(first), abs(second))
 
 
 def _walk(recorded: Any, current: Any, path: str, found: list[Difference]) -> None:
@@ -613,12 +677,12 @@ def compare(recorded: Any, current: Any) -> Comparison:
     -------
     Comparison
         The differences; a pair of floating values (or of an integer and a float)
-        carries its relative difference.
+        carries its relative difference, ``|a - b| / max(1, |a|, |b|)``.
 
     Examples
     --------
     >>> found = compare({"result": {"q": 1.0}}, {"result": {"q": 1.0 + 1e-15}})
-    >>> found.within_bound, found.differences[0].path
+    >>> found.holds(), found.differences[0].path
     (True, 'result.q')
     """
     found: list[Difference] = []
@@ -628,9 +692,7 @@ def compare(recorded: Any, current: Any) -> Comparison:
 
 # --- checking -------------------------------------------------------------------------
 
-FindingKind = Literal[
-    "missing", "unknown", "corrupt", "version_changed", "changed", "within_bound"
-]
+FindingKind = Literal["missing", "unknown", "corrupt", "version_changed", "changed"]
 
 
 @dataclass(frozen=True)
@@ -643,13 +705,11 @@ class Finding:
         The command.
     kind : str
         One of ``missing``, ``unknown``, ``corrupt``, ``version_changed``,
-        ``changed``, ``within_bound``.
-        ``missing``: the command has no corpus; ``unknown``: a corpus names no command
-        of the catalog; ``corrupt``: a stored digest is not that of its canonical
-        form; ``version_changed``: the catalog's version differs from the recorded
-        one (record again); ``changed``: a result changed under the same version
-        (raise it); ``within_bound``: only floating values changed, all within
-        :data:`RELATIVE_BOUND` (a dependency update may record again).
+        ``changed``. ``missing``: the command has no corpus; ``unknown``: a corpus
+        names no command of the catalog; ``corrupt``: a stored digest is not that of
+        its canonical form; ``version_changed``: the catalog's version differs from
+        the recorded one (record again); ``changed``: a result changed under the same
+        version beyond its case's bound (raise it).
     message : str
         What happened and what to do.
     case : str or None
@@ -697,30 +757,13 @@ def _shown(value: Any) -> str:
 
 def _case_finding(command: Command, case: Case, comparison: Comparison) -> Finding:
     largest = comparison.largest_relative
-    if comparison.within_bound:
-        return Finding(
-            command.name,
-            "within_bound",
-            (
-                f"{command.name!r}, case {case.name!r}: only floating values differ, "
-                f"largest relative difference {largest:.3g} (at "
-                f"{comparison.differences[0].path}; bound {RELATIVE_BOUND:g}). A "
-                "dependency update may record the corpus again without raising "
-                "computation_version, in a commit naming the dependency and this "
-                "figure."
-            ),
-            case.name,
-            largest,
-        )
     first = next(
-        (
-            item
-            for item in comparison.differences
-            if item.relative is None or item.relative > RELATIVE_BOUND
-        ),
-        comparison.differences[0],
+        item
+        for item in comparison.differences
+        if item.relative is None or item.relative > case.bound
     )
     extra = f"; largest relative difference {largest:.3g}" if largest else ""
+    flag = "iterative, " if case.iterative is not None else ""
     return Finding(
         command.name,
         "changed",
@@ -729,7 +772,7 @@ def _case_finding(command: Command, case: Case, comparison: Comparison) -> Findi
             f"computation_version stays {command.computation_version}: raise it and "
             f"record the corpus again ({len(comparison.differences)} difference(s), "
             f"at {first.path or '(root)'}: {_shown(first.recorded)} -> "
-            f"{_shown(first.current)}{extra})"
+            f"{_shown(first.current)}{extra}; {flag}bound {case.bound:g})"
         ),
         case.name,
         largest,
@@ -824,11 +867,10 @@ def check(
                 continue
             count += 1
             current = run_case(tool, command.name, case.options, files=files)
-            if digest(current) == case.sha256:
+            comparison = compare(case.canonical, current)
+            if comparison.holds(case.bound):
                 continue
-            findings.append(
-                _case_finding(command, case, compare(case.canonical, current))
-            )
+            findings.append(_case_finding(command, case, comparison))
     return Report(tuple(findings), count)
 
 
