@@ -12,7 +12,7 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 | CLI, MCP server, REST server | done | `szkarpawa.cli.main(tool)`, `szkarpawa.mcp`, `szkarpawa.server.create_app(tool)` with `nogat-server/1` and `nogat-job/1` |
 | `computation_version` (plan C1) | done | integer ≥ 1 per command, default 1; in `commands list`, `commands schema` and every envelope beside `formula_versions` |
 | Reference corpus (plan C2) | done | `szkarpawa.testing.corpus`: record, check, the bounded 1e-12 case for dependency updates |
-| Nogat copies | done | schemas and reference modules of Nogat `b39f389`; `result-1`, `command-list-1`, `commands-1` of the unmerged `a911119`: copy again from N1's merge |
+| Nogat copies | done | schemas and reference modules equal to Nogat `develop` `1d3340e` (2026-12-07); `result-1`, `command-list-1`, `commands-1` of N1's merge `f4f7657`, the rest unchanged since `b39f389` |
 | Gate | done | `scripts/gate.sh` green on `87fd2f9`: 2,243 passed, 13 skipped, coverage 94.89 % |
 
 ## Next

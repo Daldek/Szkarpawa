@@ -8,9 +8,9 @@ again when the standard changes and update this list.
 
 | File | Nogat path | Nogat commit | SHA-256 (first 16) |
 |---|---|---|---|
-| `result-1.schema.json` | `schemas/agent/` | `a911119` (feat/n1-computation-tools: `computation_version`, CMP-2.9) | `31e1314083e0eebe` |
-| `command-list-1.schema.json` | `schemas/agent/` | `a911119` | `9367ae3da058d249` |
-| `commands-1.schema.json` | `schemas/agent/` | `a911119` | `b1bc9fed80f28dea` |
+| `result-1.schema.json` | `schemas/agent/` | `f4f7657` (N1's merge: `computation_version`, CMP-2.9) | `31e1314083e0eebe` |
+| `command-list-1.schema.json` | `schemas/agent/` | `f4f7657` | `9367ae3da058d249` |
+| `commands-1.schema.json` | `schemas/agent/` | `f4f7657` | `b1bc9fed80f28dea` |
 | `error-1.schema.json` | `schemas/agent/` | `b39f389` (2026-12-06) | `c80ff6eb0a6d78a2` |
 | `error_registry.json` | `standards/error_registry.json` | `b39f389` (standard 1.8) | `b3b06fa664365bb9` |
 | `server-1.schema.json` | `schemas/exchange/` | `b39f389` | `6ff125d7af03ee4a` |
@@ -21,7 +21,6 @@ again when the standard changes and update this list.
 | `../../nogat_formulas.py` | `standards/reference/nogat_formulas.py` | `b39f389` | `f597461285e4b591` |
 | `../../nogat_logging.py` | `standards/reference/nogat_logging.py` | `b39f389` | `66964a5167ab8edd` |
 
-`a911119` is on Nogat's branch `feat/n1-computation-tools` (step N1 of the plan of
-2026-12-06), not merged yet: copy the three agent schemas again from the merge and
-from the release tag when they exist. `src/szkarpawa/_errors.py` is generated from
-`error_registry.json` with `uv run scripts/generate_errors.py`.
+`f4f7657` merges Nogat's step N1 (plan of 2026-12-06) into `develop`; every copy
+above equals Nogat `develop` `1d3340e` (2026-12-07). `src/szkarpawa/_errors.py` is
+generated from `error_registry.json` with `uv run scripts/generate_errors.py`.
