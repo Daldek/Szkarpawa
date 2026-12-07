@@ -117,36 +117,142 @@ def test_changed_result_under_the_same_version_fails_naming_the_command(
         corpus.assert_corpus(TOOL, tmp_path, commands=[ADD])
 
 
-def test_floats_within_the_bound_report_the_largest_difference(tmp_path):
-    _record(tmp_path, DIVIDE)
-    path = corpus.corpus_path(tmp_path, DIVIDE)
+def _shift_ratio(path: Path, factor: float, iterative: object = None) -> None:
+    """Move the recorded ratio of the first case; flag it when ``iterative`` is set."""
 
     def shift(data):
         case = data["cases"][0]
-        case["canonical"]["result"]["ratio"] = 2.0 * (1 + 3e-13)
+        case["canonical"]["result"]["ratio"] = 2.0 * factor
         case["sha256"] = corpus.digest(case["canonical"])
+        if iterative is not None:
+            case["iterative"] = iterative
 
     _edit(path, shift)
+
+
+def test_floats_within_the_bound_hold_although_the_digest_differs(tmp_path):
+    _record(tmp_path, DIVIDE)
+    path = corpus.corpus_path(tmp_path, DIVIDE)
+    _shift_ratio(path, 1 + 3e-13)
+
     report = corpus.check(TOOL, tmp_path, commands=[DIVIDE])
-    [finding] = report.findings
-    assert finding.kind == "within_bound"
-    assert finding.largest_relative == pytest.approx(3e-13, rel=1e-3)
-    assert "3e-13" in finding.message
+
+    assert report.ok
+    assert report.cases == 1
 
 
-def test_floats_beyond_the_bound_are_a_change(tmp_path):
+def test_an_unflagged_case_at_2e_8_is_a_change(tmp_path):
+    _record(tmp_path, DIVIDE)
+    _shift_ratio(corpus.corpus_path(tmp_path, DIVIDE), 1 + 2e-8)
+
+    [finding] = corpus.check(TOOL, tmp_path, commands=[DIVIDE]).findings
+
+    assert finding.kind == "changed"
+    assert finding.largest_relative == pytest.approx(2e-8, rel=1e-3)
+    assert "bound 1e-12" in finding.message
+
+
+def test_a_flagged_case_at_2e_8_holds(tmp_path):
+    _record(tmp_path, DIVIDE)
+    reason = "scipy.optimize.minimize via stats.genextreme.fit"
+    _shift_ratio(corpus.corpus_path(tmp_path, DIVIDE), 1 + 2e-8, reason)
+
+    assert corpus.check(TOOL, tmp_path, commands=[DIVIDE]).ok
+
+
+def test_a_flagged_case_beyond_1e_6_is_a_change(tmp_path):
+    _record(tmp_path, DIVIDE)
+    _shift_ratio(corpus.corpus_path(tmp_path, DIVIDE), 1 + 1e-5, "an optimizer")
+
+    [finding] = corpus.check(TOOL, tmp_path, commands=[DIVIDE]).findings
+
+    assert finding.kind == "changed"
+    assert "iterative, bound 1e-06" in finding.message
+
+
+def test_a_flagged_case_still_needs_identical_non_floats(tmp_path):
     _record(tmp_path, DIVIDE)
     path = corpus.corpus_path(tmp_path, DIVIDE)
 
-    def shift(data):
+    def flag_and_add(data):
         case = data["cases"][0]
-        case["canonical"]["result"]["ratio"] = 2.0 * (1 + 1e-9)
+        case["iterative"] = "an optimizer"
+        case["canonical"]["result"]["iterations"] = 3
         case["sha256"] = corpus.digest(case["canonical"])
 
-    _edit(path, shift)
+    _edit(path, flag_and_add)
+
     [finding] = corpus.check(TOOL, tmp_path, commands=[DIVIDE]).findings
+
     assert finding.kind == "changed"
-    assert finding.largest_relative == pytest.approx(1e-9, rel=1e-3)
+    assert "result.iterations" in finding.message
+
+
+@pytest.mark.parametrize(
+    ("recorded", "current", "holds"),
+    [
+        (0.0, 1e-13, True),  # near zero: the floor of 1, not a relative 1
+        (1e-20, 5e-13, True),
+        (1e-20, 2e-12, False),  # the floor is the bound, not a free pass
+        (1e6, 1e6 * (1 + 5e-13), True),  # relative above 1
+        (1e6, 1e6 + 1e-5, False),
+        (3, 3.0 + 1e-13, True),  # an integer and a float are compared as floats
+        (3, 4, False),  # two integers are identical or differ
+        ("1.0", "1.0000000000001", False),
+        (None, 0.0, False),
+    ],
+)
+def test_floats_compare_within_the_bound_of_max_one_and_their_size(
+    recorded, current, holds
+):
+    found = corpus.compare({"x": recorded}, {"x": current})
+
+    assert found.holds(corpus.RELATIVE_BOUND) is holds
+
+
+def test_the_iterative_bound_is_relative_with_the_same_floor():
+    found = corpus.compare({"shape": 0.0}, {"shape": 5e-7})
+
+    assert found.holds(corpus.ITERATIVE_BOUND)
+    assert not found.holds(corpus.RELATIVE_BOUND)
+    assert not corpus.compare({"shape": 0.0}, {"shape": 2e-6}).holds(
+        corpus.ITERATIVE_BOUND
+    )
+
+
+@pytest.mark.parametrize("reason", ["", "   ", None, 1, True])
+def test_a_flag_without_a_reason_is_refused(tmp_path, reason):
+    _record(tmp_path, DIVIDE)
+    path = corpus.corpus_path(tmp_path, DIVIDE)
+    _edit(path, lambda data: data["cases"][0].update(iterative=reason))
+
+    with pytest.raises(ValueError, match="iterative"):
+        corpus.load(path)
+
+
+def test_a_flag_on_the_command_is_refused(tmp_path):
+    _record(tmp_path, DIVIDE)
+    path = corpus.corpus_path(tmp_path, DIVIDE)
+    _edit(path, lambda data: data.update(iterative="an optimizer"))
+
+    with pytest.raises(ValueError, match="not a command"):
+        corpus.load(path)
+
+
+def test_record_keeps_the_flag_and_flags_nothing_itself(tmp_path):
+    _record(tmp_path, DIVIDE, ADD)
+    divide = corpus.corpus_path(tmp_path, DIVIDE)
+    _edit(divide, lambda data: data["cases"][0].update(iterative="an optimizer"))
+
+    _record(tmp_path, DIVIDE, ADD)
+
+    [flagged] = json.loads(divide.read_text(encoding="utf-8"))["cases"]
+    [plain] = json.loads(corpus.corpus_path(tmp_path, ADD).read_text(encoding="utf-8"))[
+        "cases"
+    ]
+    assert flagged["iterative"] == "an optimizer"
+    assert "iterative" not in plain
+    assert corpus.load(divide).cases[0].bound == corpus.ITERATIVE_BOUND
 
 
 def test_a_raised_version_asks_to_record_again(tmp_path):
@@ -233,7 +339,7 @@ def test_compare_names_the_path_of_each_difference():
         "result.b",
         "result.c",
     ]
-    assert not found.within_bound
+    assert not found.holds()
 
 
 def test_command_line_records_and_checks(tmp_path, capsys):
