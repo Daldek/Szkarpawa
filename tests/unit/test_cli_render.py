@@ -461,7 +461,7 @@ class TestToolRenderers:
 
 
 class TestRenderedWithoutTitle:
-    """A renderer that returns ``Rendered(title=False)`` prints its lines alone."""
+    """A renderer's ``Rendered(title=False)`` drops the title; ``None`` is generic."""
 
     def test_no_title_line_and_the_sections_still_follow(self):
         tool = dataclasses.replace(
@@ -496,6 +496,26 @@ class TestRenderedWithoutTitle:
         summary = _render({"schema": "toy-demo-run/1"}, lang="en", tool=tool)
 
         assert summary.splitlines() == ["demo run: Summary.", "x"]
+
+    def test_a_renderer_returning_none_keeps_the_generic_layout(self):
+        tool = dataclasses.replace(
+            TOOL, renderers={"toy-demo-run/1": lambda result, lang: None}
+        )
+
+        summary = _render(
+            {"schema": "toy-demo-run/1", "x": 1},
+            inputs={"mode": "fast"},
+            lang="en",
+            tool=tool,
+        )
+
+        assert summary.splitlines() == [
+            "demo run: Summary.",
+            f"{_label('input', 'en')}:",
+            "  mode: fast",
+            f"{_label('result', 'en')}:",
+            "  x: 1",
+        ]
 
 
 class TestResultView:
