@@ -4,6 +4,32 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### Added
+
+- A case of the reference corpus may carry `"iterative": "<reason naming the
+  optimizer>"`, set by the author who records it: its floats are compared at
+  `ITERATIVE_BOUND` (1e-6) instead of `RELATIVE_BOUND` (1e-12). Per case only:
+  `load` refuses a flag without a reason and a flag on the command; `record` keeps a
+  case's flag and never sets one. `Case.bound` gives a case's bound.
+
+### Changed
+
+- The corpus compares, it does not reproduce bits (Fable's rule of 2026-12-07, the
+  plan's question 6 amended): a case holds when its non-float values are identical
+  and every pair of floats has `|a - b| <= bound * max(1, |a|, |b|)` (relative, with
+  an absolute floor equal to the bound for values near zero). The stored SHA-256
+  identifies the recording and is no longer compared with the current one.
+  `Difference.relative` is `|a - b| / max(1, |a|, |b|)`.
+
+### Removed
+
+- The finding `within_bound`, which failed the check for floats within 1e-12: such a
+  case now holds. `Comparison.within_bound` is replaced by `Comparison.holds(bound)`.
+  Migration: a tool that matched on `within_bound` drops it; a corpus that carries
+  `iterative` needs Szkarpawa 0.3.0 or later.
+
 ## [0.2.0] - 2026-12-07
 
 The command line's render hooks that Hydrolog 0.13.0 (step F2) needs, additions of
