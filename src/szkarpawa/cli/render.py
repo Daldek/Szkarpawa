@@ -35,7 +35,8 @@ the guide, or the written file) and ``config show`` (``<tool>-config/1``: a tabl
 the settings with their source, the settings file, credentials and store). A result
 whose schema the tool renders itself (:attr:`~szkarpawa.Tool.renderers`) is shown in
 the tool's lines instead of the generic layout, after the title line unless the
-renderer returns :class:`~szkarpawa.Rendered` with ``title=False``.
+renderer returns :class:`~szkarpawa.Rendered` with ``title=False``; a renderer that
+returns ``None`` leaves the result to the generic layout.
 
 Tables are fitted to the terminal width by shortening their text columns; numbers and
 headers are never cut. The full data is always available with ``--json``.
@@ -782,7 +783,8 @@ def render_result(
         summary), the body and, last, the providers' lines, the notices and the
         written files (``result.files``). The body of a result whose schema the tool
         renders is the tool's lines (with no title line if the renderer returns
-        :class:`~szkarpawa.Rendered` with ``title=False``); the plan of ``--check``,
+        :class:`~szkarpawa.Rendered` with ``title=False``; the generic layout if it
+        returns ``None``); the plan of ``--check``,
         ``commands list`` and ``schema``, ``commands guide`` and ``config show`` have
         their own layout (see the module docstring; ``commands schema`` and the text
         of a guide have no title line); any other is the inputs with their units and
@@ -799,8 +801,8 @@ def render_result(
         return "\n".join([*head, *body, *_tail(renderer, data)])
     schema = result.get("schema")
     own = tool.renderers.get(schema) if isinstance(schema, str) else None
-    if own is not None:
-        rendered = own(result, lang)
+    rendered = own(result, lang) if own is not None else None
+    if rendered is not None:
         if isinstance(rendered, Rendered):
             body = list(rendered.lines)
             if not rendered.title:

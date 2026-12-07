@@ -95,12 +95,13 @@ class Rendered:
     title: bool = True
 
 
-Renderer = Callable[[Mapping[str, Any], str], list[str] | Rendered]
+Renderer = Callable[[Mapping[str, Any], str], list[str] | Rendered | None]
 """Writes a result document of one schema as lines of human text.
 
 Called with the ``result`` of the envelope and the language (``"pl"`` or ``"en"``); the
 CLI prints the lines instead of its generic layout (:attr:`Tool.renderers`), after the
-title line unless the renderer returns :class:`Rendered` with ``title=False``.
+title line unless the renderer returns :class:`Rendered` with ``title=False``. ``None``
+keeps the generic layout for this result (one whose inputs it needs).
 """
 
 ResultView = Callable[[Mapping[str, Any], str], Mapping[str, Any]]
