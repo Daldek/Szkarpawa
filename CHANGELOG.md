@@ -4,6 +4,24 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### Added
+
+- Hooks of the command line's human output, which Hydrolog 0.13.0 needs to keep its
+  0.12.0 layouts (step F2 of Nogat's plan of 2026-12-06); their defaults keep 0.1.0's
+  output:
+  - `Tool.interval_estimates`: the fields whose bounds a result's `intervals` hold;
+    the generic layout shows the first level's bounds beside the first of them,
+    inline as `estimate [lower–upper]` or as `ci_lower` and `ci_upper` columns of a
+    long table, and the `intervals` as one line of levels and methods;
+  - `Tool.result_view` (type `ResultView`): what the generic layout shows of a result
+    without its `schema` and `files` (a nested document as one line); the inputs and
+    `--json` are unchanged;
+  - a renderer of `Tool.renderers` may return `Rendered(lines, title=False)` to print
+    its lines without the title line, or `None` to leave the result to the generic
+    layout; a list keeps its meaning.
+
 ## [0.1.0] - 2026-12-07
 
 The first release of Szkarpawa, the framework of the Nogat computation tools (Nogat
