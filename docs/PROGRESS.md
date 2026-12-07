@@ -1,6 +1,6 @@
 # Szkarpawa: progress
 
-Version `0.1.0.dev0` on `develop` (REL-1.1); not released. The repository is local (`~/workspace/Szkarpawa`), with no remote. Step F1 of Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, approved by Fable on 2026-12-06 (delegated by the author).
+The current release is 0.1.0 (tag `v0.1.0`, 2026-12-07), the first, an individual release by Nogat REL-2.1 from `chore/release-0.1.0` off `develop` (`41c7adb`), approved by the author on 2026-12-07 (the repository created for the tag and for steps F2 and S1). Repository `https://github.com/Daldek/Szkarpawa`; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.1.0` (REL-5.1). Step F1 of Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, approved by Fable on 2026-12-06 (delegated by the author).
 
 The author named the library on 2026-12-06 (plan, question 1): project and repository `Szkarpawa` (`Daldek/Szkarpawa`), distribution and import `szkarpawa`, classes `SzkarpawaError` and `SzkarpawaWarning`. The library is never a standalone tool (no CLI, MCP or REST of its own, always a dependency of the computation tools), so it takes the name of a distributary of the Vistula delta, like the Nogat. The author, on whether the library is ever a tool of its own: „Jezeli nie, to podoba mi sie nazwa Szkarpawa”.
 
@@ -17,6 +17,4 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 
 ## Next
 
-- [ ] The author creates the remote `Daldek/Szkarpawa`.
-- [ ] After N1 merges in Nogat: copy the three agent schemas again from `develop`; release `0.1.0` and tag `v0.1.0` with the author's approval.
-- [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) after H0; the list of what Hydrolog removes and declares is in the plan's Results.
+- [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) and S1 (Statystyk `0.1.0`), started on 2026-12-07 on `v0.1.0`; the list of what Hydrolog removes and declares is in the plan's Results. A change they need here ships as `0.1.1`.
