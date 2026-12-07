@@ -1,6 +1,6 @@
 # Szkarpawa: progress
 
-The current release is 0.1.0 (tag `v0.1.0`, 2026-12-07), the first, an individual release by Nogat REL-2.1 from `chore/release-0.1.0` off `develop` (`41c7adb`), approved by the author on 2026-12-07 (the repository created for the tag and for steps F2 and S1). Repository `https://github.com/Daldek/Szkarpawa`; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.1.0` (REL-5.1). Step F1 of Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, approved by Fable on 2026-12-06 (delegated by the author).
+The current release is 0.2.0 (tag `v0.2.0`, 2026-12-07), an individual release by Nogat REL-2.1 from `chore/release-0.2.0` off `develop` (`2b622ef`): the command line's render hooks for Hydrolog 0.13.0 (`Tool.interval_estimates`, `Tool.result_view`, `Rendered`, a renderer's `None`), new public API, so a minor (the coordinator's decision of 2026-12-07). The one before it is 0.1.0 (tag `v0.1.0`, 2026-12-07), the first, from `chore/release-0.1.0` off `develop` (`41c7adb`), approved by the author on 2026-12-07 (the repository created for the tag and for steps F2 and S1). Repository `https://github.com/Daldek/Szkarpawa`; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.2.0` (REL-5.1). Step F1 of Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, approved by Fable on 2026-12-06 (delegated by the author).
 
 The author named the library on 2026-12-06 (plan, question 1): project and repository `Szkarpawa` (`Daldek/Szkarpawa`), distribution and import `szkarpawa`, classes `SzkarpawaError` and `SzkarpawaWarning`. The library is never a standalone tool (no CLI, MCP or REST of its own, always a dependency of the computation tools), so it takes the name of a distributary of the Vistula delta, like the Nogat. The author, on whether the library is ever a tool of its own: „Jezeli nie, to podoba mi sie nazwa Szkarpawa”.
 
@@ -13,8 +13,9 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 | `computation_version` (plan C1) | done | integer ≥ 1 per command, default 1; in `commands list`, `commands schema` and every envelope beside `formula_versions` |
 | Reference corpus (plan C2) | done | `szkarpawa.testing.corpus`: record, check, the bounded 1e-12 case for dependency updates |
 | Nogat copies | done | schemas and reference modules equal to Nogat `develop` `1d3340e` (2026-12-07); `result-1`, `command-list-1`, `commands-1` of N1's merge `f4f7657`, the rest unchanged since `b39f389` |
-| Gate | done | `scripts/gate.sh` green on `87fd2f9`: 2,243 passed, 13 skipped, coverage 94.89 % |
+| Gate | done | `scripts/gate.sh` green on `chore/release-0.1.0` (`d26fba5`): 2,243 passed, 13 skipped, coverage 94.89 % |
+| Render hooks of the command line | done | `Tool.interval_estimates`, `Tool.result_view`, `Rendered(lines, title)`, a renderer's `None`; 0.2.0 |
 
 ## Next
 
-- [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) and S1 (Statystyk `0.1.0`), started on 2026-12-07 on `v0.1.0`; the list of what Hydrolog removes and declares is in the plan's Results. A change they need here ships as `0.1.1`.
+- [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) and S1 (Statystyk `0.1.0`), started on 2026-12-07, pin `v0.2.0`; the list of what Hydrolog removes and declares is in the plan's Results. A fix they need here ships as `0.2.1`, new API as `0.3.0`.

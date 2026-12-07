@@ -4,7 +4,13 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-07
+
+The command line's render hooks that Hydrolog 0.13.0 (step F2) needs, additions of
+public API, so a minor (Nogat REL-1.1). An individual release by Nogat REL-2.1, the
+same day as 0.1.0; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.2.0`
+(REL-5.1). Nothing of 0.1.0 changes: a tool that sets none of the hooks prints what it
+printed.
 
 ### Added
 
