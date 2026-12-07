@@ -4,7 +4,15 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-07
+
+The first release of Szkarpawa, the framework of the Nogat computation tools (Nogat
+ECO-106): a library with no CLI, MCP or REST interface of its own, from which a tool
+(Hydrolog from 0.13.0, Statystyk, Meteorolog, Oceanolog) generates its interfaces.
+A tool depends on it by this tag, `szkarpawa @
+git+https://github.com/Daldek/Szkarpawa@v0.1.0` (Nogat REL-5.1). Step F1 of Nogat's
+plan `2026-12-06-computation-tools`, an individual release by Nogat REL-2.1,
+approved by the author on 2026-12-07.
 
 ### Added
 
