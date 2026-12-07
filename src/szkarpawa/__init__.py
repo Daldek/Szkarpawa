@@ -23,12 +23,14 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
     "Tool": ("szkarpawa.tool", "Tool"),
+    "Rendered": ("szkarpawa.tool", "Rendered"),
     "Renderer": ("szkarpawa.tool", "Renderer"),
+    "ResultView": ("szkarpawa.tool", "ResultView"),
     "current_tool": ("szkarpawa.tool", "current_tool"),
     "load_tool": ("szkarpawa.tool", "load_tool"),
     # declarations
@@ -174,8 +176,10 @@ __all__ = [
     "PlannedOutput",
     "RangeCheck",
     "RangeTable",
+    "Rendered",
     "Renderer",
     "RestRoute",
+    "ResultView",
     "Setting",
     "Step",
     "Tool",
@@ -336,4 +340,11 @@ if TYPE_CHECKING:
         error_schema,
     )
     from szkarpawa.guide import Flow, Guide, Step
-    from szkarpawa.tool import Renderer, Tool, current_tool, load_tool
+    from szkarpawa.tool import (
+        Rendered,
+        Renderer,
+        ResultView,
+        Tool,
+        current_tool,
+        load_tool,
+    )
