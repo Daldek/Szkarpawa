@@ -27,6 +27,8 @@ from tests.toy import TOOL
 ROOT = Path(__file__).resolve().parents[2]
 """The repository root, which the examples name their input files from."""
 COMMANDS = TOOL.commands()
+# What the catalog documents list: a replaced command is left out (Nogat ECO-108).
+LISTED = TOOL.listed_commands()
 ERROR_CODES = {entry["code"] for entry in error_registry()["errors"]}
 RELATIVE_TOLERANCE = 1e-5
 
@@ -296,9 +298,9 @@ class TestCatalogDocument:
         assert _violations("command-list-1", page) == []
 
     def test_both_documents_carry_the_computation_version_of_each_command(self):
-        declared = {command.name: command.computation_version for command in COMMANDS}
+        declared = {command.name: command.computation_version for command in LISTED}
         listed = TOOL.list_commands().to_dict()["commands"]
-        described = catalog_document(TOOL, COMMANDS)["commands"]
+        described = catalog_document(TOOL, LISTED)["commands"]
         for entries in (listed, described):
             assert {e["name"]: e["computation_version"] for e in entries} == declared
         assert declared["calc divide"] == 2
@@ -380,7 +382,7 @@ class TestCatalogDocument:
             if not envelope["page"]["truncated"]:
                 break
             options = {"limit": 1, "cursor": envelope["page"]["next_cursor"]}
-        assert [entry["name"] for entry in entries] == [c.name for c in COMMANDS]
+        assert [entry["name"] for entry in entries] == [c.name for c in LISTED]
         assert [entry["name"] for entry in entries if "typical_ranges" in entry] == []
         assert "typical_ranges" not in catalog_document(TOOL, COMMANDS)["commands"][1]
 

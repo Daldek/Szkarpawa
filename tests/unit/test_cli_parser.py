@@ -213,14 +213,17 @@ class TestHelpParsers:
         help_text = build_root_parser(TOOL, lang).format_help()
         assert help_text.startswith(f"{TOOL.title}: {summary}\n\n")
         lines = help_text.splitlines()
-        for group, members in by_group(TOOL.commands()).items():
+        for group, members in by_group(TOOL.listed_commands()).items():
             (line,) = [item for item in lines if item.startswith(f"  {group} ")]
             assert line.split(None, 1)[1] == ", ".join(c.subcommand for c in members)
         for word in ("mcp", "server"):
             assert any(line.startswith(f"  {word} ") for line in lines)
+        # a replaced command and the group of replaced commands only are not listed
+        assert not any(line.startswith("  legacy ") for line in lines)
+        assert "sum" not in [line for line in lines if line.startswith("  calc ")][0]
 
     def test_root_help_uses_the_first_example(self):
-        first = TOOL.commands()[0]
+        first = TOOL.listed_commands()[0]
         line = TOOL.format_command(first, first.examples[0])
         help_text = build_root_parser(TOOL, "pl").format_help()
         assert f"  {line}\n" in help_text
@@ -243,13 +246,14 @@ class TestHelpParsers:
         )
         usage = text("usage_prefix", "en") + "toy calc "
         assert usage + text("group_usage_suffix", "en") in help_text
-        members = [c for c in TOOL.commands() if c.group == "calc"]
+        members = [c for c in TOOL.listed_commands() if c.group == "calc"]
         for command in members:
             (line,) = [
                 item for item in lines if item.startswith(f"  {command.subcommand} ")
             ]
             assert line.split(None, 1)[1] == command.summary
         assert not any(line.startswith("  read ") for line in lines)
+        assert not any(line.startswith("  sum ") for line in lines)
 
     def test_defaults_are_shown_for_booleans_and_lists(self):
         command = _command(

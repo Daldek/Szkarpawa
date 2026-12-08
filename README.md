@@ -136,6 +136,20 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
   `llms.txt` and consumer block through `commands guide`.
 
+## A command another program took over
+
+A command that moved to another tool may keep running in its former tool for a
+bounded time (Nogat ECO-108): declare it with `replaced_by="<program> <group> <verb>"`
+(`Command(..., replaced_by="statystyk series frequency")`) and set the tool's
+`removed_in`. It runs as before by its name, its MCP tool and its route, each envelope
+carrying first the notice `deprecated` (`name`, `replacement`, `removed_in`), but no
+listing names it: `Tool.listed_commands()` is the catalog without it, which
+`commands list`, `commands schema` of the catalog, the help, the MCP tool list,
+OpenAPI, `nogat-server/1` and the agent guides use; a group whose every command is
+replaced is no group of the help or a family of `--tools`. It keeps its reference
+corpus, in which the notice counts: a command that starts to carry it raises its
+`computation_version`.
+
 ## Computation versions and the reference corpus
 
 Each command has an integer `computation_version`, 1 at first, raised whenever its

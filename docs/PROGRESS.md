@@ -15,7 +15,9 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 | Nogat copies | done | schemas and reference modules equal to Nogat `develop` `1d3340e` (2026-12-07); `result-1`, `command-list-1`, `commands-1` of N1's merge `f4f7657`, the rest unchanged since `b39f389` |
 | Gate | done | `scripts/gate.sh` green on `chore/release-0.1.0` (`d26fba5`): 2,243 passed, 13 skipped, coverage 94.89 % |
 | Render hooks of the command line | done | `Tool.interval_estimates`, `Tool.result_view`, `Rendered(lines, title)`, a renderer's `None`; 0.2.0 |
+| A command replaced by another program's command | done on `feature/replaced-by`, `0.4.0.dev0`, not released | `Command.replaced_by`, `Tool.listed_commands()`, `replaced_notice` ([ADR 001](decisions/001-a-command-replaced-by-another-programs-command.md), issue #2): Hydrolog `0.14.0`'s aliases of ECO-108; the tag `v0.4.0` waits for the author's approval |
 
 ## Next
 
-- [ ] F2 (Hydrolog `0.13.0` on Szkarpawa) and S1 (Statystyk `0.1.0`), started on 2026-12-07, pin `v0.3.0` and flag their iterative cases; the list of what Hydrolog removes and declares is in the plan's Results. A fix they need here ships as `0.3.1`, new API as `0.4.0`.
+- [x] F2 (Hydrolog `0.13.0`) and S1 (Statystyk `0.1.0`) pin `v0.3.0`; Meteorolog `0.1.0` too.
+- [ ] `v0.4.0` with the author's approval, then in this order the pin-only patches Statystyk `0.2.1`, Meteorolog `0.1.1` and Oceanolog's, then Hydrolog `0.14.0` (step H1): one environment holds one Szkarpawa, so a tool that installs `0.4.0` cannot sit beside another that pins `0.3.0`.
