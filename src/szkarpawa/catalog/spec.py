@@ -56,6 +56,15 @@ envelope carries the notice ``deprecated``. The catalog documents, the help, the
 tools and OpenAPI name only the current names, and the tool's ``removed_in`` names the
 version that removes the old ones.
 
+Replaced commands
+-----------------
+A command that moved to another program keeps running in its former tool for a
+bounded time (:attr:`Command.replaced_by`; Nogat ECO-108): its name, MCP tool and route
+answer as before, each envelope carrying the notice ``deprecated`` that names the
+command of the other program and the tool's ``removed_in``. No listing names it
+(:meth:`~szkarpawa.Tool.listed_commands`): neither the catalog documents, nor the help,
+the MCP tool list, OpenAPI, ``nogat-server/1`` nor the agent guides.
+
 Computation versions
 --------------------
 :attr:`Command.computation_version` is an integer, 1 at first, raised whenever the
@@ -124,6 +133,7 @@ ERROR_CODE_NAMES: Final[tuple[str, ...]] = COMMAND_ERRORS
 _NUMERIC_TYPES: Final = ("number", "integer", "number_list", "number_or_list")
 _OPTION_NAME = re.compile(r"[a-z][a-z0-9_]*")
 _COMMAND_NAME = re.compile(r"[a-z][a-z0-9]* [a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+_REPLACEMENT = re.compile(r"([a-z][a-z0-9]*) " + _COMMAND_NAME.pattern)
 _RESULT_SCHEMA = re.compile(r"([a-z][a-z0-9]*)-[a-z][a-z0-9-]*/[1-9][0-9]*")
 _FUNCTION_PATH = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 _SHOWN_MAX_CHARS = 200
@@ -921,6 +931,15 @@ class Command:
         formula, a default, input handling, a dependency's numerics, a new output
         field), never for a new option whose default keeps today's result. Published
         in ``commands list``, ``commands schema`` and every envelope.
+    replaced_by : str or None, optional
+        The command of another program that replaces this one, as its command line
+        names it, ``"<program> <group> <verb>"`` (``"statystyk series frequency"``;
+        Nogat ECO-108): the command still runs by its name, its ``operation_id`` and
+        its route, each envelope carrying the notice ``deprecated`` that names
+        ``replaced_by`` and the tool's ``removed_in``, but no listing names it
+        (:meth:`~szkarpawa.Tool.listed_commands`). ``None`` (default): the command is
+        the tool's own. A command of the same tool is renamed by
+        :attr:`deprecated_names`, not replaced.
 
     Raises
     ------
@@ -954,6 +973,7 @@ class Command:
     deprecated_names: tuple[str, ...] = ()
     deprecated_result_fields: tuple[tuple[str, str], ...] = ()
     computation_version: int = 1
+    replaced_by: str | None = None
 
     def __post_init__(self) -> None:
         """Validate the field values."""
@@ -1085,6 +1105,24 @@ class Command:
             for pair in fields
         ):
             raise bad("deprecated_result_fields must be a tuple of (old, new) names")
+        replacement = self.replaced_by
+        if replacement is None:
+            return
+        found = (
+            _REPLACEMENT.fullmatch(replacement)
+            if isinstance(replacement, str)
+            else None
+        )
+        if found is None:
+            raise bad(
+                "replaced_by must be '<program> <group> <command>' in lowercase, got "
+                f"{replacement!r}"
+            )
+        if found.group(1) == self.tool:
+            raise bad(
+                "replaced_by must name another program: a command of the same tool is "
+                "renamed by deprecated_names"
+            )
 
     def _check_typical_ranges(
         self, names: list[str], bad: Callable[[str], ValueError]

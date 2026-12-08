@@ -183,7 +183,8 @@ def test_the_openapi_document_is_openapi_3_1_and_agrees_with_the_catalog(client)
         for method, operation in item.items()
     }
     for command in TOOL.commands():
-        if command.rest is None:
+        if command.rest is None or command.replaced_by:
+            # a replaced command keeps its route, but OpenAPI does not name it
             assert command.operation_id not in operations
             continue
         path, method = operations.pop(command.operation_id)
@@ -246,9 +247,10 @@ def test_the_server_document_is_nogat_server_1(client):
     (service,) = document["services"]
     assert (service["tool"], service["version"]) == ("toy", TOOL.version)
     assert service["api"] == {"1": "/api/v1"}
-    served = [command.group for command in TOOL.commands() if command.rest]
+    served = [command.group for command in TOOL.listed_commands() if command.rest]
     assert service["capabilities"] == [*dict.fromkeys(served), "jobs"]
     assert "view" not in service["capabilities"]  # its one command is not served
+    assert "legacy" not in service["capabilities"]  # its one command is replaced
     assert "gui" not in service
     assert service["attribution"] == list(TOOL.served_lines.lines)
     assert service["terms_notice"] == list(TOOL.served_lines.terms_notice)
@@ -294,7 +296,45 @@ def test_cli_python_and_rest_give_one_envelope_per_group(client):
         assert code == 0, command.name
         printed = json.loads(out.getvalue())
         assert python == rest == printed, command.name
-    assert seen == {"calc", "slow", "commands"}
+    assert seen == {"calc", "legacy", "slow", "commands"}
+
+
+@pytest.mark.parametrize(
+    ("name", "options", "result"),
+    [
+        ("calc sum", {"a": 1, "b": 2}, {"sum": 3.0}),
+        ("legacy mean", {"values": [1, 2, 3, 6]}, {"mean": 3.0, "count": 4}),
+    ],
+)
+def test_the_route_of_a_replaced_command_answers_with_the_notice_deprecated(
+    client, name, options, result
+):
+    """A command another program replaces keeps its route until the toy's
+    ``removed_in``; neither OpenAPI nor the command list names it (ECO-108)."""
+    command = TOOL.get_command(name)
+    answer = _call(client, command, options)
+
+    assert answer.status_code == 200
+    envelope = answer.json()
+    assert envelope["command"] == name
+    assert _contains(envelope["result"], result)
+    assert envelope["notices"][0] == {
+        "level": "warning",
+        "code": "deprecated",
+        "message": (
+            f"{name!r} is deprecated: use {command.replaced_by!r}; version "
+            f"{TOOL.removed_in} removes it."
+        ),
+        "details": {
+            "name": name,
+            "replacement": command.replaced_by,
+            "removed_in": TOOL.removed_in,
+        },
+    }
+    path = command.rest.path.removeprefix("/api/v1")
+    assert path not in client.get("/api/v1/openapi.json").json()["paths"]
+    listed = client.get("/api/v1/commands/list").json()["result"]["commands"]
+    assert name not in {entry["name"] for entry in listed}
 
 
 # --- access, refusals, caching -------------------------------------------------------

@@ -356,7 +356,7 @@ def _command(tool: Tool, words: Sequence[str]) -> Command:
             details={"command": words[0]},
         )
     if len(words) == 1:
-        members = [c.name for c in tool.commands() if c.group == words[0]]
+        members = [c.name for c in tool.listed_commands() if c.group == words[0]]
         if members:
             raise UsageError(
                 f"The line names the group {words[0]!r} but no command of it",

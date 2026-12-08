@@ -812,7 +812,7 @@ def render_result(
     elif schema == tool.schema("plan"):
         body = _plan_lines(renderer, result)
     elif schema == tool.schema("command-list"):
-        body = _command_list_lines(renderer, result, page, tool.commands())
+        body = _command_list_lines(renderer, result, page, tool.listed_commands())
     elif schema == tool.schema("commands"):
         head, body = [], _catalog_lines(renderer, result, page)
     elif schema == tool.schema("config"):

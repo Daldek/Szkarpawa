@@ -174,4 +174,30 @@ COMMANDS: tuple[Command, ...] = (
         errors=("validation_error",),
         typical_ranges=(RangeCheck("scale", "factor", inputs=("factor", "limit")),),
     ),
+    Command(
+        name="calc sum",
+        operation_id="toy_calc_sum",
+        summary="Add two numbers; the program abacus took it over.",
+        summary_pl="Dodaj dwie liczby; przejął to program abacus.",
+        description=(
+            "Adds `a` and `b` as `calc add` does. Replaced by `abacus calc add`: it "
+            "runs with the notice deprecated and no listing names it."
+        ),
+        description_pl=(
+            "Dodaje `a` i `b` jak `calc add`. Zastąpione przez `abacus calc add`: "
+            "działa z uwagą deprecated i żadna lista go nie wymienia."
+        ),
+        function="tests.toy.operations.calc_add",
+        options=(
+            Option(
+                "a", "number", "The first number.", "Pierwsza liczba.", required=True
+            ),
+            Option("b", "number", "The second number.", "Druga liczba.", required=True),
+        ),
+        examples=({"a": 1, "b": 2},),
+        example_results=({"sum": 3.0},),
+        result_schema="toy-calc-sum/1",
+        errors=("validation_error",),
+        replaced_by="abacus calc add",
+    ),
 )

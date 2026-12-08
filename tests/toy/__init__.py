@@ -5,8 +5,9 @@ functions of Nogat AGI-2.1 as its own public API. Its groups use every kind of o
 a formula with a spec (``calc divide``, computation version 2), notices of its own and
 of a warning, typical ranges, a former command name and option name, a command that
 writes a file, one that reads a file with providers' lines, a long one (``slow
-count``), one that goes online (``net fetch``) and one that is not an agent tool
-(``view serve``).
+count``), one that goes online (``net fetch``), one that is not an agent tool
+(``view serve``) and commands that another program replaces (``calc sum`` and the
+group ``legacy``, whose every command is replaced).
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ TOOL = Tool(
     ),
     groups=(
         "tests.toy.calc",
+        "tests.toy.legacy",
         "tests.toy.files",
         "tests.toy.slow",
         "tests.toy.net",

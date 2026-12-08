@@ -35,6 +35,7 @@ from szkarpawa._serialization import JsonResultMixin
 from szkarpawa.catalog.dispatch import (
     call_allowed_dirs,
     get_command,
+    replaced_notice,
     resolve_command,
     run_command,
 )
@@ -508,8 +509,9 @@ def commands_list(*, limit: int = 100, cursor: str | None = None) -> OperationOu
     OperationOutput
         ``result`` is the ``<tool>-command-list/1`` document (name,
         ``operation_id``, summary, families, ``read_only``, ``computation_version``,
-        ``check`` and ``rest`` of each command on the page); ``page`` carries
-        ``total``, ``next_cursor`` and ``truncated``.
+        ``check`` and ``rest`` of each command on the page; a replaced command is left
+        out, :meth:`~szkarpawa.Tool.listed_commands`); ``page`` carries ``total``,
+        ``next_cursor`` and ``truncated``.
 
     Raises
     ------
@@ -517,7 +519,7 @@ def commands_list(*, limit: int = 100, cursor: str | None = None) -> OperationOu
         If ``cursor`` is not a cursor of this collection.
     """
     tool = _tool()
-    selected, page = paginate(tool.commands(), limit, cursor)
+    selected, page = paginate(tool.listed_commands(), limit, cursor)
     return OperationOutput(command_list(tool, selected), page=page)
 
 
@@ -541,8 +543,10 @@ def commands_schema(
     OperationOutput
         ``result`` is the ``<tool>-commands/1`` document; that of one command also
         carries the typical ranges it checks (``typical_ranges``), a page of the
-        catalog does not; ``page`` is set for the whole catalog. A former name of a
-        command describes the command, with the notice ``deprecated``.
+        catalog does not, and leaves out a replaced command; ``page`` is set for the
+        whole catalog. A former name of a command describes the command, with the
+        notice ``deprecated``; so does a replaced command, the notice naming its
+        replacement.
 
     Raises
     ------
@@ -554,11 +558,15 @@ def commands_schema(
     tool = _tool()
     if command is not None:
         found, renamed = resolve_command(tool, command)
+        notices = [
+            notice
+            for notice in (replaced_notice(tool, found), renamed)
+            if notice is not None
+        ]
         return OperationOutput(
-            catalog_document(tool, (found,), typical_ranges=True),
-            notices=[] if renamed is None else [renamed],
+            catalog_document(tool, (found,), typical_ranges=True), notices=notices
         )
-    selected, page = paginate(tool.commands(), limit, cursor)
+    selected, page = paginate(tool.listed_commands(), limit, cursor)
     return OperationOutput(catalog_document(tool, selected), page=page)
 
 

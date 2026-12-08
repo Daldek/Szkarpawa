@@ -217,7 +217,10 @@ def create_server(
         with ``isError`` and the ``<tool>-error/1`` document; an MCP tool the server
         does not have is a protocol error (``INVALID_PARAMS``). A former name of an
         MCP tool (``Command.deprecated_operation_ids``) is not listed, and a call by
-        it runs the tool with the notice ``deprecated``.
+        it runs the tool with the notice ``deprecated``. Neither is a command that
+        another program's command replaces (``Command.replaced_by``): a call by its
+        name runs it, with the notice ``deprecated`` naming the replacement, when
+        every tool is exposed or one of its families is selected.
 
     Raises
     ------
@@ -234,7 +237,14 @@ def create_server(
         (:func:`~szkarpawa.mcp._instructions.build_instructions`).
     """
     directories = _resolved_dirs(allowed_dirs)
-    selected = select_commands(tool.commands(), families)
+    listed = select_commands(tool.listed_commands(), families)
+    chosen = None if families is None else set(families)
+    replaced = tuple(
+        command
+        for command in tool.commands()
+        if command.replaced_by is not None
+        and (chosen is None or chosen.intersection(command.families))
+    )
     _require_sdk()
     import mcp.types as types
     from mcp.server import Server, ServerRequestContext
@@ -244,8 +254,12 @@ def create_server(
     from szkarpawa.mcp._instructions import build_instructions
     from szkarpawa.mcp._tools import catalog_tools
 
-    entries = catalog_tools(tool, selected, allow_writes=allow_writes)
-    definitions = [entry.definition for entry in entries.values()]
+    shown = catalog_tools(tool, listed, allow_writes=allow_writes)
+    entries = {
+        **shown,
+        **catalog_tools(tool, replaced, allow_writes=allow_writes),
+    }
+    definitions = [entry.definition for entry in shown.values()]
     former = {
         old: entry
         for entry in entries.values()
@@ -265,7 +279,7 @@ def create_server(
         if entry is None and params.name in former:
             entry, renamed = former[params.name], params.name
         if entry is None:
-            raise MCPError(types.INVALID_PARAMS, _unknown_tool(params.name, entries))
+            raise MCPError(types.INVALID_PARAMS, _unknown_tool(params.name, shown))
         return await call_tool(
             tool,
             entry,

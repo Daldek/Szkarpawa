@@ -45,7 +45,10 @@ from tests.toy import TOOL
 from tests.toy.guide import GUIDE
 
 BLOCK_BEGIN, BLOCK_END = block_markers(TOOL.name)
-COMMANDS = TOOL.commands()
+# The guides describe the listed commands: a replaced one (``calc sum``, the group
+# ``legacy``) is left out (Nogat ECO-108).
+COMMANDS = TOOL.listed_commands()
+REPLACED = [command for command in TOOL.commands() if command.replaced_by]
 # The guides describe the agent tools; ``view serve`` (a person starts it) is not one.
 TOOLS = [command for command in COMMANDS if command.agent_tool]
 GROUPS = list(dict.fromkeys(command.group for command in TOOLS))
@@ -255,6 +258,32 @@ def test_a_command_that_is_no_agent_tool_is_not_in_the_guides():
             assert command.name not in text, (format, command.name)
             assert command.operation_id not in text, (format, command.name)
     assert "`view`" not in guide("llms")
+
+
+def test_a_replaced_command_and_its_group_are_not_in_the_guides():
+    """``calc sum`` and ``legacy mean`` run, but no guide names them (ECO-108)."""
+    assert {command.name for command in REPLACED} == {"calc sum", "legacy mean"}
+    for format in GUIDE_FORMATS:
+        text = guide(format)
+        for command in REPLACED:
+            assert command.name not in text, (format, command.name)
+            assert command.operation_id not in text, (format, command.name)
+        assert "legacy" not in text, format
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"example": ("calc sum", {"a": 1, "b": 2})},
+        {"block_commands": (("legacy mean", {"values": [1, 2]}),)},
+        {"principles": ("Use `{cmd:calc sum}`.",)},
+    ],
+    ids=["example", "block", "rule"],
+)
+def test_a_guide_that_names_a_replaced_command_stops_the_generator(changes):
+    format = "agents-md-block" if "block_commands" in changes else "agents"
+    with pytest.raises(ValueError, match="calc sum|legacy mean"):
+        guide(format, with_guide(**changes))
 
 
 def test_every_compact_group_is_a_group_of_the_catalog():

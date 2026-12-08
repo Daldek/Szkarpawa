@@ -46,6 +46,11 @@ A former name of a command or of an option (``Command.deprecated_names``,
 under its current name, and :func:`run_command` adds the notice ``deprecated`` to the
 envelope for each former name of the call.
 
+A command that another program's command replaces (``Command.replaced_by``; Nogat
+ECO-108) runs as before, and :func:`run_command` puts the notice ``deprecated`` naming
+the replacement first among the notices of every envelope (:func:`replaced_notice`);
+:func:`list_commands` leaves it out, and so do the suggestions for an unknown name.
+
 While an operation runs, :func:`~szkarpawa.current_tool` gives its tool and
 :func:`call_allowed_dirs` the ``allowed_dirs`` of its call, so that ``commands batch``
 applies the same path policy to the calls it runs.
@@ -89,6 +94,7 @@ __all__ = [
     "command_schema",
     "get_command",
     "list_commands",
+    "replaced_notice",
     "resolve_command",
     "run_command",
     "validate_command",
@@ -164,7 +170,7 @@ def resolve_command(
             )
     candidates = {
         label: command.name
-        for command in commands
+        for command in tool.listed_commands()
         for label in (command.name, command.operation_id)
     }
     close = difflib.get_close_matches(key, list(candidates), n=5, cutoff=0.6)
@@ -177,6 +183,28 @@ def resolve_command(
         details={"command": name_or_operation_id, "suggestions": suggestions},
         hint=hint,
     )
+
+
+def replaced_notice(tool: Tool, command: Command) -> Notice | None:
+    """Return the notice ``deprecated`` of a replaced command, or None.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool whose command it is: its ``removed_in`` is the version named.
+    command : Command
+        The declaration.
+
+    Returns
+    -------
+    Notice or None
+        ``deprecated`` with ``name`` the command's name, ``replacement`` its
+        ``replaced_by`` and ``removed_in`` the tool's (Nogat ECO-108); ``None`` for a
+        command of the tool's own (``replaced_by`` is ``None``).
+    """
+    if command.replaced_by is None:
+        return None
+    return tool.notices.deprecated(command.name, command.replaced_by, tool.removed_in)
 
 
 def _resolve(tool: Tool, command: str | Command) -> Command:
@@ -376,14 +404,15 @@ def list_commands(
     Document
         ``commands`` with ``name``, ``operation_id``, ``summary``, ``families``,
         ``read_only``, ``computation_version``, ``check`` and ``rest`` of each
-        command; with ``limit`` also ``page``.
+        command of :meth:`~szkarpawa.Tool.listed_commands` (a replaced command is
+        left out); with ``limit`` also ``page``.
 
     Raises
     ------
     InvalidParameterError
         If ``limit`` is not positive or ``cursor`` is invalid.
     """
-    commands = tool.commands()
+    commands = tool.listed_commands()
     if limit is None:
         return Document(command_list(tool, commands))
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
@@ -559,7 +588,9 @@ def run_command(
     return protocol: notices, written files with SHA-256, the lines ``attribution``
     and ``terms_notice`` and the ``formula_versions``). A former name of the command
     or of an option gives the notice ``deprecated``, first among the notices, and the
-    result document carries the command's ``deprecated_result_fields``.
+    result document carries the command's ``deprecated_result_fields``; a command that
+    another program's command replaces gives the notice ``deprecated`` naming it
+    before them (:func:`replaced_notice`).
 
     Parameters
     ----------
@@ -602,6 +633,9 @@ def run_command(
     normalized, deprecations = _validated(tool, command, options)
     if renamed is not None:
         deprecations.insert(0, renamed)
+    replaced = replaced_notice(tool, command)
+    if replaced is not None:
+        deprecations.insert(0, replaced)
     resolved = _apply_path_policy(command, normalized, allowed_dirs)
     function = _load_function(command.function)
     if isinstance(allowed_dirs, str | os.PathLike):
