@@ -39,7 +39,9 @@ from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / "tests" / "toy" / "data" / "record.json"
-COMMANDS = TOOL.commands()
+# The MCP tool list names the listed commands: a replaced one (``calc sum``, the group
+# ``legacy``) is left out but still answers a call (Nogat ECO-108).
+COMMANDS = TOOL.listed_commands()
 TOOLS = [c for c in COMMANDS if c.agent_tool]
 WRITING = [c for c in COMMANDS if c.writes]
 ALWAYS_LOAD = ["toy_commands_list", "toy_commands_schema"]
@@ -279,7 +281,8 @@ class TestToolList:
                 tool.title,
                 tool.version,
             )
-            assert names == [c.operation_id for c in tool.commands() if c.agent_tool]
+            listed = tool.listed_commands()
+            assert names == [c.operation_id for c in listed if c.agent_tool]
             assert all(name.startswith(f"{tool.name}_") for name in names)
 
 
@@ -503,6 +506,43 @@ class TestCalls:
                 return caught.value
 
         assert anyio.run(scenario).error.code == types.INVALID_PARAMS
+
+    @pytest.mark.parametrize(
+        ("name", "arguments"),
+        [
+            ("toy_calc_sum", {"a": 1, "b": 2}),
+            ("toy_legacy_mean", {"values": [1, 2, 3, 6]}),
+        ],
+    )
+    def test_a_replaced_command_answers_unlisted_with_the_notice_deprecated(
+        self, name, arguments
+    ):
+        command = TOOL.get_command(name)
+
+        document = assert_valid_envelope(call(name, arguments))
+
+        assert document == TOOL.run_command(command.name, arguments).to_dict()
+        assert document["notices"][0]["code"] == "deprecated"
+        assert document["notices"][0]["details"] == {
+            "name": command.name,
+            "replacement": command.replaced_by,
+            "removed_in": TOOL.removed_in,
+        }
+        assert name not in tools_by_name()
+
+    def test_a_replaced_command_answers_in_its_group_family_only(self):
+        async def scenario():
+            async with connected(families=["calc"]) as client:
+                summed = await client.call_tool("toy_calc_sum", {"a": 1, "b": 2})
+                with pytest.raises(MCPError) as caught:
+                    await client.call_tool("toy_legacy_mean", {"values": [1]})
+                return summed, caught.value
+
+        summed, refused = anyio.run(scenario)
+
+        assert envelope_of(summed)["result"]["sum"] == 3.0
+        assert refused.error.code == types.INVALID_PARAMS
+        assert refused.error.message.startswith("Unknown tool 'toy_legacy_mean'")
 
     def test_the_default_pages_of_the_discovery_tools_fit_the_result_budget(self):
         """DOC-1.7: a default page is at most 20,000 characters, a whole response at
@@ -985,6 +1025,14 @@ class TestFamilies:
             "commands",
             "core",
         ]
+
+    def test_the_group_of_replaced_commands_only_is_no_family(self):
+        """``legacy`` has no listed command, so ``--tools legacy`` is refused."""
+        with pytest.raises(InvalidParameterError) as caught:
+            create_server(TOOL, families=["legacy"])
+
+        assert caught.value.details["reason"] == "choice"
+        assert "legacy" not in caught.value.details["allowed"]
 
     def test_a_command_that_is_no_tool_is_no_family(self):
         with pytest.raises(InvalidParameterError) as caught:

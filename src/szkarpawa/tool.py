@@ -272,6 +272,9 @@ class Tool:
         """Return the catalog: every command, by group, then by name.
 
         The groups are read once, at the first call (see the module for the order).
+        The commands that another program's command replaces
+        (:attr:`~szkarpawa.Command.replaced_by`) are among them: they run, but the
+        listings name only :meth:`listed_commands`.
 
         Returns
         -------
@@ -289,6 +292,26 @@ class Tool:
         if cached is None:
             cached = self._collect()
             self._cache["commands"] = cached
+        return cached
+
+    def listed_commands(self) -> tuple[Command, ...]:
+        """Return the commands that every listing names: the catalog but the replaced.
+
+        A command that another program's command replaces
+        (:attr:`~szkarpawa.Command.replaced_by`, Nogat ECO-108) still runs by its name,
+        its ``operation_id`` and its route, but ``commands list``, ``commands schema``
+        of the catalog, the help of the command line, the MCP tool list, OpenAPI,
+        ``nogat-server/1`` and the agent guides leave it out.
+
+        Returns
+        -------
+        tuple of Command
+            The commands of :meth:`commands` without ``replaced_by``, in its order.
+        """
+        cached = self._cache.get("listed")
+        if cached is None:
+            cached = tuple(c for c in self.commands() if c.replaced_by is None)
+            self._cache["listed"] = cached
         return cached
 
     def _collect(self) -> tuple[Command, ...]:
@@ -343,7 +366,7 @@ class Tool:
         return self.range_table[method, parameter]
 
     def get_command(self, name_or_operation_id: str) -> Command:
-        """Find a command by name or by ``operation_id`` (also a former one).
+        """Find a command by name or ``operation_id`` (a former or a replaced one too).
 
         Parameters
         ----------
@@ -368,6 +391,8 @@ class Tool:
         self, *, limit: int | None = None, cursor: str | None = None
     ) -> Document:
         """List the catalog as a ``<tool>-command-list/1`` document (AGI-2.1).
+
+        It lists :meth:`listed_commands`: a replaced command is left out.
 
         Parameters
         ----------

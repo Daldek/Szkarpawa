@@ -284,7 +284,11 @@ def _unknown_group(tool: Tool, word: str, commands: Sequence[Command]) -> NotFou
 def _find_command(
     tool: Tool, group: str, word: str, members: Sequence[Command]
 ) -> tuple[Command, str | None]:
-    """Return the command of the group named ``word``, and its former name if used."""
+    """Return the command of the group named ``word``, and its former name if used.
+
+    ``members`` are every command of the group, a replaced one too; the suggestions
+    for an unknown word name only the listed ones.
+    """
     name = f"{group} {word}"
     for command in members:
         if command.subcommand == word:
@@ -292,7 +296,10 @@ def _find_command(
         if name in command.deprecated_names:
             return command, name
     close = difflib.get_close_matches(
-        name, [command.name for command in members], n=3, cutoff=0.6
+        name,
+        [command.name for command in members if command.replaced_by is None],
+        n=3,
+        cutoff=0.6,
     )
     hint = f"Run '{tool.name} {group} --help' to see the commands of the group."
     if close:
@@ -419,10 +426,11 @@ def _execute(
     if flags.version:
         return _print_version(tool)
     commands = tool.commands()
+    listed = tool.listed_commands()
     words = invocation.words
     if not words:
         if flags.schema:
-            return _print_schema(catalog_document(tool, commands))
+            return _print_schema(catalog_document(tool, listed))
         return _print_help(build_root_parser(tool, lang))
     group = words[0]
     if group == SERVER_WORD:
@@ -433,13 +441,17 @@ def _execute(
         if not flags.help:
             _start_logging(reporting, tool, flags.verbose, flags.quiet)
         return _run_mcp(tool, invocation, reporting, lang_text)
+    # a replaced command runs by its name, but no listing names it (Nogat ECO-108)
     groups = by_group(commands)
     if group not in groups:
-        raise _unknown_group(tool, group, commands)
+        raise _unknown_group(tool, group, listed)
     if len(words) == 1:
+        shown = by_group(listed)
+        if group not in shown:
+            raise _unknown_group(tool, group, listed)
         if flags.schema:
             # Like the whole catalog, a group leaves out typical ranges (ADR-0017).
-            return _print_schema(catalog_document(tool, groups[group]))
+            return _print_schema(catalog_document(tool, shown[group]))
         return _print_help(build_group_parser(tool, group, lang))
     command, former = _find_command(tool, group, words[1], groups[group])
     reporting.command = command.name

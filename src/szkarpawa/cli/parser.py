@@ -818,9 +818,10 @@ def build_root_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     Returns
     -------
     CatalogParser
-        Parser whose help lists the general flags and the command groups.
+        Parser whose help lists the general flags and the command groups of the
+        listed commands (a replaced command is left out, Nogat ECO-108).
     """
-    commands = tool.commands()
+    commands = tool.listed_commands()
     name = tool.name
     lead = " " * len(text("usage_prefix", lang))
     usage = (
@@ -885,7 +886,7 @@ def build_group_parser(tool: Tool, group: str, lang: Lang = "pl") -> CatalogPars
         headline=text("group_description", lang, group=group, title=tool.title),
     )
     listing = parser.add_argument_group(text("group_title", lang, group=group))
-    for command in tool.commands():
+    for command in tool.listed_commands():
         if command.group == group:
             listing.add_argument(
                 command.subcommand,

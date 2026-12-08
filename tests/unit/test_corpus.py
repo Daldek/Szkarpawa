@@ -36,6 +36,27 @@ def test_record_then_check_holds_for_every_computing_command(tmp_path):
     assert report.cases >= len(names)
 
 
+def test_a_replaced_command_keeps_its_corpus_and_the_notice_counts(tmp_path):
+    """It still runs, so the corpus guards it; its notice ``deprecated`` is part of
+    the canonical form (ECO-108): a command that starts to carry it is a raise."""
+    _record(tmp_path, "calc sum")
+    (case,) = corpus.load(corpus.corpus_path(tmp_path, "calc sum")).cases
+    assert case.canonical["notices"] == [
+        {
+            "level": "warning",
+            "code": "deprecated",
+            "details": {
+                "name": "calc sum",
+                "replacement": "abacus calc add",
+                "removed_in": TOOL.removed_in,
+            },
+        }
+    ]
+    assert "calc sum" in {
+        corpus.load(path).command for path in corpus.record(TOOL, tmp_path / "all")
+    }
+
+
 def test_record_stores_version_canonical_and_digest(tmp_path):
     _record(tmp_path, DIVIDE)
     stored = corpus.load(corpus.corpus_path(tmp_path, DIVIDE))

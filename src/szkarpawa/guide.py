@@ -247,17 +247,18 @@ def principles(tool: Tool) -> tuple[str, ...]:
     -------
     tuple of str
         The rules as English Markdown (one string per rule, without numbering); the
-        options and commands they name exist in the catalog. Empty for a tool without
-        a guide.
+        options and commands they name exist in the catalog's listed commands
+        (:meth:`~szkarpawa.Tool.listed_commands`). Empty for a tool without a guide.
 
     Raises
     ------
     ValueError
-        If a rule names an option or a command the catalog lacks.
+        If a rule names an option or a command the listed commands lack (a replaced
+        command among them).
     """
     if tool.guide is None:
         return ()
-    commands = tool.commands()
+    commands = tool.listed_commands()
     return tuple(_checked(rule, commands) for rule in tool.guide.principles)
 
 
@@ -297,7 +298,7 @@ class _Blocks:
     def index(self) -> str:
         lines = []
         url = self.guide.paths_url
-        for group, commands in _groups(self.tool.commands()).items():
+        for group, commands in _groups(self.tool.listed_commands()).items():
             title = f"{group}: {self.guide.group_titles.get(group, group)}"
             lines.append(f"### [{title}][paths]" if url else f"### {title}")
             if group in self.guide.compact_groups:
@@ -313,11 +314,11 @@ class _Blocks:
         return "\n".join(lines)
 
     def group_names(self) -> str:
-        return ", ".join(_code(group) for group in _groups(self.tool.commands()))
+        return ", ".join(_code(group) for group in _groups(self.tool.listed_commands()))
 
     def _codes(self) -> list[str]:
         advice = self.guide.error_advice
-        declared = {code for c in self.tool.commands() for code in c.errors}
+        declared = {code for c in self.tool.listed_commands() for code in c.errors}
         missing = sorted(declared - set(advice))
         if missing:
             raise ValueError(
@@ -346,6 +347,11 @@ class _Blocks:
 
     def _call(self, name: str, options: Mapping[str, object]) -> Command:
         command = self.tool.get_command(name)
+        if command.replaced_by is not None:
+            raise ValueError(
+                f"The guide runs {command.name!r}, which {command.replaced_by!r} "
+                "replaces: name the replacement's program instead"
+            )
         self.tool.validate_command(command, options)
         return command
 

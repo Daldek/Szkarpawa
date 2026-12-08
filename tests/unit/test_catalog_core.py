@@ -8,6 +8,7 @@ call the operations of this module, which record what they were given.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib
 import inspect
@@ -404,6 +405,23 @@ class TestCommandDeclaration:
         assert (command.group, command.subcommand) == ("stats", "flood-frequency")
         assert command.families == ("stats",)
         assert command.tool == "toy"
+
+    def test_a_command_another_program_replaces_names_it(self):
+        command = _command(replaced_by="abacus demo run-it")
+        assert command.replaced_by == "abacus demo run-it"
+        assert _command().replaced_by is None
+
+    @pytest.mark.parametrize(
+        "replacement",
+        ["", "abacus", "abacus demo", "Abacus demo run", "abacus demo run extra", 42],
+    )
+    def test_a_replacement_is_a_program_and_its_command(self, replacement):
+        with pytest.raises(ValueError, match="replaced_by"):
+            _command(replaced_by=replacement)
+
+    def test_a_command_of_the_same_tool_is_renamed_not_replaced(self):
+        with pytest.raises(ValueError, match="deprecated_names"):
+            _command(replaced_by="toy demo other")
 
     @pytest.mark.parametrize(
         "name",
@@ -825,6 +843,7 @@ class TestTool:
     def test_a_framework_group_stays_where_the_tool_lists_it(self):
         assert _groups(TOOL) == [
             "calc",
+            "legacy",
             "files",
             "slow",
             "net",
@@ -943,6 +962,33 @@ class TestLookup:
         (entry,) = TOOL.command_schema("calc plus").to_dict()["commands"]
         assert entry["name"] == "calc add"
         assert [option["name"] for option in entry["options"]] == ["a", "b"]
+
+    @pytest.mark.parametrize(
+        "name", ["calc sum", "toy_calc_sum", "legacy mean", "toy_legacy_mean"]
+    )
+    def test_a_replaced_command_is_found_but_never_listed(self, name):
+        """It runs by its name and id; no listing names it (ECO-108)."""
+        command = TOOL.get_command(name)
+        assert command.replaced_by is not None
+        assert command in TOOL.commands()
+        assert command not in TOOL.listed_commands()
+        listed = TOOL.list_commands().to_dict()["commands"]
+        assert name not in {e["name"] for e in listed} | {
+            e["operation_id"] for e in listed
+        }
+
+    def test_the_listed_commands_are_the_catalog_without_the_replaced_ones(self):
+        assert TOOL.listed_commands() == tuple(
+            c for c in TOOL.commands() if c.name not in ("calc sum", "legacy mean")
+        )
+
+    def test_an_unknown_name_is_never_answered_by_a_replaced_one(self):
+        with pytest.raises(NotFoundError) as caught:
+            TOOL.get_command("calc sums")
+        assert "calc sum" not in caught.value.details["suggestions"]
+        with pytest.raises(NotFoundError) as caught:
+            TOOL.get_command("legacy means")
+        assert "legacy mean" not in caught.value.details["suggestions"]
 
 
 # --- documents ------------------------------------------------------------------------
@@ -1218,7 +1264,7 @@ class TestListCommands:
         assert data["schema"] == "toy-command-list/1"
         assert (data["tool"], data["version"]) == ("toy", TOOL.version)
         assert [c["name"] for c in data["commands"]] == [
-            c.name for c in TOOL.commands()
+            c.name for c in TOOL.listed_commands()
         ]
         assert "page" not in data
         assert sorted(data["commands"][0]) == [
@@ -1235,11 +1281,12 @@ class TestListCommands:
     def test_every_entry_carries_the_computation_version_of_its_command(self):
         listed = TOOL.list_commands().to_dict()["commands"]
         versions = {entry["name"]: entry["computation_version"] for entry in listed}
-        assert versions == {c.name: c.computation_version for c in TOOL.commands()}
+        declared = {c.name: c.computation_version for c in TOOL.listed_commands()}
+        assert versions == declared
         assert versions["calc divide"] == 2
 
     def test_pages_cover_the_catalog_exactly_once(self):
-        total = len(TOOL.commands())
+        total = len(TOOL.listed_commands())
         names: list[str] = []
         cursor = None
         pages = 0
@@ -1252,11 +1299,11 @@ class TestListCommands:
             assert data["page"]["truncated"] is (cursor is not None)
             if cursor is None:
                 break
-        assert names == [c.name for c in TOOL.commands()]
+        assert names == [c.name for c in TOOL.listed_commands()]
         assert pages == -(-total // 3)
 
     def test_a_limit_above_the_total_gives_one_untruncated_page(self):
-        total = len(TOOL.commands())
+        total = len(TOOL.listed_commands())
         page = TOOL.list_commands(limit=total + 5).to_dict()["page"]
         assert page == {"total": total, "truncated": False, "next_cursor": None}
 
@@ -1681,9 +1728,9 @@ class TestRunCommand:
         document = result.to_dict()
         assert document["result"]["schema"] == "toy-command-list/1"
         assert [c["name"] for c in document["result"]["commands"]] == [
-            c.name for c in TOOL.commands()[:4]
+            c.name for c in TOOL.listed_commands()[:4]
         ]
-        assert document["page"]["total"] == len(TOOL.commands())
+        assert document["page"]["total"] == len(TOOL.listed_commands())
         assert result.files == ()
         assert result.notices == ()
 
@@ -1786,6 +1833,62 @@ class TestRunCommand:
         ]
         by_id = TOOL.run_command("toy_calc_plus", {"a": 1, "b": 2}).to_dict()
         assert by_id["notices"][0]["details"]["replacement"] == "toy_calc_add"
+
+    @pytest.mark.parametrize(
+        "called", ["calc sum", "toy_calc_sum", TOOL.get_command("calc sum")]
+    )
+    def test_a_replaced_command_runs_with_the_notice_deprecated_first(self, called):
+        """Whatever names it, the run names the replacement and the removal."""
+        replaced = TOOL.run_command(called, {"a": 1, "b": 2}).to_dict()
+        own = TOOL.run_command("calc add", {"a": 1, "b": 2}).to_dict()
+
+        assert replaced["command"] == "calc sum"
+        assert replaced["result"] == {"schema": "toy-calc-sum/1", "sum": 3.0}
+        assert own["result"]["sum"] == 3.0
+        assert replaced["notices"] == [
+            {
+                "level": "warning",
+                "code": "deprecated",
+                "message": (
+                    "'calc sum' is deprecated: use 'abacus calc add'; version "
+                    f"{TOOL.removed_in} removes it."
+                ),
+                "details": {
+                    "name": "calc sum",
+                    "replacement": "abacus calc add",
+                    "removed_in": TOOL.removed_in,
+                },
+            }
+        ]
+
+    def test_the_notice_of_a_replaced_command_precedes_the_operations_own(self):
+        envelope = TOOL.run_command("legacy mean", {"values": [4, -1]}).to_dict()
+
+        assert [n["code"] for n in envelope["notices"]][:1] == ["deprecated"]
+        assert len(envelope["notices"]) > 1
+        assert (
+            envelope["notices"][1:]
+            == (TOOL.run_command("calc mean", {"values": [4, -1]}).to_dict()["notices"])
+        )
+
+    def test_the_schema_of_a_replaced_command_describes_it_with_the_notice(self):
+        envelope = TOOL.run_command(
+            "commands schema", {"command": "legacy mean"}
+        ).to_dict()
+
+        (entry,) = envelope["result"]["commands"]
+        assert entry["name"] == "legacy mean"
+        assert [
+            (n["code"], n["details"]["replacement"]) for n in envelope["notices"]
+        ] == [("deprecated", "abacus series mean")]
+
+    def test_a_tool_without_removed_in_names_no_version(self):
+        tool = dataclasses.replace(TOOL, removed_in=None)
+
+        (notice,) = tool.run_command("calc sum", {"a": 1, "b": 2}).notices
+
+        assert notice.details["removed_in"] is None
+        assert notice.message == "'calc sum' is deprecated: use 'abacus calc add'."
 
     def test_a_former_result_field_follows_its_new_one_with_its_value(self):
         result = TOOL.run_command("calc add", {"a": 1.5, "b": 2}).to_dict()["result"]

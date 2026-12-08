@@ -4,6 +4,40 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+A command that another program's command replaces (Nogat ECO-108, issue #2), for
+Hydrolog `0.14.0`'s deprecated aliases of the commands moved to Statystyk and
+Meteorolog (Nogat plan `2026-12-06-computation-tools`, step H1). New public API with
+defaults that keep every tool's catalog, interfaces and results, so a minor, `0.4.0`
+(Nogat REL-1.1), released only with the author's approval; tools pin it by its tag.
+
+### Added
+
+- `Command.replaced_by` (default `None`): `"<program> <group> <verb>"`, the command of
+  another program that replaces this one. The command still runs by its name, its
+  `operation_id`, its route, as a job and in `commands batch`; every envelope carries
+  first the notice `deprecated` with `name` (the command), `replacement`
+  (`replaced_by`) and `removed_in` (the tool's `removed_in`), and so does `commands
+  schema` of it. A replacement must name another program: a command of the same tool
+  is renamed by `deprecated_names`.
+- `Tool.listed_commands()`: the catalog without the replaced commands, which every
+  listing uses: `list_commands`, `commands list`, `commands schema` of the catalog,
+  the root and group help and `--schema` of the command line, the MCP tool list and
+  its families (`--tools`), OpenAPI, the capabilities of `nogat-server/1` and the
+  agent guides. A group whose every command is replaced is unknown to the help and to
+  `--tools`, while its commands run by name; the suggestions for an unknown name never
+  offer a replaced command. A guide whose example, block or rule names a replaced
+  command stops the generator.
+- `szkarpawa.catalog.dispatch.replaced_notice(tool, command)`: the notice of a
+  replaced command, or `None`.
+
+### Changed
+
+- `Tool.commands()` still returns every command, replaced ones included (they run and
+  keep their reference corpus); its documentation says so. Nothing changes for a tool
+  that declares no `replaced_by`.
+
 ## [0.3.0] - 2026-12-07
 
 The reference corpus compares values within a per-case bound, 1e-12 or 1e-6 for a

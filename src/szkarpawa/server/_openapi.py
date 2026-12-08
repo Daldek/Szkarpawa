@@ -71,6 +71,17 @@ _DOCUMENTS: weakref.WeakKeyDictionary[Tool, Mapping[str, Any]] = (
 )
 
 
+def _listed(tool: Tool) -> tuple[Served, ...]:
+    """Return the served commands the documents name: not a replaced one (ECO-108).
+
+    A command that another program's command replaces (``Command.replaced_by``) keeps
+    its route, but neither OpenAPI nor ``nogat-server/1`` names it.
+    """
+    return tuple(
+        served for served in served_commands(tool) if served.command.replaced_by is None
+    )
+
+
 def capabilities(tool: Tool) -> list[str]:
     """Return what a tool's server serves: each served command group, then ``jobs``.
 
@@ -82,10 +93,9 @@ def capabilities(tool: Tool) -> list[str]:
     Returns
     -------
     list of str
-        The groups in the order of the catalog, then ``jobs``.
+        The groups of its listed commands in the order of the catalog, then ``jobs``.
     """
-    served = served_commands(tool)
-    groups = list(dict.fromkeys(item.command.group for item in served))
+    groups = list(dict.fromkeys(item.command.group for item in _listed(tool)))
     return [*groups, "jobs"]
 
 
@@ -540,7 +550,7 @@ def openapi_document(tool: Tool) -> Mapping[str, Any]:
     ----------
     tool : Tool
         The tool: ``info`` holds its title, version and summary, ``paths`` its
-        served commands.
+        served commands but the replaced ones.
 
     Returns
     -------
@@ -552,7 +562,7 @@ def openapi_document(tool: Tool) -> Mapping[str, Any]:
         return found
     paths = _own_paths(tool)
     tags: dict[str, str] = {}
-    for served in served_commands(tool):
+    for served in _listed(tool):
         path = served.rest.path.removeprefix(API_BASE)
         paths[path] = {served.rest.method.lower(): _operation(tool, served)}
         tags.setdefault(served.command.group, served.command.group)

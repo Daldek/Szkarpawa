@@ -126,10 +126,12 @@ class TestHelp:
     def test_root_help_lists_every_group_and_command(self, capsys):
         code, out, _ = _run(capsys, "--help")
         assert code == 0
-        for command in TOOL.commands():
+        for command in TOOL.listed_commands():
             assert f"  {command.group} " in out
             assert command.subcommand in out
         assert "  mcp " in out and "  server " in out
+        # the group of replaced commands only is no group of the help (ECO-108)
+        assert "legacy" not in out
 
     def test_help_in_english(self, capsys):
         _, out, _ = _run(capsys, "--lang", "en", "--help")
@@ -148,12 +150,14 @@ class TestHelp:
         assert lines[0] == text(
             "group_description", "en", group="calc", title=TOOL.title
         )
+        calc = {c.subcommand: c for c in TOOL.listed_commands() if c.group == "calc"}
         for command in TOOL.commands():
             listed = [
                 line for line in lines if line.startswith(f"  {command.subcommand} ")
             ]
-            if command.group == "calc":
-                assert [line.split(None, 1)[1] for line in listed] == [command.summary]
+            if command.subcommand in calc:
+                summary = calc[command.subcommand].summary
+                assert [line.split(None, 1)[1] for line in listed] == [summary]
             else:
                 assert listed == [], command.name
 
@@ -397,15 +401,15 @@ class TestRunning:
             if not cursor:
                 break
             argv = ["commands", "list", "--limit", "3", "--cursor", cursor, "--json"]
-        assert names == [command.name for command in TOOL.commands()]
+        assert names == [command.name for command in TOOL.listed_commands()]
 
     def test_commands_list_summary_is_a_table_with_the_page(self, capsys):
         _, out, _ = _run(capsys, "commands", "list", "--limit", "3")
         lines = out.splitlines()
-        first = TOOL.commands()[0]
+        first = TOOL.listed_commands()[0]
         assert lines[1].split()[:2] == [text("command"), text("summary")]
         assert lines[3].split()[:2] == [first.group, first.subcommand]
-        total = len(TOOL.commands())
+        total = len(TOOL.listed_commands())
         assert lines[-2] == text("page_shown", shown=3, total=total)
         assert lines[-1].startswith(text("page_next", cursor=""))
 
@@ -457,6 +461,63 @@ class TestDeprecatedNames:
             "reason": "conflict",
             "replacement": "b",
         }
+
+
+class TestReplacedCommands:
+    """A command another program replaces runs, unlisted, with the notice (ECO-108)."""
+
+    @pytest.mark.parametrize(
+        ("argv", "name", "replacement"),
+        [
+            (("calc", "sum", "--a", "1", "--b", "2"), "calc sum", "abacus calc add"),
+            (
+                ("legacy", "mean", "--values", "1,2,3,6"),
+                "legacy mean",
+                "abacus series mean",
+            ),
+        ],
+    )
+    def test_it_runs_by_its_name_with_the_notice_first(
+        self, capsys, argv, name, replacement
+    ):
+        code, document = _json_run(capsys, *argv, "--json")
+
+        assert code == 0
+        assert document["command"] == name
+        assert document["notices"][0]["details"] == {
+            "name": name,
+            "replacement": replacement,
+            "removed_in": "2.0.0",
+        }
+        assert document == TOOL.run_command(name, document["inputs"]).to_dict()
+
+    def test_its_readable_output_ends_with_the_notice(self, capsys):
+        code, out, _ = _run(capsys, "calc", "sum", "--a", "1", "--b", "2")
+
+        assert code == 0
+        assert "'calc sum' is deprecated: use 'abacus calc add'" in out
+
+    def test_the_group_of_replaced_commands_only_is_unknown_alone(self, capsys):
+        for argv in (("legacy",), ("legacy", "--help"), ("legacy", "--schema")):
+            code, document = _error(capsys, *argv)
+            assert code == 3, argv
+            assert document["code"] == "not_found", argv
+            assert "legacy mean" not in document["details"]["suggestions"]
+
+    def test_an_unknown_verb_is_not_answered_by_a_replaced_command(self, capsys):
+        code, document = _error(capsys, "calc", "sums", "--a", "1", "--b", "2")
+
+        assert code == 3
+        assert "calc sum" not in document["details"]["suggestions"]
+
+    def test_its_own_help_and_schema_still_describe_it(self, capsys):
+        code, out, _ = _run(capsys, "calc", "sum", "--help", "--lang", "en")
+        assert code == 0 and "--a" in out
+        code, out, _ = _run(capsys, "legacy", "mean", "--schema")
+        assert code == 0
+        assert [entry["name"] for entry in json.loads(out)["commands"]] == [
+            "legacy mean"
+        ]
 
 
 class TestBatch:
@@ -622,7 +683,7 @@ class TestLanguage:
         for argv in (["--lang", "pl"], ["--lang", "en"], []):
             _, document = _json_run(capsys, "commands", "list", *argv, "--json")
             assert document["result"]["commands"][0]["summary"] == (
-                TOOL.commands()[0].summary
+                TOOL.listed_commands()[0].summary
             )
             assert "inputs" in document and "lang" not in document["inputs"]
 
@@ -802,11 +863,11 @@ class TestSchema:
         document = json.loads(out)
         validator("commands-1").validate(document)
         names = [entry["name"] for entry in document["commands"]]
-        assert names == [c.name for c in TOOL.commands() if c.group == "calc"]
+        assert names == [c.name for c in TOOL.listed_commands() if c.group == "calc"]
 
     def test_catalog_schema(self, capsys):
         _, out, _ = _run(capsys, "--schema")
-        assert json.loads(out) == catalog_document(TOOL, TOOL.commands())
+        assert json.loads(out) == catalog_document(TOOL, TOOL.listed_commands())
 
     def test_only_the_schema_of_one_command_carries_its_typical_ranges(self, capsys):
         """The documents of a group and of the catalog leave them out (ADR-0017)."""
