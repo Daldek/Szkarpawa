@@ -4,13 +4,15 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-08
 
 A command that another program's command replaces (Nogat ECO-108, issue #2), for
 Hydrolog `0.14.0`'s deprecated aliases of the commands moved to Statystyk and
 Meteorolog (Nogat plan `2026-12-06-computation-tools`, step H1). New public API with
-defaults that keep every tool's catalog, interfaces and results, so a minor, `0.4.0`
-(Nogat REL-1.1), released only with the author's approval; tools pin it by its tag.
+defaults that keep every tool's catalog, interfaces and results, so a minor (Nogat
+REL-1.1), approved by the author on 2026-12-08. An individual release by Nogat
+REL-2.1; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.4.0` (REL-5.1). A tool
+that declares no `replaced_by` sees nothing change; its reference corpus holds as is.
 
 ### Added
 
