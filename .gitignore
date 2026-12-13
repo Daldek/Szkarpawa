@@ -85,3 +85,6 @@ dmypy.json
 
 # private files
 tmp/
+
+# Obsidian vault settings (docs/ opened as a vault)
+.obsidian/
