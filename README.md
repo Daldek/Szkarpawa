@@ -20,14 +20,14 @@ uv pip install "szkarpawa @ git+https://github.com/Daldek/Szkarpawa.git@v0.4.0"
 
 ## First use
 
-1. Create the four-file `demo` tool in the [usage guide](docs/USAGE.md#a-tool-on-szkarpawa).
+1. Create the four-file `demo` tool in the [usage guide](https://github.com/Daldek/Szkarpawa/blob/main/docs/USAGE.md#a-tool-on-szkarpawa).
 2. Add the `demo` CLI entry point shown there to the tool's package.
 3. Run `demo series mean --values 1,2,4.5 --json` to get its result envelope.
 
 ## More
 
-- [Usage guide](docs/USAGE.md)
-- [Changelog](CHANGELOG.md)
-- [Licence](LICENSE)
+- [Usage guide](https://github.com/Daldek/Szkarpawa/blob/main/docs/USAGE.md)
+- [Changelog](https://github.com/Daldek/Szkarpawa/blob/main/CHANGELOG.md)
+- [Licence](https://github.com/Daldek/Szkarpawa/blob/main/LICENSE)
 
 MIT licence · Author: Piotr de Bever ([Daldek](https://github.com/Daldek))
