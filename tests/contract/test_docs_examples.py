@@ -1,11 +1,12 @@
 """Executable examples of the user documentation (DOC-2.6), ported from Hydrolog's.
 
-``README.md`` holds fenced code blocks. This module runs them, so an example that
-stops working fails the gate. Each block is one test, named ``README.md:L42`` after the
-line of its opening fence. Blocks are independent (a fresh directory and namespace
-each).
+``docs/USAGE.md`` holds fenced code blocks. This module runs them, so an example
+that stops working fails the gate. Each block is one test, named
+``docs/USAGE.md:L42`` after the line of its opening fence. Blocks are independent
+(a fresh directory and namespace each).
 
-The README's example tool is ``demo``: its files are the blocks whose info string is
+The usage guide's example tool is ``demo``: its files are the blocks whose info
+string is
 ``python <path>`` (``python demo/tool.py``). They are not run by themselves; every
 block runs in a directory that holds all of them, first on ``sys.path``, so a block
 imports ``demo.tool`` as a tool's own code would. The other info strings:
@@ -35,7 +36,7 @@ Any other info string (``sh``, ``console``, ``text``, ``toml``...) is not execut
 
 Every block runs with the variables of the settings unset (``DEMO_*``, ``NOGAT_*``)
 and ``NOGAT_CONFIG`` pointing at a file that does not exist. A last check keeps the
-README's list of environment variables in step with the settings (DEV-18.3).
+usage guide's list of environment variables in step with the settings (DEV-18.3).
 """
 
 from __future__ import annotations
@@ -58,9 +59,9 @@ from szkarpawa import _settings
 from szkarpawa.cli import main
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-DOCUMENTS = ("README.md",)
+DOCUMENTS = ("docs/USAGE.md",)
 PROGRAM = "demo"
-"""The README's example tool: its program name and its package."""
+"""The usage guide's example tool: its program name and its package."""
 WILDCARD = "..."
 ELLIPSIS_LINES = {"...", "…"}
 FENCE = re.compile(r"^(?P<indent>\s*)(?P<ticks>`{3,})(?P<info>[^`]*)$")
@@ -317,8 +318,8 @@ def test_documented_example_works(
         execute(block, capsys)
 
 
-def test_the_readme_shows_a_whole_tool() -> None:
-    paths = [block.path for block in blocks_of("README.md") if block.path]
+def test_the_usage_guide_shows_a_whole_tool() -> None:
+    paths = [block.path for block in blocks_of("docs/USAGE.md") if block.path]
     assert f"{PROGRAM}/tool.py" in paths
     assert len(paths) == len(set(paths))
 
@@ -387,7 +388,7 @@ def _as_documented(name: str) -> str:
     return "NOGAT_<KEY>"
 
 
-def test_readme_and_env_example_name_every_variable_the_settings_read() -> None:
+def test_usage_guide_and_env_example_name_every_variable_the_settings_read() -> None:
     environment = ReadVariables()
     for key in _settings.KEYS:
         _settings.resolve_setting(key, tool="x", environ=environment, file_data={})
@@ -400,7 +401,7 @@ def test_readme_and_env_example_name_every_variable_the_settings_read() -> None:
         "NOGAT_<KEY>",
         "NOGAT_CONFIG",
     } <= shown
-    readme = (REPOSITORY / "README.md").read_text(encoding="utf-8")
+    usage = (REPOSITORY / "docs" / "USAGE.md").read_text(encoding="utf-8")
     example = (REPOSITORY / ".env.example").read_text(encoding="utf-8")
-    assert not {name for name in shown if f"`{name}`" not in readme}
+    assert not {name for name in shown if f"`{name}`" not in usage}
     assert not {name for name in shown - {"NOGAT_<KEY>"} if name not in example}
