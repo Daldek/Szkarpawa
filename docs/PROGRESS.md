@@ -12,7 +12,7 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 | CLI, MCP server, REST server | done | `szkarpawa.cli.main(tool)`, `szkarpawa.mcp`, `szkarpawa.server.create_app(tool)` with `nogat-server/1` and `nogat-job/1` |
 | `computation_version` (plan C1) | done | integer ≥ 1 per command, default 1; in `commands list`, `commands schema` and every envelope beside `formula_versions` |
 | Reference corpus (plan C2) | done | `szkarpawa.testing.corpus`: record, check; values compared within a per-case bound, 1e-12 or 1e-6 for a case flagged `iterative` (0.3.0) |
-| Nogat copies | done | schemas and reference modules equal to Nogat `develop` `1d3340e` (2026-12-07); `result-1`, `command-list-1`, `commands-1` of N1's merge `f4f7657`, the rest unchanged since `b39f389` |
+| Nogat copies | done | schemas and reference modules equal to Nogat `develop` `1d3340e` (2026-12-07); `result-1`, `command-list-1`, `commands-1` of N1's merge `f4f7657`, the rest unchanged since `b39f389`. Against Nogat `v0.9.0` (`99dbb61`, standard 1.9) every copy is still equal but `error_registry.json`, whose only difference is its `standard_version` (`1.8` here, `1.9` there) |
 | Gate | done | `scripts/gate.sh` green on `chore/release-0.1.0` (`d26fba5`): 2,243 passed, 13 skipped, coverage 94.89 % |
 | Render hooks of the command line | done | `Tool.interval_estimates`, `Tool.result_view`, `Rendered(lines, title)`, a renderer's `None`; 0.2.0 |
 | A command replaced by another program's command | done | `Command.replaced_by`, `Tool.listed_commands()`, `replaced_notice` ([ADR 001](decisions/001-a-command-replaced-by-another-programs-command.md), issue #2): Hydrolog `0.14.0`'s aliases of ECO-108; 0.4.0 |
@@ -21,4 +21,6 @@ The author named the library on 2026-12-06 (plan, question 1): project and repos
 
 - [x] F2 (Hydrolog `0.13.0`) and S1 (Statystyk `0.1.0`) pin `v0.3.0`; Meteorolog `0.1.0` too.
 - [x] `v0.4.0`, approved by the author on 2026-12-08.
-- [ ] In this order the pin-only patches Statystyk `0.2.1`, Meteorolog `0.1.1` and Oceanolog `0.1.1`, then Hydrolog `0.14.0` (step H1): one environment holds one Szkarpawa, so a tool that installs `0.4.0` cannot sit beside another that pins `0.3.0`.
+- [x] In this order the pin-only patches Statystyk `0.2.1`, Meteorolog `0.1.1` and Oceanolog `0.1.1`, then Hydrolog `0.14.0` (step H1), all on 2026-12-08: one environment holds one Szkarpawa, so a tool that installs `0.4.0` cannot sit beside another that pins `0.3.0`. Oceanolog `0.2.0` and Hydrolog `0.14.2` pin `v0.4.0` too, and so does Koga's `develop`.
+- [x] Nogat's release set `v0.9.0` (2026-12-13) installs Szkarpawa `v0.4.0` with Hydrolog `v0.14.2`, Statystyk `v0.2.1` and Meteorolog `v0.1.1`.
+- [ ] Copy `error_registry.json` again from Nogat's standard 1.9 and regenerate `src/szkarpawa/_errors.py` (`STANDARD_VERSION`), a change for the next release.
