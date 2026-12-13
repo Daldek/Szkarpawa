@@ -1,7 +1,7 @@
 # Szkarpawa: instructions for agents developing the project
 
 Szkarpawa is the framework of the Nogat computation tools (Hydrolog, Statystyk,
-Meteorolog, Oceanolog): a tool declares a `Tool` (catalog and operations) and
+Meteorolog, Oceanolog, Koga): a tool declares a `Tool` (catalog and operations) and
 Szkarpawa generates its Python API, CLI, MCP server, REST server and agent guides.
 Profile `tool` (DEV-1.1), as a library: it has no command catalog, CLI, MCP or REST of
 its own, so no requirement about them applies to it (DEV §1, ECO-106). User
@@ -59,7 +59,8 @@ src/szkarpawa/
 ├── server/            # the REST server (extra [server]): create_app(tool), serve, jobs,
 │                      # OpenAPI, problem+json, worker processes importing tool.ref
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
-├── testing/corpus.py  # the reference corpus of computation versions (CMP-2.9)
+├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
+│                      # formulas.py: Nogat's generated tests of a formula (CMP-6)
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
@@ -75,8 +76,10 @@ tests/{unit,integration,contract}   tests/toy (the toy tool)
 | For | Read |
 |---|---|
 | What it is, how a tool uses it | [README.md](README.md) |
+| Current state, next steps | [docs/PROGRESS.md](docs/PROGRESS.md) |
+| Why it is the way it is | [docs/decisions/](docs/decisions/) (ADR 001: a command replaced by another program's command) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
-| Why it exists | Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, ECO-105 to ECO-107 |
+| Why it exists | Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, ECO-105 to ECO-108 |
 | The copies of Nogat's files | [src/szkarpawa/schemas/nogat/README.md](src/szkarpawa/schemas/nogat/README.md) |
 
 ## Session workflow
@@ -88,8 +91,10 @@ Start (DEV-17.1): read this file and `docs/PROGRESS.md`, run `git status` and
 ## Cross-project context
 
 Registry entry: [ecosystem.yaml](https://github.com/Daldek/Nogat/blob/main/ecosystem.yaml)
-(Szkarpawa). Consumers: the computation tools, which pin a tag (REL-5.1); Hydrolog
-moves to it in its step F2.
+(Szkarpawa). Consumers: the computation tools, which pin a tag (REL-5.1); each pins
+`v0.4.0`: Hydrolog `0.14.x` (on Szkarpawa since `0.13.0`, its step F2), Statystyk `0.2.1`,
+Meteorolog `0.1.1`, Oceanolog `0.1.1` and `0.2.0`, and Koga's `develop` (unreleased).
+Nogat's release set `v0.9.0` installs Szkarpawa `v0.4.0` with Hydrolog.
 
 ## Deviations
 
