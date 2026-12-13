@@ -1,26 +1,22 @@
-# Szkarpawa
+# Szkarpawa: the framework of the Nogat computation tools
+
+## What it is
 
 Szkarpawa is a Python framework for developers of Nogat computation tools. A tool
-declares commands once; Szkarpawa supplies its Python API, CLI, MCP and REST
-interfaces. Szkarpawa itself has no CLI, MCP or REST server.
+declares its commands once in a catalog; Szkarpawa turns it into the tool's Python
+API, CLI, MCP server and REST server, with one result envelope, error registry,
+notices, formula specifications and computation versions. Szkarpawa itself has no
+CLI, MCP or REST server.
 
-## Install
+## Installation
 
-1. Install Python 3.12 or newer, Git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-2. In your project's directory, install the tagged release in a virtual environment:
+Prerequisites: Git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
-   ```sh
-   uv venv .venv
-   uv pip install "szkarpawa @ git+https://github.com/Daldek/Szkarpawa.git@v0.4.0"
-   ```
-
-3. Check the installed version (there is no `szkarpawa --version` command):
-
-   ```sh
-   .venv/bin/python -c "import szkarpawa; print(szkarpawa.__version__)"
-   ```
-
-For the optional MCP and REST dependencies, see the [usage guide](docs/USAGE.md).
+```sh
+uv venv .venv
+uv pip install "szkarpawa @ git+https://github.com/Daldek/Szkarpawa.git@v0.4.0"
+.venv/bin/python -c "import szkarpawa; print(szkarpawa.__version__)"
+```
 
 ## First use
 
@@ -30,7 +26,8 @@ For the optional MCP and REST dependencies, see the [usage guide](docs/USAGE.md)
 
 ## More
 
-- [Usage guide](docs/USAGE.md) · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
-- [Computation tools](https://github.com/Daldek/Nogat/blob/main/docs/plans/2026-12-06-computation-tools.md)
+- [Usage guide](docs/USAGE.md)
+- [Changelog](CHANGELOG.md)
+- [Licence](LICENSE)
 
-Author: Piotr de Bever ([Daldek](https://github.com/Daldek)).
+MIT licence · Author: Piotr de Bever ([Daldek](https://github.com/Daldek))

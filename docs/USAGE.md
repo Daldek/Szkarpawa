@@ -198,7 +198,7 @@ uv run scripts/generate_errors.py   # regenerate src/szkarpawa/_errors.py
 ```
 
 The tests use a toy tool (`tests/toy`, its program `python -m tests.toy`) that
-exercises every feature of the framework. The examples of this README run as tests
+exercises every feature of the framework. The examples of this guide run as tests
 (`tests/contract/test_docs_examples.py`, DOC-2.6).
 
 ## Licence
