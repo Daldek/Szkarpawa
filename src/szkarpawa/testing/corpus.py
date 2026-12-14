@@ -6,8 +6,7 @@ change. The reference corpus checks that it was: ``tests/reference/`` of the too
 holds, per command, recorded inputs and options and the canonical ``result`` stored
 beside its SHA-256 (or the ``error`` code and ``details``), and the tool's gate runs
 :func:`assert_corpus`, which compares the current canonical form of each case with
-the recorded one, value by value (Fable's rule of 2026-12-07, the plan's question 6
-amended):
+the recorded one, value by value (decided 2026-12-07):
 
 * non-float values (integers, strings, the length of a list, keys, the place of a
   ``null``) must be identical;

@@ -16,7 +16,7 @@ indent_size = 4
 trim_trailing_whitespace = false
 
 # Recorded responses and golden files are compared byte for byte (.gitattributes).
-[{tests/fixtures/**,docs/research/**/gfi/*.body}]
+[tests/fixtures/**]
 end_of_line = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
