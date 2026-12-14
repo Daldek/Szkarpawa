@@ -76,23 +76,25 @@ tests/{unit,integration,contract}   tests/toy (the toy tool)
 | For | Read |
 |---|---|
 | What it is, how a tool uses it | [README.md](README.md) |
-| Current state, next steps | [docs/PROGRESS.md](docs/PROGRESS.md) |
 | Why it is the way it is | [docs/decisions/](docs/decisions/) (ADR 001: a command replaced by another program's command) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
-| Why it exists | Nogat's plan `docs/plans/2026-12-06-computation-tools.md`, ECO-105 to ECO-108 |
+| Why it exists | Nogat ECO-105 to ECO-108 |
 | The copies of Nogat's files | [src/szkarpawa/schemas/nogat/README.md](src/szkarpawa/schemas/nogat/README.md) |
 
 ## Session workflow
 
-Start (DEV-17.1): read this file and `docs/PROGRESS.md`, run `git status` and
-`git log --oneline -10`, confirm the branch. End (DEV-17.3): update
-`docs/PROGRESS.md` before the last commit. Change only this repository (DEV-17.5).
+Start (DEV-17.1): read this file and the progress note, run `git status` and
+`git log --oneline -10`, confirm the branch. The progress note and the plans are kept
+outside the repository (ECO-116); the host's local agent configuration says where.
+Work on a topic branch from `develop` (DEV-3.1). End: update the progress note
+(DEV-17.3) and the CHANGELOG (DOC-7.2) before the last commit. Change only this
+repository (DEV-17.5).
 
 ## Cross-project context
 
 Registry entry: [ecosystem.yaml](https://github.com/Daldek/Nogat/blob/main/ecosystem.yaml)
 (Szkarpawa). Consumers: the computation tools, which pin a tag (REL-5.1); each pins
-`v0.4.0`: Hydrolog `0.14.x` (on Szkarpawa since `0.13.0`, its step F2), Statystyk `0.2.1`,
+`v0.4.0`: Hydrolog `0.14.x` (on Szkarpawa since `0.13.0`), Statystyk `0.2.1`,
 Meteorolog `0.1.1`, Oceanolog `0.1.1` and `0.2.0`, and Koga's `develop` (unreleased).
 Nogat's release set `v0.9.0` installs Szkarpawa `v0.4.0` with Hydrolog.
 

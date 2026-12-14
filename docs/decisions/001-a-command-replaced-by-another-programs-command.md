@@ -2,10 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-08
-- Deciders: the coordinator of Nogat's plan `2026-12-06-computation-tools` (approved
-  by Fable under the author's delegation), on the request of Hydrolog's step H1
-  ([issue #2](https://github.com/Daldek/Szkarpawa/issues/2)); the release `0.4.0` waits
-  for the author's approval
+- Deciders: the maintainer, on Hydrolog's request
+  ([issue #2](https://github.com/Daldek/Szkarpawa/issues/2))
 - Builds on: Nogat ECO-101 (the form of a deprecated alias), ECO-108 (Hydrolog's
   aliases of the commands moved to Statystyk and Meteorolog through `0.14.x`),
   CMP-2.9 (the reference corpus)
