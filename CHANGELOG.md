@@ -9,7 +9,9 @@ All notable changes to Szkarpawa. The format follows
 ### Changed
 
 - The working documents (progress note, plans) are kept outside the repository and the
-  documentation is neutral (Nogat ECO-116, DOC-1.9).
+  documentation is neutral (Nogat ECO-116, DOC-1.9). `server-1`, `job-1` and `handoff-1` of
+  `src/szkarpawa/schemas/nogat/` are copied again from Nogat `0eb8fef` (standard 1.10), whose
+  descriptions no longer refer to plans; nothing they validate changes.
 
 ## [0.4.0] - 2026-12-08
 
