@@ -8,7 +8,8 @@ document, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
 /api/v1/jobs``. The server takes no file path (an option with a ``path_role`` is
 ``forbidden``: the inline forms carry the data) and writes no file; the commands whose
 ``rest.key`` is true need its key in ``X-API-Key`` (``<TOOL>_API_KEY`` or
-``<TOOL>_API_KEY_FILE``). A tool's GUI is the same server with its page
+``<TOOL>_API_KEY_FILE``). ``GET /health``, at the app's root, is the uptime check
+(AGI-6.11), without a key. A tool's GUI is the same server with its page
 (:class:`~szkarpawa.server._app.Page`).
 
 * :func:`serve` -- bind ``127.0.0.1:8070`` (by default), serve until Ctrl+C or

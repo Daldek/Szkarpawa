@@ -18,6 +18,7 @@ import io
 import json
 import math
 import shlex
+import shutil
 import time
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -590,6 +591,63 @@ def test_a_command_that_is_not_long_is_no_job(client):
     answer = client.post("/api/v1/jobs", json={"command": "calc add", "options": {}})
     assert answer.status_code == 400
     assert answer.json()["details"]["reason"] == "not_a_job"
+
+
+# --- the uptime check (Nogat AGI-6.11) ------------------------------------------------
+
+HEALTHY = {"status": "ok", "app": "toy", "version": TOOL.version}
+
+
+def test_the_uptime_check_answers_get_and_head_without_a_key(client):
+    got = client.get("/health")
+    head = client.head("/health")
+
+    for answer in (got, head):
+        assert answer.status_code == 200
+        assert answer.headers["content-type"] == "application/json"
+        assert answer.headers["cache-control"] == "no-store"
+    assert got.json() == HEALTHY
+    assert head.content == b""
+    # at the server's root, not under the API, whose unknown paths stay problems
+    beside = client.get("/api/v1/health")
+    assert beside.status_code == 404
+    assert beside.json()["details"]["reason"] == "unknown_route"
+
+
+def test_the_uptime_check_is_never_refused_by_the_job_limit():
+    app = _app(workers=1, jobs_per_client=1)
+    with TestClient(app) as made:
+        assert made.post("/api/v1/jobs", json=LONG).status_code == 202
+        assert made.post("/api/v1/jobs", json=LONG).status_code == 429
+
+        checks = [made.get("/health") for _ in range(50)]
+        added = made.get("/api/v1/calc/add", params={"a": 1, "b": 2})
+
+    assert all(check.status_code == 200 for check in checks)
+    assert added.json()["result"]["sum"] == 3
+
+
+def test_the_uptime_check_reads_no_file_and_runs_no_worker(tmp_path):
+    """A server whose workers cannot start, whose working directory is gone and whose
+    file of jobs is unreadable fails its computations but answers its uptime check."""
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    app = _app(
+        workers=1,
+        jobs_file=locked / "jobs.json",
+        worker_module="tests.integration.server.no_such_worker",
+    )
+    locked.chmod(0)
+    try:
+        with TestClient(app) as made:
+            shutil.rmtree(app.state.server.root)
+            added = made.get("/api/v1/calc/add", params={"a": 1, "b": 2})
+            check = made.get("/health")
+    finally:
+        locked.chmod(0o700)
+
+    assert added.status_code >= 500
+    assert (check.status_code, check.json()) == (200, HEALTHY)
 
 
 # --- the app's settings ---------------------------------------------------------------
