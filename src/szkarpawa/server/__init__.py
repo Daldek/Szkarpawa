@@ -4,7 +4,8 @@ Nogat AGI §6, ECO-095. Every command of the tool with a route is served at
 ``/api/v1/<group>/<verb>`` and answers the ``<tool>-result/1`` envelope; errors are
 ``application/problem+json`` with the fields of ``<tool>-error/1``; ``GET
 /api/v1/server`` is ``nogat-server/1``, ``GET /api/v1/openapi.json`` the OpenAPI 3.1
-document, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
+document, which ``GET /api/v1/docs/``, the kit's API page (AGI-6.12), draws for a
+person, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
 /api/v1/jobs``. The server takes no file path (an option with a ``path_role`` is
 ``forbidden``: the inline forms carry the data) and writes no file; the commands whose
 ``rest.key`` is true need its key in ``X-API-Key`` (``<TOOL>_API_KEY`` or
@@ -20,8 +21,9 @@ document, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
 
 The modules: ``_routes`` (the routes of the catalog), ``_problems`` (the problem
 documents), ``_jobs`` (the jobs), ``_cache`` (the provider's cache), ``_openapi`` (the
-OpenAPI document and ``nogat-server/1``), ``_runner`` and ``_worker`` (warm worker
-processes, which import the tool by its ``ref``), ``_app`` (the Starlette app) and
+OpenAPI document and ``nogat-server/1``), ``_api_docs`` (the API page, Nogat's files
+in ``nogat/``), ``_runner`` and ``_worker`` (warm worker processes, which import the
+tool by its ``ref``), ``_app`` (the Starlette app) and
 ``_serving`` (uvicorn with Nogat's logs, :mod:`szkarpawa.nogat_logging`). Importing
 this package imports neither Starlette nor uvicorn.
 """
