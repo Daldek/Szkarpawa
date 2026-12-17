@@ -6,6 +6,16 @@ All notable changes to Szkarpawa. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `GET` and `HEAD /health` on every tool's server, the uptime check of Nogat AGI-6.11
+  (standard 1.11): at the app's root (`<prefix>/health` under a host's mount prefix),
+  `200` with `{"status": "ok", "app": "<tool>", "version": "<tool's version>"}` and
+  `Cache-Control: no-store`, without a key, never refused by the job limit, logged as
+  any request. It is answered from memory: no file, worker or provider. A tool's GUI
+  (`Page`) gets it before its own routes, so a page's own `/health` is no longer
+  reached. `GET /api/v1/server` and OpenAPI, which lists only `/api/v1`, are unchanged.
+
 ### Changed
 
 - The working documents (progress note, plans) are kept outside the repository and the

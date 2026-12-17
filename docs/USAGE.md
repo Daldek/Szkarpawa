@@ -117,7 +117,12 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
   `demo_series_mean` and the framework's, families with `--tools`.
 - REST: `szkarpawa.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
   port=...)`, or `demo server`; `GET /api/v1/server` is `nogat-server/1`, long
-  commands run as jobs (`nogat-job/1`).
+  commands run as jobs (`nogat-job/1`). `GET` and `HEAD /health`, at the app's root
+  (`<prefix>/health` when a host mounts it under a prefix), is the uptime check of
+  Nogat AGI-6.11 (standard 1.11): `{"status": "ok", "app": "demo", "version":
+  "<installed version>"}`, `no-store`, without a key, never refused by the job limit;
+  it reads no data, starts no worker and calls no provider. A tool's GUI (`Page`)
+  gets it too, before its own routes.
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
   `llms.txt` and consumer block through `commands guide`.
 

@@ -416,6 +416,26 @@ def test_a_host_serves_the_page_and_the_api_under_its_prefix(make_app):
     assert "x-toy-page" not in elsewhere.headers  # the page's middleware stays inside
 
 
+def test_the_uptime_check_precedes_the_pages_files_and_follows_a_prefix(make_app):
+    """``/health`` is the server's (Nogat AGI-6.11), not a file of the page at ``/``,
+    with its middleware around it; under a host's prefix it is ``<prefix>/health``."""
+    healthy = {"status": "ok", "app": "toy", "version": TOOL.version}
+    alone = TestClient(make_app(key=lambda: None))
+    host = TestClient(Starlette(routes=[Mount("/m/toy", app=make_app())]))
+
+    checks = [alone.get("/health"), host.get("/m/toy/health")]
+    head = host.head("/m/toy/health")
+    outside = host.get("/health")
+
+    for answer in (*checks, head):
+        assert answer.status_code == 200, answer.url
+        assert answer.headers["cache-control"] == "no-store"
+        assert answer.headers["x-toy-page"] == "1"
+    assert [check.json() for check in checks] == [healthy, healthy]
+    assert head.content == b""
+    assert outside.status_code == 404  # the host's root is not the server's
+
+
 @posix_signals
 def test_a_public_page_says_so_in_the_record_start_of_its_server(
     tmp_path, tmp_path_factory
