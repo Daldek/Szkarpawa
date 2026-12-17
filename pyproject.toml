@@ -71,7 +71,12 @@ where = ["src"]
 include = ["szkarpawa*"]
 
 [tool.setuptools.package-data]
-szkarpawa = ["py.typed", "schemas/nogat/*.json", "schemas/nogat/README.md"]
+szkarpawa = [
+    "py.typed",
+    "schemas/nogat/*.json",
+    "schemas/nogat/README.md",
+    "server/nogat/nogat-api-docs.*",
+]
 
 [tool.setuptools.dynamic]
 version = {attr = "szkarpawa.__version__"}

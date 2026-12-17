@@ -1,8 +1,15 @@
 """The Starlette application of a tool's server (AGI §6).
 
-:func:`build_app` serves, under ``/api/v1``:
+:func:`build_app` serves, at its root, ``GET`` and ``HEAD /health``, the uptime check
+of Nogat AGI-6.11 (standard 1.11): ``{"status": "ok", "app": <tool>, "version": <its
+version>}``, ``no-store``, without a key, from memory (it reads no data and calls no
+provider); mounted under a prefix it is ``<prefix>/health``. Under ``/api/v1`` it
+serves:
 
 * ``GET /server``, ``nogat-server/1`` (AGI-6.7), and ``GET /openapi.json`` (AGI-6.2);
+* ``GET /docs/``, the kit's API page that draws ``openapi.json`` (AGI-6.12,
+  :mod:`szkarpawa.server._api_docs`), with its two files beside it, and ``308`` from
+  ``/docs`` to it, without a key;
 * the route of every command whose catalog entry has a ``rest``
   (:mod:`szkarpawa.server._routes`): a ``GET`` reads its options from the query, a
   ``POST`` from a JSON object of at most :data:`BODY_MAX_BYTES` (``?check=true`` plans
@@ -76,6 +83,7 @@ from szkarpawa._settings import api_key, api_key_names
 from szkarpawa.catalog.spec import API_BASE, Command
 from szkarpawa.exceptions import InvalidParameterError, NotFoundError, SzkarpawaError
 from szkarpawa.nogat_logging import AccessLog, ServerLog
+from szkarpawa.server._api_docs import api_docs_routes
 from szkarpawa.server._cache import ProviderCache, cache_key
 from szkarpawa.server._jobs import JobLimitError, JobStore, ServerJob
 from szkarpawa.server._openapi import (
@@ -109,6 +117,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BODY_MAX_BYTES",
+    "HEALTH_PATH",
     "JOB_KEEP_S",
     "JOB_TIMEOUT_S",
     "MAX_AGE_S",
@@ -128,6 +137,8 @@ JOB_KEEP_S: Final = 3600.0
 """How long an ended job is kept [s] by default (AGI-6.10: at least an hour)."""
 TRUSTED_PROXIES: Final = "FORWARDED_ALLOW_IPS"
 """The variable of the trusted proxies (uvicorn's), ``127.0.0.1`` without it."""
+HEALTH_PATH: Final = "/health"
+"""The uptime check at the app's root (Nogat AGI-6.11), outside the API."""
 
 _JSON: Final = "application/json"
 _ALL_METHODS: Final = ("GET", "POST", "PUT", "PATCH", "DELETE")
@@ -145,7 +156,8 @@ class Page:
     Attributes
     ----------
     routes : sequence of BaseRoute
-        Its routes, after those of the API (its files last).
+        Its routes, after those of the API (its files last) and after
+        :data:`HEALTH_PATH`, which the server answers itself.
     middleware : sequence of Middleware
         Its middleware, inside the trusted proxies' and the access log.
     gui : str
@@ -879,6 +891,7 @@ def build_app(
         if page is None
         else server_document(tool, gui=page.gui, terms=page.terms)
     )
+    healthy = _encoded({"status": "ok", "app": tool.name, "version": tool.version})
 
     async def describe_server(request: Request) -> Response:
         return Response(
@@ -894,11 +907,17 @@ def build_app(
             headers={"Content-Language": "en", "Cache-Control": "no-cache"},
         )
 
+    async def health(request: Request) -> Response:
+        return Response(
+            healthy, media_type=_JSON, headers={"Cache-Control": "no-store"}
+        )
+
     jobs = JOBS_PATH
     served = served_commands(tool)
     api: list[BaseRoute] = [
         Route(SERVER_PATH, describe_server, methods=["GET"]),
         Route(OPENAPI_PATH, describe_api, methods=["GET"]),
+        *api_docs_routes(),
         Route(jobs, server.start_job, methods=["POST"]),
         Route(f"{jobs}/{{job_id}}", server.read_job, methods=["GET"]),
         Route(f"{jobs}/{{job_id}}/result", server.job_result, methods=["GET"]),
@@ -936,6 +955,7 @@ def build_app(
         ),
     ]
     routes: list[BaseRoute] = [
+        Route(HEALTH_PATH, health, methods=["GET"]),
         *api,
         Route(
             f"{API_BASE}/{{rest:path}}",

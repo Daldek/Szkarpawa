@@ -24,8 +24,9 @@ documentation: [README.md](README.md). Nogat standard 1.8:
 - Nothing of a tool's domain belongs here; a tool's specifics are fields of `Tool` or
   hooks. A published name always carries the tool's prefix, never `szkarpawa`'s.
 - Never edit Nogat's copies: `src/szkarpawa/schemas/nogat/*`,
-  `src/szkarpawa/nogat_formulas.py`, `src/szkarpawa/nogat_logging.py` (DEV-15.6);
-  copy them again from Nogat and update `schemas/nogat/README.md`.
+  `src/szkarpawa/server/nogat/*` (the kit's API page), `src/szkarpawa/nogat_formulas.py`,
+  `src/szkarpawa/nogat_logging.py` (DEV-15.6); copy them again from Nogat and update
+  `schemas/nogat/README.md`.
 - `src/szkarpawa/_errors.py` is generated: `uv run scripts/generate_errors.py`.
 - Code, docstrings, commits and docs are English (DEV-2.1); the Polish texts of the
   framework's own commands and of the CLI live beside the English ones.
@@ -57,7 +58,8 @@ src/szkarpawa/
 ├── cli/               # the command line generated from a tool's catalog: main(tool, argv)
 ├── mcp/               # the MCP server (extra [mcp]): create_server(tool, ...), run_arguments
 ├── server/            # the REST server (extra [server]): create_app(tool), serve, jobs,
-│                      # OpenAPI, problem+json, worker processes importing tool.ref
+│                      # OpenAPI and its page (nogat/, Nogat's kit), problem+json,
+│                      # worker processes importing tool.ref
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
 │                      # formulas.py: Nogat's generated tests of a formula (CMP-6)

@@ -15,11 +15,13 @@ panel and feedback are Hydrolog's.
 """
 
 import contextlib
+import html.parser
 import json
 import signal
 import sys
 import time
 import urllib.parse
+from importlib.resources import files
 
 import pytest
 
@@ -414,6 +416,72 @@ def test_a_host_serves_the_page_and_the_api_under_its_prefix(make_app):
     assert client.get(job).json()["id"] == started.json()["id"]
     assert elsewhere.text == "host"
     assert "x-toy-page" not in elsewhere.headers  # the page's middleware stays inside
+
+
+def test_the_uptime_check_precedes_the_pages_files_and_follows_a_prefix(make_app):
+    """``/health`` is the server's (Nogat AGI-6.11), not a file of the page at ``/``,
+    with its middleware around it; under a host's prefix it is ``<prefix>/health``."""
+    healthy = {"status": "ok", "app": "toy", "version": TOOL.version}
+    alone = TestClient(make_app(key=lambda: None))
+    host = TestClient(Starlette(routes=[Mount("/m/toy", app=make_app())]))
+
+    checks = [alone.get("/health"), host.get("/m/toy/health")]
+    head = host.head("/m/toy/health")
+    outside = host.get("/health")
+
+    for answer in (*checks, head):
+        assert answer.status_code == 200, answer.url
+        assert answer.headers["cache-control"] == "no-store"
+        assert answer.headers["x-toy-page"] == "1"
+    assert [check.json() for check in checks] == [healthy, healthy]
+    assert head.content == b""
+    assert outside.status_code == 404  # the host's root is not the server's
+
+
+class _Links(html.parser.HTMLParser):
+    """The addresses a page loads or links: ``src``, ``href`` and ``openapi``."""
+
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        self.found += [v for k, v in attrs if k in {"src", "href", "openapi"} and v]
+
+
+def test_the_api_page_precedes_the_pages_files_and_follows_a_prefix(make_app, web):
+    """``api/v1/docs/`` is the server's (Nogat AGI-6.12), not the page's files of the
+    same name, with the page's middleware around it; under a host's prefix it and every
+    address it names resolve below ``<prefix>/api/v1/``."""
+    docs = web / "api" / "v1" / "docs"
+    docs.mkdir(parents=True)
+    for name in ("index.html", "nogat-api-docs.js", "nogat-api-docs.css"):
+        (docs / name).write_text("the page's own file\n", encoding="utf-8")
+    nogat = files("szkarpawa.server").joinpath("nogat")
+    host = TestClient(Starlette(routes=[Mount("/m/toy", app=make_app())]))
+
+    moved = host.get("/m/toy/api/v1/docs", follow_redirects=False)
+    address = urllib.parse.urljoin(str(moved.url), moved.headers["location"])
+    page = host.get(address)
+    links = _Links()
+    links.feed(page.text)
+    resolved = [urllib.parse.urljoin(address, link) for link in links.found]
+    named = {url: host.get(url) for url in resolved}
+
+    assert (moved.status_code, address) == (308, "http://testserver/m/toy/api/v1/docs/")
+    assert page.content == nogat.joinpath("nogat-api-docs.html").read_bytes()
+    assert page.headers["x-toy-page"] == "1"
+    assert sorted(named) == [
+        "http://testserver/m/toy/api/v1/docs/nogat-api-docs.css",
+        "http://testserver/m/toy/api/v1/docs/nogat-api-docs.js",
+        "http://testserver/m/toy/api/v1/openapi.json",
+    ]
+    for url, answer in named.items():
+        assert answer.status_code == 200, url
+        name = url.rsplit("/", 1)[1]
+        if name != "openapi.json":
+            assert answer.content == nogat.joinpath(name).read_bytes()
+    assert named["http://testserver/m/toy/api/v1/openapi.json"].json()["paths"]
 
 
 @posix_signals

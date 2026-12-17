@@ -6,6 +6,28 @@ All notable changes to Szkarpawa. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `GET` and `HEAD /health` on every tool's server, the uptime check of Nogat AGI-6.11
+  (standard 1.11): at the app's root (`<prefix>/health` under a host's mount prefix),
+  `200` with `{"status": "ok", "app": "<tool>", "version": "<tool's version>"}` and
+  `Cache-Control: no-store`, without a key, never refused by the job limit, logged as
+  any request. It is answered from memory: no file, worker or provider. A tool's GUI
+  (`Page`) gets it before its own routes, so a page's own `/health` is no longer
+  reached. `GET /api/v1/server` and OpenAPI, which lists only `/api/v1`, are unchanged.
+- `GET` and `HEAD /api/v1/docs/` on every tool's server, the kit's API page of Nogat
+  AGI-6.12 (standard 1.11): Nogat's `nogat-api-docs.html` (`text/html`), which draws the
+  server's `../openapi.json`, with `nogat-api-docs.js` (`text/javascript`) and
+  `nogat-api-docs.css` (`text/css`) beside it, all `charset=utf-8`; `GET
+  /api/v1/docs` answers `308` with `Location: docs/`. The three files are byte-for-byte
+  copies of Nogat's kit 1.6.0 in `src/szkarpawa/server/nogat/`, package data read once
+  and answered from memory, so the tools on Szkarpawa keep no copy of their own. They
+  need no key and come with `Cache-Control: no-cache`, an `ETag` (`304` to
+  `If-None-Match`) and a `Content-Security-Policy` naming no other origin. Every
+  address is relative: under a host's mount prefix, a GUI's (`Page`) among them, the
+  page is `<prefix>/api/v1/docs/`, before the page's own files. Another path below
+  `/api/v1/docs/` stays `404 not_found`; OpenAPI lists no route of the page.
+
 ### Changed
 
 - The working documents (progress note, plans) are kept outside the repository and the

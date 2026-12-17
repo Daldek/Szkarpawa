@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+  Nogat GUI kit: the API page of a REST server (AGI-6.12, ECO-119). The server answers this
+  file at /api/v1/docs/ and nogat-api-docs.js and nogat-api-docs.css at their names beside it;
+  the page draws the server's ../openapi.json. Copy the three files byte for byte (DEV-15.6).
+-->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>API</title>
+<link rel="stylesheet" href="nogat-api-docs.css">
+<script type="module" src="nogat-api-docs.js"></script>
+</head>
+<body>
+<nogat-api-docs openapi="../openapi.json">
+<noscript><p>Ta strona rysuje <a href="../openapi.json">dokument OpenAPI</a> serwera
+i potrzebuje JavaScriptu.</p></noscript>
+</nogat-api-docs>
+</body>
+</html>
