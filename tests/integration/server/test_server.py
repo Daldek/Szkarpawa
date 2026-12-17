@@ -14,6 +14,7 @@ with the check of the app's settings of its ``tests/integration/gui/test_app.py`
 tests of Hydrolog's domain (the schematic of ``route network``) are not.
 """
 
+import hashlib
 import io
 import json
 import math
@@ -21,6 +22,7 @@ import shlex
 import shutil
 import time
 from contextlib import redirect_stdout
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -648,6 +650,102 @@ def test_the_uptime_check_reads_no_file_and_runs_no_worker(tmp_path):
 
     assert added.status_code >= 500
     assert (check.status_code, check.json()) == (200, HEALTHY)
+
+
+# --- the API page (Nogat AGI-6.12) ----------------------------------------------------
+
+KIT_SHA256 = {
+    "nogat-api-docs.html": (
+        "fe84984972658377323e05506081d3f30555bf9e57d3e20cc94930ae85e15c21"
+    ),
+    "nogat-api-docs.js": (
+        "2997cc3b81eb13c6d32a8fa8900e25b3bc5a505f6c9b1ad172b378fb1dfbe236"
+    ),
+    "nogat-api-docs.css": (
+        "7591bfb94d0e336a727fbfc3c4227f49846323290891aa5497d3e8fee2dc5500"
+    ),
+}
+"""The page's files in Nogat's kit 1.6.0 (``design/kit/nogat-kit.json``)."""
+API_PAGE = [
+    ("", "nogat-api-docs.html", "text/html; charset=utf-8"),
+    ("nogat-api-docs.js", "nogat-api-docs.js", "text/javascript; charset=utf-8"),
+    ("nogat-api-docs.css", "nogat-api-docs.css", "text/css; charset=utf-8"),
+]
+"""Each file of the page: its path below ``/api/v1/docs/``, its packaged name and its
+``Content-Type``."""
+
+
+def _packaged(name):
+    return files("szkarpawa.server").joinpath("nogat", name).read_bytes()
+
+
+def _policy(header):
+    """Return a ``Content-Security-Policy`` as ``{directive: [source, ...]}``."""
+    directives = (part.split() for part in header.split(";") if part.strip())
+    return {name: sources for name, *sources in directives}
+
+
+@pytest.mark.parametrize(("path", "name", "content_type"), API_PAGE)
+def test_the_api_page_answers_the_kits_files_as_they_are(
+    client, path, name, content_type
+):
+    got = client.get(f"/api/v1/docs/{path}")
+    head = client.head(f"/api/v1/docs/{path}")
+
+    for answer in (got, head):
+        assert answer.status_code == 200  # without the key
+        assert answer.headers["content-type"] == content_type
+        assert answer.headers["cache-control"] == "no-cache"
+        assert answer.headers["etag"] == got.headers["etag"]
+        policy = _policy(answer.headers["content-security-policy"])
+        sources = {source for listed in policy.values() for source in listed}
+        assert sources <= {"'self'", "'none'"}  # no other origin
+        for needed in ("script-src", "style-src", "connect-src"):
+            assert policy.get(needed, policy.get("default-src")) == ["'self'"]
+    assert got.content == _packaged(name)
+    assert hashlib.sha256(got.content).hexdigest() == KIT_SHA256[name]
+    assert head.content == b""
+
+
+def test_the_api_page_answers_304_to_its_etag(client):
+    first = client.get("/api/v1/docs/nogat-api-docs.js")
+    tag = first.headers["etag"]
+
+    again = client.get("/api/v1/docs/nogat-api-docs.js", headers={"If-None-Match": tag})
+    other = client.get("/api/v1/docs/", headers={"If-None-Match": tag})
+
+    assert again.status_code == 304
+    assert again.content == b""
+    assert again.headers["cache-control"] == "no-cache"
+    assert other.status_code == 200  # each file has its own tag
+
+
+def test_the_api_pages_path_without_its_slash_answers_308_to_it(client):
+    for answer in (
+        client.get("/api/v1/docs", follow_redirects=False),
+        client.head("/api/v1/docs", follow_redirects=False),
+    ):
+        assert answer.status_code == 308
+        assert answer.headers["location"] == "docs/"
+    followed = client.get("/api/v1/docs")
+    assert str(followed.url) == "http://testserver/api/v1/docs/"
+    assert followed.content == _packaged("nogat-api-docs.html")
+
+
+def test_the_api_page_is_no_operation_and_its_other_paths_stay_problems(client):
+    other = client.get("/api/v1/docs/other")
+    written = client.post("/api/v1/docs/")
+    paths = client.get("/api/v1/openapi.json").json()["paths"]
+
+    assert other.status_code == 404
+    assert other.headers["content-type"] == "application/problem+json"
+    assert other.json()["details"]["reason"] == "unknown_route"
+    assert written.status_code == 405
+    assert written.headers["allow"] == "GET, HEAD"
+    assert not [path for path in paths if path.startswith("/docs")]
+    # no other documentation page: the server never served one at /docs or /redoc
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
 
 
 # --- the app's settings ---------------------------------------------------------------

@@ -7,6 +7,9 @@ provider); mounted under a prefix it is ``<prefix>/health``. Under ``/api/v1`` i
 serves:
 
 * ``GET /server``, ``nogat-server/1`` (AGI-6.7), and ``GET /openapi.json`` (AGI-6.2);
+* ``GET /docs/``, the kit's API page that draws ``openapi.json`` (AGI-6.12,
+  :mod:`szkarpawa.server._api_docs`), with its two files beside it, and ``308`` from
+  ``/docs`` to it, without a key;
 * the route of every command whose catalog entry has a ``rest``
   (:mod:`szkarpawa.server._routes`): a ``GET`` reads its options from the query, a
   ``POST`` from a JSON object of at most :data:`BODY_MAX_BYTES` (``?check=true`` plans
@@ -80,6 +83,7 @@ from szkarpawa._settings import api_key, api_key_names
 from szkarpawa.catalog.spec import API_BASE, Command
 from szkarpawa.exceptions import InvalidParameterError, NotFoundError, SzkarpawaError
 from szkarpawa.nogat_logging import AccessLog, ServerLog
+from szkarpawa.server._api_docs import api_docs_routes
 from szkarpawa.server._cache import ProviderCache, cache_key
 from szkarpawa.server._jobs import JobLimitError, JobStore, ServerJob
 from szkarpawa.server._openapi import (
@@ -913,6 +917,7 @@ def build_app(
     api: list[BaseRoute] = [
         Route(SERVER_PATH, describe_server, methods=["GET"]),
         Route(OPENAPI_PATH, describe_api, methods=["GET"]),
+        *api_docs_routes(),
         Route(jobs, server.start_job, methods=["POST"]),
         Route(f"{jobs}/{{job_id}}", server.read_job, methods=["GET"]),
         Route(f"{jobs}/{{job_id}}/result", server.job_result, methods=["GET"]),
