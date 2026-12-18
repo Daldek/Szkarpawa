@@ -4,14 +4,44 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [0.5.0] - 2026-12-18
+
+### Added
+
+- `GET` and `HEAD /health` on every tool's server, the uptime check of Nogat AGI-6.11
+  (standard 1.11): at the app's root (`<prefix>/health` under a host's mount prefix),
+  `200` with `{"status": "ok", "app": "<tool>", "version": "<tool's version>"}` and
+  `Cache-Control: no-store`, without a key, never refused by the job limit, logged as
+  any request. It is answered from memory: no file, worker or provider. A tool's GUI
+  (`Page`) gets it before its own routes, so a page's own `/health` is no longer
+  reached. `GET /api/v1/server` and OpenAPI, which lists only `/api/v1`, are unchanged.
+- `GET` and `HEAD /api/v1/docs/` on every tool's server, the kit's API page of Nogat
+  AGI-6.12 (standard 1.11): Nogat's `nogat-api-docs.html` (`text/html`), which draws the
+  server's `../openapi.json`, with `nogat-api-docs.js` (`text/javascript`) and
+  `nogat-api-docs.css` (`text/css`) beside it, all `charset=utf-8`; `GET
+  /api/v1/docs` answers `308` with `Location: docs/`. The three files are byte-for-byte
+  copies of Nogat's kit 1.6.0 in `src/szkarpawa/server/nogat/`, package data read once
+  and answered from memory, so the tools on Szkarpawa keep no copy of their own. They
+  need no key and come with `Cache-Control: no-cache`, an `ETag` (`304` to
+  `If-None-Match`) and a `Content-Security-Policy` naming no other origin. Every
+  address is relative: under a host's mount prefix, a GUI's (`Page`) among them, the
+  page is `<prefix>/api/v1/docs/`, before the page's own files. Another path below
+  `/api/v1/docs/` stays `404 not_found`; OpenAPI lists no route of the page.
+
+### Changed
+
+- The working documents (progress note, plans) are kept outside the repository and the
+  documentation is neutral (Nogat ECO-116, DOC-1.9). `server-1`, `job-1` and `handoff-1` of
+  `src/szkarpawa/schemas/nogat/` are copied again from Nogat `0eb8fef` (standard 1.10), whose
+  descriptions no longer refer to plans; nothing they validate changes.
+
 ## [0.4.0] - 2026-12-08
 
 A command that another program's command replaces (Nogat ECO-108, issue #2), for
 Hydrolog `0.14.0`'s deprecated aliases of the commands moved to Statystyk and
-Meteorolog (Nogat plan `2026-12-06-computation-tools`, step H1). New public API with
-defaults that keep every tool's catalog, interfaces and results, so a minor (Nogat
-REL-1.1), approved by the author on 2026-12-08. An individual release by Nogat
-REL-2.1; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.4.0` (REL-5.1). A tool
+Meteorolog. New public API with defaults that keep every tool's catalog, interfaces
+and results, so a minor (Nogat REL-1.1). An individual release by Nogat REL-2.1;
+tools pin `git+https://github.com/Daldek/Szkarpawa@v0.4.0` (REL-5.1). A tool
 that declares no `replaced_by` sees nothing change; its reference corpus holds as is.
 
 ### Added
@@ -43,9 +73,8 @@ that declares no `replaced_by` sees nothing change; its reference corpus holds a
 ## [0.3.0] - 2026-12-07
 
 The reference corpus compares values within a per-case bound, 1e-12 or 1e-6 for a
-case flagged `iterative` (Fable's rule of 2026-12-07 for the plan's question 6, under
-the author's delegation): a new corpus field and a new comparison rule, so a minor
-(Nogat REL-1.1). An individual release by Nogat REL-2.1; tools pin
+case flagged `iterative` (decided 2026-12-07): a new corpus field and a new comparison
+rule, so a minor (Nogat REL-1.1). An individual release by Nogat REL-2.1; tools pin
 `git+https://github.com/Daldek/Szkarpawa@v0.3.0` (REL-5.1). An unflagged corpus
 recorded under 0.2.x holds as before, except that floats within the bound now pass
 instead of failing as `within_bound`; nothing needs recording again.
@@ -60,9 +89,9 @@ instead of failing as `within_bound`; nothing needs recording again.
 
 ### Changed
 
-- The corpus compares, it does not reproduce bits (Fable's rule of 2026-12-07, the
-  plan's question 6 amended): a case holds when its non-float values are identical
-  and every pair of floats has `|a - b| <= bound * max(1, |a|, |b|)` (relative, with
+- The corpus compares, it does not reproduce bits (decided 2026-12-07): a case holds
+  when its non-float values are identical and every pair of floats has
+  `|a - b| <= bound * max(1, |a|, |b|)` (relative, with
   an absolute floor equal to the bound for values near zero). The stored SHA-256
   identifies the recording and is no longer compared with the current one.
   `Difference.relative` is `|a - b| / max(1, |a|, |b|)`.
@@ -76,7 +105,7 @@ instead of failing as `within_bound`; nothing needs recording again.
 
 ## [0.2.0] - 2026-12-07
 
-The command line's render hooks that Hydrolog 0.13.0 (step F2) needs, additions of
+The command line's render hooks that Hydrolog 0.13.0 needs, additions of
 public API, so a minor (Nogat REL-1.1). An individual release by Nogat REL-2.1, the
 same day as 0.1.0; tools pin `git+https://github.com/Daldek/Szkarpawa@v0.2.0`
 (REL-5.1). Nothing of 0.1.0 changes: a tool that sets none of the hooks prints what it
@@ -85,8 +114,7 @@ printed.
 ### Added
 
 - Hooks of the command line's human output, which Hydrolog 0.13.0 needs to keep its
-  0.12.0 layouts (step F2 of Nogat's plan of 2026-12-06); their defaults keep 0.1.0's
-  output:
+  0.12.0 layouts; their defaults keep 0.1.0's output:
   - `Tool.interval_estimates`: the fields whose bounds a result's `intervals` hold;
     the generic layout shows the first level's bounds beside the first of them,
     inline as `estimate [lower–upper]` or as `ci_lower` and `ci_upper` columns of a
@@ -104,15 +132,14 @@ The first release of Szkarpawa, the framework of the Nogat computation tools (No
 ECO-106): a library with no CLI, MCP or REST interface of its own, from which a tool
 (Hydrolog from 0.13.0, Statystyk, Meteorolog, Oceanolog) generates its interfaces.
 A tool depends on it by this tag, `szkarpawa @
-git+https://github.com/Daldek/Szkarpawa@v0.1.0` (Nogat REL-5.1). Step F1 of Nogat's
-plan `2026-12-06-computation-tools`, an individual release by Nogat REL-2.1,
-approved by the author on 2026-12-07.
+git+https://github.com/Daldek/Szkarpawa@v0.1.0` (Nogat REL-5.1). An individual
+release by Nogat REL-2.1.
 
 ### Added
 
 - The framework of the computation tools, extracted from Hydrolog's at Hydrolog
-  `2199720` (step F1 of Nogat's plan of 2026-12-06): a `Tool` declaration from which
-  the Python functions of AGI-2.1, the CLI (`szkarpawa.cli.main`), the MCP server
+  `2199720`: a `Tool` declaration from which the Python functions of AGI-2.1, the CLI
+  (`szkarpawa.cli.main`), the MCP server
   (`szkarpawa.mcp`), the REST server with `nogat-server/1` and `nogat-job/1`
   (`szkarpawa.server`) and the agent guides (`szkarpawa.guide`) are generated; the
   catalog (commands, options, dispatch, the `<tool>-result/1` envelope, catalog
@@ -136,7 +163,7 @@ approved by the author on 2026-12-07.
 - Nogat's schemas, error registry and reference modules as package data and modules
   (`szkarpawa.schemas`, `nogat_formulas`, `nogat_logging`; ECO-106). Coverage omits
   the two verbatim module copies (floor 80 %) and the gate checks their SHA-256
-  against the listed source hashes (Fable's decision 6 of 2026-12-06).
+  against the listed source hashes (decided 2026-12-06).
 
 ### Changed (from Hydrolog `2199720`)
 
