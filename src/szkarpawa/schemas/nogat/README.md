@@ -1,6 +1,6 @@
 # Copies of the Nogat standard
 
-Verbatim copies (DEV-15.6, ERR-3, AGI-4.1, CMP-8.1, DEV-12.9) of files of the
+Verbatim copies (DEV-15.6, ERR-3, AGI-4.1, CMP-8.1, DEV-12.9, AGI-6.12) of files of the
 [Nogat](https://github.com/Daldek/Nogat) repository, which every tool on Szkarpawa
 takes from here and copies no more (ECO-106). Nogat's `scripts/ecosystem.py drift`
 reports each copy as current, behind or modified. Do not edit these files; copy them
@@ -20,7 +20,12 @@ again when the standard changes and update this list.
 | `card-1.schema.json` | `schemas/formula/` | `b39f389` | `b4b99807f226843f` |
 | `../../nogat_formulas.py` | `standards/reference/nogat_formulas.py` | `b39f389` | `f597461285e4b591` |
 | `../../nogat_logging.py` | `standards/reference/nogat_logging.py` | `b39f389` | `66964a5167ab8edd` |
+| `../../server/nogat/nogat-api-docs.html` | `design/kit/` | `91ed444` (kit 1.6.0, standard 1.11) | `fe84984972658377` |
+| `../../server/nogat/nogat-api-docs.js` | `design/kit/` | `91ed444` | `2997cc3b81eb13c6` |
+| `../../server/nogat/nogat-api-docs.css` | `design/kit/` | `91ed444` | `7591bfb94d0e336a` |
 
-`f4f7657` merges Nogat's step N1 into `develop`; every other copy above equals Nogat
+`f4f7657` merges Nogat's step N1 into `develop`; the API page's three files are those
+of Nogat's kit 1.6.0 (`91ed444`, `design/kit/nogat-kit.json` lists their SHA-256),
+which the server answers at `/api/v1/docs/`; every other copy above equals Nogat
 `develop` `1d3340e` (2026-12-07). `src/szkarpawa/_errors.py` is
 generated from `error_registry.json` with `uv run scripts/generate_errors.py`.

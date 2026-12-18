@@ -1,0 +1,729 @@
+/*
+ * Nogat GUI kit: the API page of a REST server, nogat-api-docs.html (AGI-6.12, ECO-119).
+ * The page links no tokens.css: each colour below reads its token of design/tokens.css and
+ * falls back to the token's value in the theme the browser prefers, so the page shows both
+ * themes alone. Copy byte for byte (DEV-15.6).
+ */
+
+:root {
+  --nogat-api-bg: var(--bg, #faf8f8);
+  --nogat-api-surface: var(--surface, #ffffff);
+  --nogat-api-surface-2: var(--surface-2, #f4f1f1);
+  --nogat-api-line: var(--line, #e5e5e5);
+  --nogat-api-line-2: var(--line-2, #d4cfcf);
+  --nogat-api-text: var(--text, #2b2b2b);
+  --nogat-api-text-2: var(--text-2, #4e4e4e);
+  --nogat-api-text-3: var(--text-3, #6b6565);
+  --nogat-api-accent: var(--accent, #284b63);
+  --nogat-api-accent-hover: var(--accent-hover, #1a3a50);
+  --nogat-api-accent-soft: var(--accent-soft, #e4ecf1);
+  --nogat-api-focus: var(--focus, #284b63);
+  --nogat-api-ok-bg: var(--ok-bg, #dcfce7);
+  --nogat-api-ok-ink: var(--ok-ink, #166534);
+  --nogat-api-warn-bg: var(--warn-bg, #fef3c7);
+  --nogat-api-warn-ink: var(--warn-ink, #92400e);
+  --nogat-api-bad-bg: var(--bad-bg, #fee2e2);
+  --nogat-api-bad-ink: var(--bad-ink, #991b1b);
+  --nogat-api-info-bg: var(--info-bg, #dbeafe);
+  --nogat-api-info-ink: var(--info-ink, #1e40af);
+  --nogat-api-code-bg: var(--code-bg, #0d1117);
+  --nogat-api-code-text: var(--code-text, #e6edf3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nogat-api-bg: var(--bg, #0d1117);
+    --nogat-api-surface: var(--surface, #161b22);
+    --nogat-api-surface-2: var(--surface-2, #21262d);
+    --nogat-api-line: var(--line, #30363d);
+    --nogat-api-line-2: var(--line-2, #3d444d);
+    --nogat-api-text: var(--text, #e6edf3);
+    --nogat-api-text-2: var(--text-2, #9da7b3);
+    --nogat-api-text-3: var(--text-3, #8b949e);
+    --nogat-api-accent: var(--accent, #58a6ff);
+    --nogat-api-accent-hover: var(--accent-hover, #79b8ff);
+    --nogat-api-accent-soft: var(--accent-soft, #132a44);
+    --nogat-api-focus: var(--focus, #58a6ff);
+    --nogat-api-ok-bg: var(--ok-bg, #12261a);
+    --nogat-api-ok-ink: var(--ok-ink, #56d364);
+    --nogat-api-warn-bg: var(--warn-bg, #2b2111);
+    --nogat-api-warn-ink: var(--warn-ink, #e3b341);
+    --nogat-api-bad-bg: var(--bad-bg, #2d1215);
+    --nogat-api-bad-ink: var(--bad-ink, #ff7b72);
+    --nogat-api-info-bg: var(--info-bg, #132a44);
+    --nogat-api-info-ink: var(--info-ink, #79c0ff);
+    --nogat-api-code-bg: var(--code-bg, #010409);
+    --nogat-api-code-text: var(--code-text, #e6edf3);
+  }
+}
+
+body:has(> nogat-api-docs) {
+  margin: 0;
+  background: var(--nogat-api-bg);
+}
+
+nogat-api-docs {
+  display: block;
+  box-sizing: border-box;
+  max-width: var(--container-max, 1200px);
+  margin: 0 auto;
+  padding: var(--space-6, 24px) var(--space-4, 16px) var(--space-12, 48px);
+  color: var(--nogat-api-text);
+  font-family: var(--font-sans, Lato, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-size: var(--text-base, 13px);
+  line-height: var(--line-height, 1.4);
+}
+
+nogat-api-docs *,
+nogat-api-docs *::before,
+nogat-api-docs *::after {
+  box-sizing: border-box;
+}
+
+nogat-api-docs [hidden] {
+  display: none !important;
+}
+
+nogat-api-docs a {
+  color: var(--nogat-api-accent);
+  overflow-wrap: anywhere;
+}
+
+nogat-api-docs a:hover {
+  color: var(--nogat-api-accent-hover);
+}
+
+nogat-api-docs :focus-visible {
+  outline: 2px solid var(--nogat-api-focus);
+  outline-offset: 2px;
+}
+
+nogat-api-docs code,
+nogat-api-docs pre {
+  font-family: var(--font-mono, ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace);
+}
+
+nogat-api-docs code {
+  padding: 0 var(--space-1, 4px);
+  border-radius: var(--radius-xs, 4px);
+  background: var(--nogat-api-surface-2);
+  font-size: var(--text-sm, 12px);
+  overflow-wrap: anywhere;
+}
+
+.nogat-api-message {
+  margin: var(--space-6, 24px) 0;
+  color: var(--nogat-api-text-2);
+}
+
+.nogat-api-message[role="alert"] {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--nogat-api-bad-bg);
+  color: var(--nogat-api-bad-ink);
+}
+
+.nogat-api-skip {
+  position: absolute;
+  top: var(--space-2, 8px);
+  left: var(--space-2, 8px);
+  z-index: 1;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--nogat-api-surface);
+  transform: translateY(-200%);
+}
+
+.nogat-api-skip:focus {
+  transform: none;
+}
+
+/* The header: title, version, summary, description and the document's facts. */
+.nogat-api-header {
+  padding-bottom: var(--space-4, 16px);
+  border-bottom: 1px solid var(--nogat-api-line);
+}
+
+.nogat-api-title {
+  margin: 0 0 var(--space-2, 8px);
+  font-size: var(--text-xl, 22px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.nogat-api-version {
+  display: inline-block;
+  padding: 1px var(--space-2, 8px);
+  border: 1px solid var(--nogat-api-line-2);
+  border-radius: var(--radius-pill, 999px);
+  color: var(--nogat-api-text-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-regular, 400);
+  vertical-align: middle;
+}
+
+.nogat-api-lead {
+  margin: 0 0 var(--space-3, 12px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-md, 15px);
+}
+
+.nogat-api-prose {
+  max-width: 82ch;
+}
+
+.nogat-api-prose p {
+  margin: 0 0 var(--space-2, 8px);
+  line-height: 1.5;
+}
+
+.nogat-api-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1, 4px) var(--space-4, 16px);
+  margin: var(--space-3, 12px) 0 0;
+  font-size: var(--text-sm, 12px);
+}
+
+.nogat-api-meta dt {
+  color: var(--nogat-api-text-3);
+}
+
+.nogat-api-meta dd {
+  margin: 0;
+  color: var(--nogat-api-text-2);
+}
+
+/* The filter and the list of operations left, the operations right. */
+.nogat-api-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: var(--space-6, 24px);
+  align-items: start;
+}
+
+.nogat-api-nav {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow: auto;
+  padding: var(--space-4, 16px) var(--space-1, 4px) var(--space-4, 16px) 0;
+}
+
+.nogat-api-filter-label {
+  display: block;
+  margin-bottom: var(--space-1, 4px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-bold, 700);
+}
+
+.nogat-api-filter {
+  width: 100%;
+  height: var(--control, 32px);
+  padding: 0 var(--space-2, 8px);
+  border: 1px solid var(--nogat-api-line-2);
+  border-radius: var(--radius-md, 8px);
+  background: var(--nogat-api-surface);
+  color: var(--nogat-api-text);
+  font: inherit;
+}
+
+.nogat-api-filter::placeholder {
+  color: var(--nogat-api-text-3);
+}
+
+.nogat-api-count {
+  margin: var(--space-1, 4px) 0 var(--space-3, 12px);
+  color: var(--nogat-api-text-3);
+  font-size: var(--text-sm, 12px);
+}
+
+.nogat-api-toc,
+.nogat-api-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nogat-api-toc > li + li {
+  margin-top: var(--space-2, 8px);
+}
+
+.nogat-api-toc a {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+  padding: 2px var(--space-1, 4px);
+  border-radius: var(--radius-xs, 4px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-sm, 12px);
+  text-decoration: none;
+}
+
+.nogat-api-toc a:hover {
+  background: var(--nogat-api-surface-2);
+  color: var(--nogat-api-text);
+}
+
+.nogat-api-toc .nogat-api-toc-tag {
+  color: var(--nogat-api-text);
+  font-weight: var(--weight-bold, 700);
+}
+
+.nogat-api-toc .nogat-api-method {
+  flex: none;
+  min-width: 5.6em;
+  font-size: 10px;
+}
+
+.nogat-api-toc-path {
+  overflow: hidden;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nogat-api-main {
+  min-width: 0;
+}
+
+.nogat-api-main:focus {
+  outline: none;
+}
+
+.nogat-api-group > h2 {
+  margin: var(--space-6, 24px) 0 var(--space-2, 8px);
+  font-size: var(--text-lg, 18px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.nogat-api-group > .nogat-api-prose {
+  color: var(--nogat-api-text-2);
+}
+
+.nogat-api-none {
+  margin: var(--space-6, 24px) 0;
+  color: var(--nogat-api-text-3);
+}
+
+/* One operation: a card whose summary line opens it. */
+.nogat-api-op {
+  margin: var(--space-2, 8px) 0;
+  border: 1px solid var(--nogat-api-line);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--nogat-api-surface);
+  scroll-margin-top: var(--space-4, 16px);
+}
+
+.nogat-api-op > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-lg, 12px);
+  cursor: pointer;
+  list-style: none;
+}
+
+.nogat-api-op > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nogat-api-op > summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-right: 2px solid var(--nogat-api-text-3);
+  border-bottom: 2px solid var(--nogat-api-text-3);
+  transform: translateY(-2px) rotate(-45deg);
+}
+
+.nogat-api-op[open] > summary::before {
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.nogat-api-op > summary:hover {
+  background: var(--nogat-api-surface-2);
+}
+
+.nogat-api-op[open] > summary {
+  border-radius: var(--radius-lg, 12px) var(--radius-lg, 12px) 0 0;
+}
+
+.nogat-api-op-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1, 4px) var(--space-2, 8px);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base, 13px);
+  font-weight: var(--weight-regular, 400);
+}
+
+.nogat-api-method {
+  display: inline-block;
+  min-width: 4.6em;
+  padding: 2px var(--space-1, 4px);
+  border: 1px solid var(--nogat-api-line-2);
+  border-radius: var(--radius-xs, 4px);
+  background: var(--nogat-api-surface-2);
+  color: var(--nogat-api-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: var(--weight-bold, 700);
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.nogat-api-op[data-method="get"] .nogat-api-method,
+.nogat-api-toc a[data-method="get"] .nogat-api-method {
+  border-color: transparent;
+  background: var(--nogat-api-accent-soft);
+  color: var(--nogat-api-accent);
+}
+
+.nogat-api-op[data-method="delete"] .nogat-api-method,
+.nogat-api-toc a[data-method="delete"] .nogat-api-method {
+  border-color: transparent;
+  background: var(--nogat-api-bad-bg);
+  color: var(--nogat-api-bad-ink);
+}
+
+.nogat-api-path {
+  font-weight: var(--weight-bold, 700);
+}
+
+nogat-api-docs .nogat-api-path {
+  padding: 0;
+  background: none;
+  font-size: var(--text-base, 13px);
+}
+
+.nogat-api-op-summary {
+  color: var(--nogat-api-text-2);
+}
+
+.nogat-api-flag {
+  display: inline-block;
+  padding: 0 var(--space-2, 8px);
+  border: 1px solid var(--nogat-api-line-2);
+  border-radius: var(--radius-pill, 999px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-xs, 11px);
+  line-height: 1.6;
+}
+
+.nogat-api-deprecated {
+  border-color: transparent;
+  background: var(--nogat-api-warn-bg);
+  color: var(--nogat-api-warn-ink);
+}
+
+.nogat-api-op-body {
+  padding: var(--space-2, 8px) var(--space-4, 16px) var(--space-4, 16px);
+  border-top: 1px solid var(--nogat-api-line);
+}
+
+.nogat-api-op-meta,
+.nogat-api-access {
+  margin: 0 0 var(--space-2, 8px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-sm, 12px);
+}
+
+.nogat-api-label {
+  color: var(--nogat-api-text-3);
+}
+
+.nogat-api-part > h4 {
+  margin: var(--space-4, 16px) 0 var(--space-2, 8px);
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-sm, 12px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nogat-api-sub {
+  margin: var(--space-2, 8px) 0 var(--space-1, 4px);
+  color: var(--nogat-api-text-3);
+  font-size: var(--text-sm, 12px);
+}
+
+/* Fields: parameters, headers and the properties of a schema, nested by indentation. */
+.nogat-api-fields,
+.nogat-api-variants {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nogat-api-fields > li {
+  padding: var(--space-2, 8px) 0;
+}
+
+.nogat-api-fields > li + li {
+  border-top: 1px solid var(--nogat-api-line);
+}
+
+.nogat-api-field .nogat-api-fields,
+.nogat-api-field .nogat-api-choice,
+.nogat-api-variants .nogat-api-fields,
+.nogat-api-schema > .nogat-api-fields,
+.nogat-api-schema > .nogat-api-choice,
+.nogat-api-schema > div > .nogat-api-fields,
+.nogat-api-schema > div > .nogat-api-choice {
+  margin: var(--space-1, 4px) 0 0 var(--space-1, 4px);
+  padding-left: var(--space-3, 12px);
+  border-left: 2px solid var(--nogat-api-line);
+}
+
+.nogat-api-field .nogat-api-fields > li {
+  padding: var(--space-1, 4px) 0;
+}
+
+.nogat-api-variants > li {
+  padding: var(--space-1, 4px) 0;
+}
+
+.nogat-api-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-2, 8px);
+}
+
+nogat-api-docs .nogat-api-name {
+  padding: 0;
+  background: none;
+  color: var(--nogat-api-text);
+  font-size: 12.5px;
+  font-weight: var(--weight-bold, 700);
+}
+
+.nogat-api-other,
+.nogat-api-variant {
+  color: var(--nogat-api-text-2);
+  font-style: italic;
+}
+
+.nogat-api-type {
+  color: var(--nogat-api-text-3);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-sm, 12px);
+  overflow-wrap: anywhere;
+}
+
+.nogat-api-in {
+  color: var(--nogat-api-text-3);
+  font-size: var(--text-xs, 11px);
+}
+
+.nogat-api-required {
+  color: var(--nogat-api-bad-ink);
+  font-size: var(--text-xs, 11px);
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.nogat-api-field .nogat-api-prose,
+.nogat-api-variants .nogat-api-prose {
+  margin-top: 2px;
+  color: var(--nogat-api-text-2);
+}
+
+.nogat-api-field .nogat-api-prose p,
+.nogat-api-variants .nogat-api-prose p {
+  margin-bottom: 2px;
+}
+
+.nogat-api-facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3, 12px);
+  margin: 2px 0;
+  color: var(--nogat-api-text-2);
+  font-size: var(--text-sm, 12px);
+}
+
+.nogat-api-facet-block {
+  flex-basis: 100%;
+}
+
+.nogat-api-codes {
+  margin: 2px 0;
+  font-size: var(--text-sm, 12px);
+}
+
+/* Responses: the status left, what it carries right. */
+.nogat-api-responses {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 var(--space-3, 12px);
+  margin: 0;
+}
+
+.nogat-api-responses > dt,
+.nogat-api-responses > dd {
+  padding: var(--space-2, 8px) 0;
+  border-top: 1px solid var(--nogat-api-line);
+}
+
+.nogat-api-responses > dt:first-of-type,
+.nogat-api-responses > dt:first-of-type + dd {
+  border-top: 0;
+}
+
+.nogat-api-responses > dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.nogat-api-status {
+  display: inline-block;
+  min-width: 3.4em;
+  padding: 1px var(--space-2, 8px);
+  border-radius: var(--radius-xs, 4px);
+  background: var(--nogat-api-surface-2);
+  color: var(--nogat-api-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-sm, 12px);
+  font-weight: var(--weight-bold, 700);
+  text-align: center;
+}
+
+.nogat-api-status[data-class="2"] {
+  background: var(--nogat-api-ok-bg);
+  color: var(--nogat-api-ok-ink);
+}
+
+.nogat-api-status[data-class="3"] {
+  background: var(--nogat-api-info-bg);
+  color: var(--nogat-api-info-ink);
+}
+
+.nogat-api-status[data-class="4"] {
+  background: var(--nogat-api-warn-bg);
+  color: var(--nogat-api-warn-ink);
+}
+
+.nogat-api-status[data-class="5"] {
+  background: var(--nogat-api-bad-bg);
+  color: var(--nogat-api-bad-ink);
+}
+
+/* Schemas and examples fold under their summary line. */
+.nogat-api-media {
+  margin: var(--space-1, 4px) 0;
+}
+
+.nogat-api-schema,
+.nogat-api-example,
+.nogat-api-raw {
+  margin: var(--space-1, 4px) 0;
+}
+
+.nogat-api-schema > summary,
+.nogat-api-example > summary,
+.nogat-api-raw > summary {
+  width: fit-content;
+  color: var(--nogat-api-accent);
+  font-size: var(--text-sm, 12px);
+  cursor: pointer;
+}
+
+.nogat-api-schema > summary .nogat-api-type {
+  color: var(--nogat-api-text-2);
+}
+
+.nogat-api-schema > .nogat-api-prose,
+.nogat-api-schema > .nogat-api-facets,
+.nogat-api-example > .nogat-api-prose,
+.nogat-api-raw > .nogat-api-code {
+  margin-left: var(--space-4, 16px);
+}
+
+.nogat-api-schema > .nogat-api-raw {
+  margin-left: var(--space-4, 16px);
+}
+
+nogat-api-docs pre.nogat-api-code {
+  max-height: 28rem;
+  margin: var(--space-1, 4px) 0 var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  overflow: auto;
+  border-radius: var(--radius-md, 8px);
+  background: var(--nogat-api-code-bg);
+  color: var(--nogat-api-code-text);
+  font-size: var(--text-sm, 12px);
+  line-height: 1.45;
+  tab-size: 2;
+}
+
+nogat-api-docs pre.nogat-api-code code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  overflow-wrap: normal;
+}
+
+.nogat-api-example > pre.nogat-api-code {
+  margin-left: var(--space-4, 16px);
+}
+
+/* A phone or a narrow window (ECO-080): one column, the operations' list is the contents. */
+@media (max-width: 860px) {
+  nogat-api-docs {
+    padding: var(--space-4, 16px) var(--space-3, 12px) var(--space-8, 32px);
+  }
+
+  .nogat-api-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .nogat-api-nav {
+    position: static;
+    max-height: none;
+    padding: var(--space-4, 16px) 0 0;
+  }
+
+  .nogat-api-toc {
+    display: none;
+  }
+
+  .nogat-api-filter {
+    font-size: var(--text-site, 16px);
+  }
+
+  .nogat-api-meta,
+  .nogat-api-responses {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nogat-api-meta dd + dt {
+    margin-top: var(--space-1, 4px);
+  }
+
+  .nogat-api-responses > dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .nogat-api-op-body {
+    padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-3, 12px);
+  }
+}
+
+@media (pointer: coarse) {
+  .nogat-api-filter {
+    font-size: var(--text-site, 16px);
+  }
+}

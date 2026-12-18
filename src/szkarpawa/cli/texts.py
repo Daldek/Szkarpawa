@@ -104,15 +104,17 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     "server_description": (
         "Uruchamia serwer REST katalogu komend (Nogat AGI §6): każda komenda z "
         "trasą pod /api/v1/<grupa>/<komenda>, długie także jako zadania "
-        "(POST /api/v1/jobs), opis serwera pod /api/v1/server i dokument OpenAPI "
-        "pod /api/v1/openapi.json. Serwer nie przyjmuje ścieżek plików: dane "
+        "(POST /api/v1/jobs), opis serwera pod /api/v1/server, dokument OpenAPI "
+        "pod /api/v1/openapi.json i sprawdzenie dostępności pod /health (bez "
+        "klucza). Serwer nie przyjmuje ścieżek plików: dane "
         "podaje się w treści żądania. Komendy z rest.key (commands batch, config "
         "show) wymagają klucza {api_key} w nagłówku X-API-Key. Wymaga dodatku "
         "server; działa do Ctrl+C.",
         "Starts the REST server of the command catalog (Nogat AGI §6): every "
         "command with a route at /api/v1/<group>/<verb>, the long ones also as "
-        "jobs (POST /api/v1/jobs), the server's description at /api/v1/server and "
-        "the OpenAPI document at /api/v1/openapi.json. The server takes no file "
+        "jobs (POST /api/v1/jobs), the server's description at /api/v1/server, "
+        "the OpenAPI document at /api/v1/openapi.json and the uptime check at "
+        "/health (without a key). The server takes no file "
         "path: the data come in the request. The commands with rest.key (commands "
         "batch, config show) need the key {api_key} in the X-API-Key header. Needs "
         "the server extra; runs until Ctrl+C.",
