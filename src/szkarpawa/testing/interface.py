@@ -13,7 +13,8 @@ every tool on it (ECO-106):
 * ``cli.json``: the command line, ``<tool>`` with its general options, each catalog
   command (a replaced one too: it still runs), ``<tool> mcp`` and ``<tool> server``,
   read from their parsers (its values are checked after parsing, so every value
-  option is a ``string``; ``catalog.json`` has their types);
+  option is a ``string``; ``catalog.json`` has their types), each option with the
+  unit its catalog declares;
 * ``mcp.json``: the tool list an in-memory MCP client sees of ``<tool> mcp`` with its
   defaults (needs the ``mcp`` extra);
 * ``openapi.json`` and ``routes.json``: the OpenAPI document and every route of the
@@ -151,8 +152,18 @@ def _cli(tool: Tool) -> dict[str, Any]:
             {"name": word, "options": sorted(inherited + own, key=lambda o: o["name"])}
         )
     for command in tool.commands():
-        command_parser = build_command_parser(command, "en")
-        commands.append({"name": command.name, "options": options(command_parser)})
+        # The parser takes strings; the unit of each option is the catalog's.
+        units = {
+            flag: option.unit
+            for option in command.options
+            if option.unit
+            for flag in (option.flag, *option.deprecated_flags)
+        }
+        read = options(build_command_parser(command, "en"))
+        for entry in read:
+            if entry["name"] in units:
+                entry["unit"] = units[entry["name"]]
+        commands.append({"name": command.name, "options": read})
     return {
         "schema": f"{tool.name}-cli/1",
         "programs": [
