@@ -78,6 +78,15 @@ class TestToolSnapshot:
         assert {"--host", "--port", "--json"} <= commands["server"]
         assert {"--numerator", "--denominator", "--json"} <= commands["calc divide"]
 
+    def test_an_option_of_the_command_line_has_its_catalog_unit(self, written):
+        commands = _read(written, "cli.json")["programs"][0]["commands"]
+        scale = next(c for c in commands if c["name"] == "calc scale")
+        units = {o["name"]: o.get("unit") for o in scale["options"]}
+
+        assert units["--percent"] == "%"
+        assert units["--factor"] == "-"
+        assert units["--json"] is None
+
     def test_config_has_defaults_and_credentials_without_values(self, written):
         keys = _read(written, "config.json")["keys"]
 
