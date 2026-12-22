@@ -148,6 +148,21 @@ replaced is no group of the help or a family of `--tools`. It keeps its referenc
 corpus, in which the notice counts: a command that starts to carry it raises its
 `computation_version`.
 
+## Formula and result modules
+
+A tool's formula modules take their checks from `szkarpawa`, never from its private
+modules (Nogat AGI-7.1): `checked_inputs(spec, **inputs)` refuses an input with
+`InvalidParameterError` (its `option` the input) and warns `OutsideApplicability`;
+`checked_outputs(spec, outputs, inputs)` refuses a result that is not finite or lies
+beyond its physical range with `CalculationError` and records the formula's version;
+`FORMULA_ERRORS.calculation(message, details)` gives the `CalculationError` of a
+result the formula itself cannot reach (a fit that does not converge), and
+`FORMULA_ERRORS.validation` the refusal of an input. `constraint_range` declares the
+range an applicability constraint puts on a quantity, `constraint_ranges()` returns
+every declaration, for a test that each applicability constraint has one. A result
+dataclass inherits `JsonResultMixin` for `to_dict()` and `to_json()` (NumPy arrays
+and scalars, enums, `NaN` as `null`).
+
 ## Computation versions and the reference corpus
 
 Each command has an integer `computation_version`, 1 at first, raised whenever its

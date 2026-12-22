@@ -4,6 +4,17 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### Added
+
+- `FORMULA_ERRORS` and `constraint_ranges` in `szkarpawa.__all__`, beside
+  `checked_inputs`, `checked_outputs` and `JsonResultMixin`: the library API a tool's
+  formula and result modules import (Nogat AGI-7.1), so that Statystyk no longer takes
+  them from the private `szkarpawa._formulas` and `szkarpawa._serialization`. The
+  contract tests in `tests/contract/test_library_api.py` keep their behaviour;
+  `docs/USAGE.md` describes them.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added
