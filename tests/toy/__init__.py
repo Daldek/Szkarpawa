@@ -19,6 +19,18 @@ from szkarpawa import Attribution, CommandResult, Tool
 from tests.toy.guide import GUIDE
 from tests.toy.registry import NOTICES, RANGES
 
+__all__ = [
+    "TOOL",
+    "__version__",
+    "check_command",
+    "command_schema",
+    "format_command",
+    "list_commands",
+    "parse_command",
+    "run_command",
+    "validate_command",
+]
+
 __version__ = "1.2.3"
 
 

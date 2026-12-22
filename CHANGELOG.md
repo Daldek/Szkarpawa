@@ -14,6 +14,17 @@ All notable changes to Szkarpawa. The format follows
   them from the private `szkarpawa._formulas` and `szkarpawa._serialization`. The
   contract tests in `tests/contract/test_library_api.py` keep their behaviour;
   `docs/USAGE.md` describes them.
+- `szkarpawa.testing.interface`: the `interface/` snapshot of a tool (Nogat AGI-4.5,
+  `nogat-interface/1`), written and checked with `python -m szkarpawa.testing.interface
+  write|check --tool <module>:<attribute> --directory interface` or, in a tool's gate,
+  `interface.assert_fresh(directory, TOOL)`: its catalog (every command, unchanged),
+  command line, MCP tools, OpenAPI and routes, library, configuration defaults and
+  error codes, read in this process without the machine's settings; a tool names its
+  GUI's apps and its stored calls of other tools. It wraps
+  `szkarpawa.nogat_interface`, a byte-for-byte copy of Nogat's reference module that
+  every tool on Szkarpawa takes from here (ECO-106).
+- `interface/`: Szkarpawa's own snapshot, its library and error codes; the gate fails
+  while it is stale (`tests/contract/test_interface_snapshot.py`).
 
 ## [0.5.0] - 2026-12-18
 
