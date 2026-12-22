@@ -199,6 +199,33 @@ python -m szkarpawa.testing.corpus record --tool demo.tool:TOOL --directory test
 python -m szkarpawa.testing.corpus check --tool demo.tool:TOOL --directory tests/reference
 ```
 
+## The interface snapshot
+
+Every Nogat project commits `interface/`, the snapshot of its public interfaces
+(Nogat AGI-4.5), which Nogat's conformance checker reads at a candidate's commits.
+`szkarpawa.testing.interface` writes it for a tool, in this process and without the
+machine's settings: `catalog.json` (every listed command of `commands schema
+--command`, unchanged), `cli.json` (the tool, `mcp`, `server` and every catalog
+command with its options), `mcp.json` (the tools of `<tool> mcp`), `openapi.json`
+and `routes.json` (the server's app), `library.json` (the signatures of the
+package's `__all__`), `config.json` (`config show` at its defaults, directories as
+`<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
+error registry's codes). `calls.json` is absent unless the tool names the function
+that returns the calls of other tools it stores; a tool with a GUI names its apps for
+`routes.json`. It needs the `mcp` and `server` extras.
+
+```sh
+python -m szkarpawa.testing.interface write --tool demo.tool:TOOL --directory interface
+python -m szkarpawa.testing.interface check --tool demo.tool:TOOL --directory interface
+# a GUI's app and stored calls: --app gui=demo.gui:create_app --calls demo.store:calls
+```
+
+The tool's gate keeps it fresh with a test,
+`interface.assert_fresh(ROOT / "interface", TOOL)` (the same `apps` and `calls`),
+which fails naming the files that differ and the command that writes them again.
+Without `--tool` the command writes Szkarpawa's own snapshot, its library and error
+codes.
+
 ## Environment
 
 Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
@@ -210,8 +237,9 @@ README and `.env.example` (DEV-18.3).
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
-Nogat's reference modules. All are byte-for-byte copies (DEV-15.6), listed with their
+`error_registry.json`; `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` and
+`szkarpawa.nogat_interface` are Nogat's reference modules. All are byte-for-byte
+copies (DEV-15.6), listed with their
 Nogat commits in
 [src/szkarpawa/schemas/nogat/README.md](../src/szkarpawa/schemas/nogat/README.md); a
 tool on Szkarpawa takes them from here and keeps no copy of its own (ECO-106).
