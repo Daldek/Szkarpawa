@@ -26,7 +26,7 @@
     },
     {
       "name": "CommandResult",
-      "signature": "class (command: str, inputs: collections.abc.Mapping[str, typing.Any], result: Any, result_schema: str, tool: str, version: str, computation_version: int = 1, files: tuple[szkarpawa.catalog.envelope.FileRecord, ...] = (), notices: tuple[szkarpawa.catalog.envelope.Notice, ...] = (), check: bool = False, page: collections.abc.Mapping[str, Any] | None = None, items: tuple[szkarpawa.catalog.envelope.Item, ...] | None = None, attribution: tuple[str, ...] = (), terms_notice: tuple[str, ...] = (), formula_versions: collections.abc.Mapping[str, int] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_fields: tuple[tuple[str, str], ...] = ())"
+      "signature": "class (command: str, inputs: collections.abc.Mapping[str, Any], result: Any, result_schema: str, tool: str, version: str, computation_version: int = 1, files: tuple[szkarpawa.catalog.envelope.FileRecord, ...] = (), notices: tuple[szkarpawa.catalog.envelope.Notice, ...] = (), check: bool = False, page: collections.abc.Mapping[str, Any] | None = None, items: tuple[szkarpawa.catalog.envelope.Item, ...] | None = None, attribution: tuple[str, ...] = (), terms_notice: tuple[str, ...] = (), formula_versions: collections.abc.Mapping[str, int] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_fields: tuple[tuple[str, str], ...] = ())"
     },
     {
       "name": "ConflictError",
@@ -42,7 +42,7 @@
     },
     {
       "name": "Document",
-      "signature": "class (data: collections.abc.Mapping[str, typing.Any])"
+      "signature": "class (data: collections.abc.Mapping[str, Any])"
     },
     {
       "name": "ERROR_CODES",
@@ -142,7 +142,7 @@
     },
     {
       "name": "ParsedCommand",
-      "signature": "class (command: str, options: dict[str, Any], run: dict[str, Any])"
+      "signature": "class (command: 'str', options: 'dict[str, Any]', run: 'dict[str, Any]')"
     },
     {
       "name": "PlannedOutput",
@@ -262,7 +262,7 @@
     },
     {
       "name": "error_document",
-      "signature": "(exc: BaseException, command: str | None = None, lang: Literal['pl', 'en'] = 'en', *, tool: str) -> dict[str, typing.Any]"
+      "signature": "(exc: BaseException, command: str | None = None, lang: Literal['pl', 'en'] = 'en', *, tool: str) -> dict[str, Any]"
     },
     {
       "name": "error_schema",
@@ -274,7 +274,7 @@
     },
     {
       "name": "input_schema",
-      "signature": "(command: szkarpawa.catalog.spec.Command, lang: Literal['pl', 'en'] = 'en') -> dict[str, typing.Any]"
+      "signature": "(command: szkarpawa.catalog.spec.Command, lang: Literal['pl', 'en'] = 'en') -> dict[str, Any]"
     },
     {
       "name": "is_same_file",
@@ -306,7 +306,7 @@
     },
     {
       "name": "plan_json_schema",
-      "signature": "(tool: str) -> dict[str, typing.Any]"
+      "signature": "(tool: str) -> dict[str, Any]"
     },
     {
       "name": "plan_output",
@@ -322,7 +322,7 @@
     },
     {
       "name": "read_json_lines",
-      "signature": "(path: str | os.PathLike[str]) -> list[typing.Any]"
+      "signature": "(path: str | os.PathLike[str]) -> list[Any]"
     },
     {
       "name": "record_formula",
@@ -338,7 +338,7 @@
     },
     {
       "name": "render",
-      "signature": "(template: str, details: collections.abc.Mapping[str, typing.Any]) -> str"
+      "signature": "(template: str, details: collections.abc.Mapping[str, Any]) -> str"
     },
     {
       "name": "report_progress",
