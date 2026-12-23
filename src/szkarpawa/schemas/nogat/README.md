@@ -20,7 +20,7 @@ again when the standard changes and update this list.
 | `card-1.schema.json` | `schemas/formula/` | `b39f389` | `b4b99807f226843f` |
 | `../../nogat_formulas.py` | `standards/reference/nogat_formulas.py` | `b39f389` | `f597461285e4b591` |
 | `../../nogat_logging.py` | `standards/reference/nogat_logging.py` | `b39f389` | `66964a5167ab8edd` |
-| `../../nogat_interface.py` | `standards/reference/nogat_interface.py` | `91251e6` (Nogat's `plan/stage-3`, AGI-4.5) | `bbef9d7fe5f9bcb3` |
+| `../../nogat_interface.py` | `standards/reference/nogat_interface.py` | `cbc2ece` (Nogat's `plan/stage-3`, AGI-4.5) | `50920a499d522228` |
 | `../../server/nogat/nogat-api-docs.html` | `design/kit/` | `91ed444` (kit 1.6.0, standard 1.11) | `fe84984972658377` |
 | `../../server/nogat/nogat-api-docs.js` | `design/kit/` | `91ed444` | `2997cc3b81eb13c6` |
 | `../../server/nogat/nogat-api-docs.css` | `design/kit/` | `91ed444` | `7591bfb94d0e336a` |
