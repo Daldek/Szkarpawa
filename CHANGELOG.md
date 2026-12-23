@@ -23,6 +23,8 @@ All notable changes to Szkarpawa. The format follows
   GUI's apps and its stored calls of other tools. It wraps
   `szkarpawa.nogat_interface`, a byte-for-byte copy of Nogat's reference module that
   every tool on Szkarpawa takes from here (ECO-106).
+  `cli.json` also has the program `<tool>-mcp` where the package installs that script;
+  any other console script of the package is an error.
 - `interface/`: Szkarpawa's own snapshot, its library and error codes; the gate fails
   while it is stale (`tests/contract/test_interface_snapshot.py`).
 

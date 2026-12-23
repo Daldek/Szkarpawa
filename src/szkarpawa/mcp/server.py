@@ -423,14 +423,8 @@ class _ServerParser(argparse.ArgumentParser):
         )
 
 
-def _serve(tool: Tool, prog: str, arguments: Sequence[str]) -> int:
-    """Read the server options of ``arguments`` and serve; ``--help`` prints the help.
-
-    Returns
-    -------
-    int
-        ``0`` when the client closed the connection or after the help.
-    """
+def _parser(tool: Tool, prog: str) -> _ServerParser:
+    """Build the parser of the server options under the program name ``prog``."""
     parser = _ServerParser(
         prog=prog,
         description=(
@@ -440,6 +434,18 @@ def _serve(tool: Tool, prog: str, arguments: Sequence[str]) -> int:
         allow_abbrev=False,
     )
     add_arguments(parser)
+    return parser
+
+
+def _serve(tool: Tool, prog: str, arguments: Sequence[str]) -> int:
+    """Read the server options of ``arguments`` and serve; ``--help`` prints the help.
+
+    Returns
+    -------
+    int
+        ``0`` when the client closed the connection or after the help.
+    """
+    parser = _parser(tool, prog)
     try:
         values = vars(parser.parse_args(list(arguments)))
     except SystemExit as exc:  # argparse prints the help after --help and exits with 0
