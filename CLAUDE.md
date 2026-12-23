@@ -25,8 +25,9 @@ documentation: [README.md](README.md). Nogat standard 1.8:
   hooks. A published name always carries the tool's prefix, never `szkarpawa`'s.
 - Never edit Nogat's copies: `src/szkarpawa/schemas/nogat/*`,
   `src/szkarpawa/server/nogat/*` (the kit's API page), `src/szkarpawa/nogat_formulas.py`,
-  `src/szkarpawa/nogat_logging.py`, `src/szkarpawa/nogat_interface.py` (DEV-15.6); copy
-  them again from Nogat and update `schemas/nogat/README.md`.
+  `src/szkarpawa/nogat_logging.py`, `src/szkarpawa/nogat_interface.py` (DEV-15.6): a
+  Nogat checkout's `uv run scripts/ecosystem.py sync Szkarpawa` writes them and their
+  list, `schemas/nogat/README.md`; then regenerate `_errors.py`.
 - `interface/` is generated (Nogat AGI-4.5): after a change of the public API or the
   error registry write it again with
   `uv run python -m szkarpawa.testing.interface write --directory interface`; the gate

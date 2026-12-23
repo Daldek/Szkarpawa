@@ -4,6 +4,15 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### Changed
+
+- Nogat's files are copied again from standard 1.12: `error_registry.json` (the
+  meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
+  `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
+  `sync` generates.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
