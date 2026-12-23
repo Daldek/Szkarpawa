@@ -179,6 +179,11 @@ class Tool:
         say (its provenance, its inputs); within the budget of DOC-1.7 with the rest.
     batch_refused : tuple of str, optional
         Commands that ``commands batch`` never runs, besides itself.
+    public_modules : tuple of str, optional
+        The submodules of :attr:`package` that the tool names public beside its top
+        level (Nogat AGI-7.1), each with an ``__all__`` of its own
+        (``"demo.testing"``): ``library.json`` lists them and the contract suite
+        imports their names.
 
     Raises
     ------
@@ -217,6 +222,7 @@ class Tool:
     result_view: ResultView | None = None
     mcp_instructions: str = ""
     batch_refused: tuple[str, ...] = ()
+    public_modules: tuple[str, ...] = ()
     _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -529,13 +535,13 @@ class Tool:
 
         return format_command(self, command, options, run=run)
 
-    def parse_command(self, line: str) -> ParsedCommand:
+    def parse_command(self, line: str | Sequence[str]) -> ParsedCommand:
         """Read one of the tool's command lines (AGI-2.1).
 
         Parameters
         ----------
-        line : str
-            A line of the tool's program.
+        line : str or sequence of str
+            A line of the tool's program, or its words.
 
         Returns
         -------

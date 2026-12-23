@@ -2,7 +2,8 @@
 
 Every command of the toy's catalog has its route (or answers ``not_served``) and its
 answer validates against ``result-1`` and gives what its catalog entry promises; the
-OpenAPI document validates against OpenAPI 3.1 and agrees with the catalog; ``GET
+OpenAPI document agrees with the catalog (``tests/contract/test_tool_contract.py``
+validates the whole document); ``GET
 /api/v1/server`` is ``nogat-server/1``; the command list is ``command-list-1``; a
 sample per group answers the same envelope from the CLI, Python and REST; a command
 that uses the network answers from the cache of a day; the jobs (``nogat-job/1``) end
@@ -23,10 +24,8 @@ import shutil
 import time
 from contextlib import redirect_stdout
 from importlib.resources import files
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 
 pytest.importorskip("starlette")
 
@@ -39,9 +38,7 @@ from szkarpawa.server import create_app  # noqa: E402
 from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
 from tests.toy import TOOL  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[3]
 KEY = "test-key"
-OAS = ROOT / "tests" / "fixtures" / "openapi" / "oas-3.1-schema-2022-10-07.json"
 NET = "tests.integration.server._net_worker"
 LONG = {"command": "slow count", "options": {"steps": 100, "delay_s": 1}}
 """A job that runs until it is cancelled or its server stops."""
@@ -169,10 +166,9 @@ def test_every_command_has_its_route_and_its_answer_matches_its_catalog(client):
     } <= answered
 
 
-def test_the_openapi_document_is_openapi_3_1_and_agrees_with_the_catalog(client):
+def test_the_openapi_document_agrees_with_the_catalog(client):
     answer = client.get("/api/v1/openapi.json")
     document = answer.json()
-    Draft202012Validator(json.loads(OAS.read_text("utf-8"))).validate(document)
     assert (document["info"]["title"], document["info"]["version"]) == (
         TOOL.title,
         TOOL.version,

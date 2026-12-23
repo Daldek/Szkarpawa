@@ -4,6 +4,42 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### Added
+
+- `szkarpawa.testing.contract`: the contract suite a tool runs on itself. A class of its
+  tests that inherits `ToolContract` and names the tool checks, per command, the error
+  document and exit code of the command line (Nogat ERR-3, AGI-3.3), the MCP server
+  against the catalog through an SDK client (AGI-5.13), the whole `openapi.json` and its
+  operations and options (AGI-6.6), and the library: every public name imports and a
+  consumer passes `mypy --strict` (AGI-7.1). It needs `openapi-spec-validator` among the
+  tool's development dependencies.
+- The modules Szkarpawa names public beside `szkarpawa.__all__` (Nogat AGI-7.1, ECO-126):
+  `szkarpawa.cli`, `.guide`, `.mcp`, `.nogat_formulas`, `.nogat_logging`, `.schemas`,
+  `.server` and `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface`.
+  `interface/library.json` lists them with their names and `docs/USAGE.md` says what each
+  is for. Every other module is private; its names stay where they were.
+- In `szkarpawa.__all__`: `CHECK`, `FORCE`, `CONFIG_GROUP`, `META_GROUP`, `ErrorCode`,
+  `Lang` and `load_config`, which tools imported from private modules.
+- In `szkarpawa.server`: the hooks of a tool's GUI, `Page`, `ServerState`,
+  `error_response`, `problem`, `rest_problem`, `problem_response` and `language_of`;
+  `create_app` takes the `page`.
+- `Tool.public_modules`: the modules a tool names public; its `library.json` and its
+  contract tests read them there.
+
+### Changed
+
+- A page of `commands schema` (every interface) ends before 20,000 characters, the
+  default page of Nogat DOC-1.7, with one command at least: five commands took up to
+  47,000. `limit` stays the most commands of a page and `page.next_cursor` gives the
+  rest. Its `computation_version` is 2.
+- `Tool.parse_command` also takes the words of a line.
+- Nogat's files are copied again from standard 1.12: `error_registry.json` (the
+  meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
+  `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
+  `sync` generates.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

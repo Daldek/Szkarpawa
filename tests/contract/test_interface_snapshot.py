@@ -46,6 +46,7 @@ def test_szkarpawas_own_snapshot_is_its_library_and_error_codes():
     library = _read(ROOT / "interface", "library.json")
 
     assert [e["name"] for e in library["exports"]] == sorted(szkarpawa.__all__)
+    assert [m["name"] for m in library["modules"]] == list(interface.PUBLIC_MODULES)
     assert sorted(p.name for p in (ROOT / "interface").iterdir()) == [
         "README.md",
         "errors.json",
@@ -115,6 +116,12 @@ class TestToolSnapshot:
         assert keys["state_dir"] == {"secret": False, "default": "<state_dir>"}
         assert keys["TOY_API_KEY"] == {"secret": True}
         assert keys["TOY_ADMIN_API_KEY"] == {"secret": True}
+
+    def test_the_library_has_the_modules_the_tool_names_public(self, written):
+        (module,) = _read(written, "library.json")["modules"]
+
+        assert module["name"] == "tests.toy.samples"
+        assert [e["name"] for e in module["exports"]] == ["sample_values"]
 
     def test_the_calls_member_is_absent_with_its_reason(self, written):
         assert not (written / "calls.json").exists()

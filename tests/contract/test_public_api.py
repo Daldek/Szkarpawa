@@ -1,9 +1,11 @@
 """Contract tests of the public Python API of Szkarpawa (AGI-7.1, AGI-7.3).
 
-``szkarpawa.__all__`` is the public API; every name of it imports, lazily: importing
-the package loads none of its modules and no heavy library. A tool that declares
-itself with a :class:`~szkarpawa.Tool` and calls the functions of AGI-2.1 on it
-type-checks under ``mypy --strict``.
+``szkarpawa.__all__`` and that of each module Szkarpawa names public are the public
+API; every name of them imports, lazily: importing the package loads none of its
+modules and no heavy library. A tool that declares itself with a
+:class:`~szkarpawa.Tool` and calls the functions of AGI-2.1 on it, and one that serves
+a GUI and runs its command line from the public modules, type-check under ``mypy
+--strict``.
 
 Ported from Hydrolog's ``tests/contract/test_public_api.py``; the behaviour of the
 five functions is tested on the toy in ``tests/unit/test_catalog_core.py``.
@@ -19,6 +21,7 @@ import textwrap
 import pytest
 
 import szkarpawa
+from szkarpawa.testing.interface import PUBLIC_MODULES
 
 CONSUMER = """
 from szkarpawa import CommandResult, Tool
@@ -56,6 +59,69 @@ reveal_type(call.options)
 """
 """A tool's own module: its declaration and the AGI-2.1 functions on it."""
 
+GUI_CONSUMER = """
+from pathlib import Path
+
+import szkarpawa.cli
+import szkarpawa.mcp
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+from szkarpawa import CHECK, CONFIG_GROUP, FORCE, META_GROUP, Lang, Option, Tool
+from szkarpawa import config_path, load_config, operator_table
+from szkarpawa.guide import agent_guide
+from szkarpawa.nogat_formulas import FormulaSpec, convert
+from szkarpawa.nogat_logging import ServerLog
+from szkarpawa.schemas import validator
+from szkarpawa.server import Page, ServerState, create_app, error_response
+from szkarpawa.server import language_of, problem_response, rest_problem
+from szkarpawa.testing.contract import ToolContract
+
+WRITING: tuple[Option, ...] = (FORCE, CHECK)
+GROUPS: tuple[str, ...] = ("demo.calc", CONFIG_GROUP, META_GROUP)
+
+
+class TestDemo(ToolContract):
+    tool = Tool(
+        name="demo", title="Demo", version="1.0.0", package="demo", ref="demo:TOOL",
+        summary="A demo.", summary_pl="Pokaz.", groups=GROUPS,
+    )
+
+
+async def refused(request: Request) -> Response:
+    lang: Lang = language_of(request.headers.get("accept-language"))
+    body = rest_problem(
+        "rate_limited", "Wait.", {}, tool="demo", instance=request.url.path, lang=lang
+    )
+    return problem_response(body, lang, {"Retry-After": "1"})
+
+
+async def failed(request: Request, error: Exception) -> Response:
+    return error_response(error, request, tool="demo")
+
+
+def app(tool: Tool, log: ServerLog, state_dir: Path) -> Starlette:
+    public = operator_table(file_data=load_config(config_path())) is not None
+    page = Page(routes=[Route("/", refused)], public=public)
+    served = create_app(tool, page=page, log=log, state_dir=state_dir)
+    state: ServerState = served.state.server
+    state.runner.start()
+    state.close()
+    return served
+
+
+def main(tool: Tool) -> int:
+    return szkarpawa.cli.main(tool) or szkarpawa.mcp.main(tool)
+
+
+reveal_type(agent_guide)
+reveal_type(convert)
+reveal_type(validator)
+reveal_type(FormulaSpec)
+"""
+"""A tool's GUI, command line and tests, from the public modules and the top level."""
+
 
 def _python(code: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -90,6 +156,13 @@ class TestAll:
     def test_every_name_is_importable(self, name):
         module = importlib.import_module("szkarpawa")
         assert getattr(module, name) is not None
+
+    @pytest.mark.parametrize("name", PUBLIC_MODULES)
+    def test_every_name_of_a_public_module_is_importable(self, name):
+        module = importlib.import_module(name)
+
+        assert len(set(module.__all__)) == len(module.__all__)
+        assert [n for n in module.__all__ if not hasattr(module, n)] == []
 
     def test_the_names_a_tool_declares_itself_with_are_exported(self):
         assert {
@@ -186,6 +259,15 @@ class TestTypes:
             "dict[str, Any]",
         ]
         assert status == 0
+
+    def test_the_public_modules_pass_mypy_strict(self, tmp_path):
+        snippet = tmp_path / "gui.py"
+        snippet.write_text(GUI_CONSUMER, encoding="utf-8")
+
+        output, status = _mypy(snippet, tmp_path)
+
+        assert status == 0, output
+        assert '"Any"' not in output
 
     def test_a_wrong_call_is_rejected_by_mypy(self, tmp_path):
         """The check is real: misuse of the API is a type error."""

@@ -228,6 +228,30 @@ class TestPage:
         assert envelope["page"]["truncated"] is True
         assert _violations("result-1", envelope) == []
 
+    def test_the_pages_of_commands_schema_keep_the_budget_and_the_whole_catalog(self):
+        """DOC-1.7: a page ends before 20,000 characters whatever its limit."""
+        names, sizes, cursor = [], [], None
+        while True:
+            options = {"limit": 50} if cursor is None else {"cursor": cursor}
+            envelope = _envelope("commands schema", **options)
+            names += [entry["name"] for entry in envelope["result"]["commands"]]
+            sizes.append(len(json.dumps(envelope, ensure_ascii=False)))
+            cursor = envelope["page"]["next_cursor"]
+            if cursor is None:
+                break
+
+        assert names == [command.name for command in TOOL.listed_commands()]
+        assert len(sizes) > 1
+        assert max(sizes) <= 20_000
+
+    def test_a_page_holds_one_command_however_long(self, monkeypatch):
+        monkeypatch.setattr("szkarpawa.catalog.meta.PAGE_MAX_CHARS", 0)
+
+        envelope = _envelope("commands schema")
+
+        assert len(envelope["result"]["commands"]) == 1
+        assert envelope["page"]["truncated"] is True
+
     def test_other_commands_have_no_page(self):
         assert "page" not in _envelope("calc add", a=1, b=2)
 

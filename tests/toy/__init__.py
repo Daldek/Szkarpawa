@@ -7,7 +7,8 @@ of a warning, typical ranges, a former command name and option name, a command t
 writes a file, one that reads a file with providers' lines, a long one (``slow
 count``), one that goes online (``net fetch``), one that is not an agent tool
 (``view serve``) and commands that another program replaces (``calc sum`` and the
-group ``legacy``, whose every command is replaced).
+group ``legacy``, whose every command is replaced). It names one module public beside
+its top level (:mod:`tests.toy.samples`).
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ TOOL = Tool(
     renderers={"toy-calc-add/1": _render_add},
     mcp_instructions="The toy tool computes nothing real; its provider is offline.",
     batch_refused=("view serve",),
+    public_modules=("tests.toy.samples",),
 )
 """The toy tool."""
 
