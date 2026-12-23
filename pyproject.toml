@@ -153,14 +153,16 @@ markers = [
 [tool.coverage.run]
 source = ["szkarpawa"]
 branch = true
-# nogat_formulas.py and nogat_logging.py are verbatim copies of Nogat's reference
-# modules (standards/reference/, DEV-15.6), tested by Nogat's own suite
-# (tests/unit/test_nogat_formulas.py, test_nogat_logging.py); the floor is that of
-# Szkarpawa's code (decided 2026-12-06); the gate checks both copies' SHA-256
-# against src/szkarpawa/schemas/nogat/README.md (tests/contract/test_schemas.py).
+# nogat_formulas.py, nogat_logging.py and nogat_interface.py are verbatim copies of
+# Nogat's reference modules (standards/reference/, DEV-15.6), tested by Nogat's own
+# suite (tests/unit/test_nogat_formulas.py, test_nogat_logging.py,
+# test_nogat_interface.py); the floor is that of Szkarpawa's code (decided
+# 2026-12-06); the gate checks the copies' SHA-256 against
+# src/szkarpawa/schemas/nogat/README.md (tests/contract/test_schemas.py).
 omit = [
     "*/szkarpawa/nogat_formulas.py",
     "*/szkarpawa/nogat_logging.py",
+    "*/szkarpawa/nogat_interface.py",
 ]
 
 [tool.coverage.report]

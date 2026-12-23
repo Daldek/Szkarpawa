@@ -25,8 +25,12 @@ documentation: [README.md](README.md). Nogat standard 1.8:
   hooks. A published name always carries the tool's prefix, never `szkarpawa`'s.
 - Never edit Nogat's copies: `src/szkarpawa/schemas/nogat/*`,
   `src/szkarpawa/server/nogat/*` (the kit's API page), `src/szkarpawa/nogat_formulas.py`,
-  `src/szkarpawa/nogat_logging.py` (DEV-15.6); copy them again from Nogat and update
-  `schemas/nogat/README.md`.
+  `src/szkarpawa/nogat_logging.py`, `src/szkarpawa/nogat_interface.py` (DEV-15.6); copy
+  them again from Nogat and update `schemas/nogat/README.md`.
+- `interface/` is generated (Nogat AGI-4.5): after a change of the public API or the
+  error registry write it again with
+  `uv run python -m szkarpawa.testing.interface write --directory interface`; the gate
+  fails while it is stale (`tests/contract/test_interface_snapshot.py`).
 - `src/szkarpawa/_errors.py` is generated: `uv run scripts/generate_errors.py`.
 - Code, docstrings, commits and docs are English (DEV-2.1); the Polish texts of the
   framework's own commands and of the CLI live beside the English ones.
@@ -39,6 +43,7 @@ scripts/gate.sh                      # ruff format, ruff check, mypy, pytest + c
 uv run pytest tests/unit -q          # a part of the tests
 uv run scripts/generate_errors.py    # regenerate the error registry module
 uv run python -m szkarpawa.testing.corpus check --tool tests.toy:TOOL --directory DIR
+uv run python -m szkarpawa.testing.interface write --directory interface  # interface/
 ```
 
 Python 3.12 or newer. The tests are offline and run on the toy tool `tests/toy`
@@ -62,14 +67,16 @@ src/szkarpawa/
 │                      # worker processes importing tool.ref
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
-│                      # formulas.py: Nogat's generated tests of a formula (CMP-6)
+│                      # formulas.py: Nogat's generated tests of a formula (CMP-6);
+│                      # interface.py: a tool's interface/ snapshot (AGI-4.5)
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
 ├── _attribution.py    # providers' lines (DEV §20), carried for a tool's own type
 ├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py
 ├── schemas/           # Nogat's schemas and error registry (copies), load/validator
-└── nogat_formulas.py, nogat_logging.py   # Nogat's reference modules (copies)
+└── nogat_formulas.py, nogat_logging.py, nogat_interface.py   # Nogat's reference modules (copies)
+interface/             # Szkarpawa's own snapshot (library.json, errors.json), generated
 tests/{unit,integration,contract}   tests/toy (the toy tool)
 ```
 
