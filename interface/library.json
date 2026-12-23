@@ -277,6 +277,10 @@
       "signature": "() -> collections.abc.Mapping[tuple[str, str], szkarpawa._formulas.ConstraintRange]"
     },
     {
+      "name": "credential",
+      "signature": "(tool: str, name: str, environ: collections.abc.Mapping[str, str] | None = None) -> str | None"
+    },
+    {
       "name": "current_attribution",
       "signature": "() -> szkarpawa._attribution.AttributionLike"
     },
@@ -379,10 +383,6 @@
     {
       "name": "result_schema",
       "signature": "(tool: str) -> str"
-    },
-    {
-      "name": "secret",
-      "signature": "(name: str, file_name: str, environ: collections.abc.Mapping[str, str] | None = None) -> str | None"
     },
     {
       "name": "staging_directory",
@@ -811,10 +811,6 @@
           "signature": "constant: builtins.str"
         },
         {
-          "name": "DEFAULT_PORT",
-          "signature": "constant: builtins.int"
-        },
-        {
           "name": "INSTALL_HINT",
           "signature": "constant: builtins.str"
         },
@@ -828,11 +824,11 @@
         },
         {
           "name": "ServerState",
-          "signature": "class (tool: 'Tool', runner: 'Runner', job_runner: 'Runner', jobs: 'JobStore', cache: 'ProviderCache', root: 'Path', body_max_bytes: 'int', job_timeout_s: 'float', key: 'Callable[[], str | None]', page: 'Page | None' = None, started: 'float' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+          "signature": "class (tool: 'Tool', runner: 'Runner', job_runner: 'Runner', jobs: 'JobStore', cache: 'ProviderCache[Outcome]', root: 'Path', body_max_bytes: 'int', job_timeout_s: 'float', page: 'Page | None' = None, started: 'float' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
         },
         {
           "name": "create_app",
-          "signature": "(tool: 'Tool', *, workers: 'int' = 2, run_timeout_s: 'float' = 30.0, job_workers: 'int' = 1, job_timeout_s: 'float' = 600.0, job_keep_s: 'float' = 3600.0, jobs_per_client: 'int' = 2, state_dir: 'Path | None' = None, trusted_proxies: 'str | Sequence[str] | None' = None, page: 'Page | None' = None, log: 'ServerLog | None' = None) -> 'Starlette'"
+          "signature": "(tool: 'Tool', *, workers: 'int' = 2, run_timeout_s: 'float' = 30.0, job_workers: 'int' = 1, job_timeout_s: 'float' = 600.0, job_keep_s: 'float' = 3600.0, job_limit: 'int | None' = None, request_limit: 'int | None' = None, request_window: 'int | None' = None, hosts: 'Sequence[str]' = (), state_dir: 'Path | None' = None, trusted_proxies: 'str | Sequence[str] | None' = None, page: 'Page | None' = None, log: 'ServerLog | None' = None) -> 'Starlette'"
         },
         {
           "name": "error_response",
@@ -864,7 +860,7 @@
         },
         {
           "name": "serve",
-          "signature": "(tool: 'Tool', *, host: 'str' = '127.0.0.1', port: 'int' = 8070, open_browser: 'bool' = False, make_app: 'Callable[[ServerLog, Path], Starlette] | None' = None, warnings: 'Sequence[tuple[str, str]]' = (), extra: 'str' = 'server', hint: 'str | None' = None) -> 'dict[str, Any]'"
+          "signature": "(tool: 'Tool', *, host: 'str' = '127.0.0.1', port: 'int | None' = None, open_browser: 'bool' = False, make_app: 'Callable[[ServerLog, Path], Starlette] | None' = None, warnings: 'Sequence[tuple[str, str]]' = (), extra: 'str' = 'server', hint: 'str | None' = None) -> 'dict[str, Any]'"
         },
         {
           "name": "url_of",

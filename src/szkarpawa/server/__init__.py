@@ -8,12 +8,16 @@ document, which ``GET /api/v1/docs/``, the kit's API page (AGI-6.12), draws for 
 person, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
 /api/v1/jobs``. The server takes no file path (an option with a ``path_role`` is
 ``forbidden``: the inline forms carry the data) and writes no file; the commands whose
-``rest.key`` is true need its key in ``X-API-Key`` (``<TOOL>_API_KEY`` or
-``<TOOL>_API_KEY_FILE``). ``GET /health``, at the app's root, is the uptime check
-(AGI-6.11), without a key. A tool's GUI is the same server with its page
-(:class:`Page`).
+``rest.key`` is true need its run key in ``X-API-Key`` (:func:`~szkarpawa.api_key`).
+``GET /health``, at the app's root, is the uptime check (AGI-6.11), without a key. A
+tool's GUI is the same server with its page (:class:`Page`).
 
-* :func:`serve` -- bind ``127.0.0.1:8070`` (by default), serve until Ctrl+C or
+What every server of the ecosystem shares is Tuga's: the keys of the clients (a front
+or another tool, AGI-6.13), the limits of each, the trusted proxy, the refusal of other
+hosts and sites, ``/health``, ``nogat-server/1`` and the cache of providers' answers.
+The server reads its keys and settings once, when it starts.
+
+* :func:`serve` -- bind ``127.0.0.1`` and the setting ``port``, serve until Ctrl+C or
   ``SIGTERM``, with Nogat's logs in ``<state_dir>/<tool>/logs``;
 * :func:`create_app` -- the ASGI app;
 * :func:`url_of` and :func:`loopback` -- the address of a server, and whether a host
@@ -26,8 +30,8 @@ person, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
   and :func:`language_of`.
 
 The modules: ``_routes`` (the routes of the catalog), ``_problems`` (the problem
-documents), ``_jobs`` (the jobs), ``_cache`` (the provider's cache), ``_openapi`` (the
-OpenAPI document and ``nogat-server/1``), ``_api_docs`` (the API page, Nogat's files
+documents), ``_jobs`` (the jobs), ``_openapi`` (the OpenAPI document and what
+``nogat-server/1`` says of the tool), ``_api_docs`` (the API page, Nogat's files
 in ``nogat/``), ``_runner`` and ``_worker`` (warm worker processes, which import the
 tool by its ``ref``), ``_app`` (the Starlette app) and
 ``_serving`` (uvicorn with Nogat's logs, :mod:`szkarpawa.nogat_logging`). Importing
@@ -66,7 +70,6 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_HOST",
-    "DEFAULT_PORT",
     "INSTALL_HINT",
     "Page",
     "REQUIREMENTS",
@@ -85,8 +88,6 @@ __all__ = [
 
 DEFAULT_HOST: Final = "127.0.0.1"
 """The address the server listens on by default: this computer only (AGI-6.9)."""
-DEFAULT_PORT: Final = 8070
-"""The port of a tool's server by default, its API and its GUI."""
 REQUIREMENTS: Final = ("starlette>=1.10,<2", "uvicorn>=0.54,<1")
 """Requirements of the extra ``server``; ``pyproject.toml`` says the same."""
 INSTALL_HINT: Final = install_command("server")
@@ -160,13 +161,19 @@ def create_app(
     job_workers: int = 1,
     job_timeout_s: float = 600.0,
     job_keep_s: float = 3600.0,
-    jobs_per_client: int = 2,
+    job_limit: int | None = None,
+    request_limit: int | None = None,
+    request_window: int | None = None,
+    hosts: Sequence[str] = (),
     state_dir: Path | None = None,
     trusted_proxies: str | Sequence[str] | None = None,
     page: Page | None = None,
     log: ServerLog | None = None,
 ) -> Starlette:
     """Create the ASGI app of a tool's server.
+
+    It reads the server's keys here, once: with a file of its clients' keys
+    (``<TOOL>_FRONT_KEY``) every request but ``/health`` needs one of them.
 
     The worker processes start with the app's lifespan, or with the first run; they
     end with the lifespan, or when the interpreter exits. Each imports the tool by
@@ -186,22 +193,32 @@ def create_app(
         Longest run of a job [s].
     job_keep_s : float, optional
         How long an ended job is kept [s] (then ``not_found``, ``job_expired``).
-    jobs_per_client : int, optional
-        Most active jobs of one client address.
+    job_limit : int, optional
+        Most active jobs of one client, a key or without a key file an address;
+        ``None`` (default) takes the setting ``job_limit``, as the next two.
+    request_limit, request_window : int, optional
+        Most requests of one client in a window of so many seconds; not of a server
+        with a ``page``, which limits its visitors itself.
+    hosts : sequence of str, optional
+        Names or addresses the server answers for beside ``localhost``, the loopback
+        addresses and the setting ``hosts``. A request without a client's key for
+        another ``Host`` is refused (``403 forbidden``, ``invalid_host``). A server
+        with a ``page`` also answers for the addresses of ``[nogat] gui``.
     state_dir : Path, optional
         The shared state directory: the ids and times of the active jobs go to
         ``<state_dir>/<tool>/jobs.json``, so that the next start keeps them
         ``interrupted``; ``None`` (default) keeps nothing on disk.
     trusted_proxies : str or sequence of str, optional
-        The addresses whose ``X-Forwarded-For`` and ``X-Forwarded-Proto`` are
-        believed (AGI-6.9); ``None`` (default) reads ``FORWARDED_ALLOW_IPS``, else
+        The addresses and networks whose ``X-Forwarded-For`` and
+        ``X-Forwarded-Proto`` are believed where the server has no file of clients'
+        keys (AGI-6.9); ``None`` (default) reads ``FORWARDED_ALLOW_IPS``, else
         ``127.0.0.1``.
     page : Page, optional
         A GUI served beside the API: its routes, its middleware and its address and
         regulamin in ``nogat-server/1``.
     log : ServerLog, optional
-        Nogat's logs: with it the app's outermost middleware but the proxy headers is
-        the access log (DEV-12.4 to DEV-12.9).
+        Nogat's logs: with it the app's outermost middleware is the access log
+        (DEV-12.4 to DEV-12.9).
 
     Returns
     -------
@@ -214,11 +231,32 @@ def create_app(
         If the ``server`` extra (Starlette, uvicorn) is not installed.
     InvalidParameterError
         If a count is below 1 or a time is not positive.
+    SzkarpawaError
+        If a key cannot be read (:func:`~szkarpawa.credential`), or a host is no name
+        or a trusted proxy no address (``validation_error``).
     """
+    from szkarpawa._settings import (
+        api_key,
+        gui_addresses,
+        resolve_setting,
+        tuga_errors,
+    )
+
+    def setting(key: str) -> str:
+        return resolve_setting(key, tool=tool.name).value
+
+    if job_limit is None:
+        job_limit = int(setting("job_limit"))
+    if request_limit is None:
+        request_limit = int(setting("request_limit"))
+    if request_window is None:
+        request_window = int(setting("request_window"))
     for name, count in (
         ("workers", workers),
         ("job_workers", job_workers),
-        ("jobs_per_client", jobs_per_client),
+        ("job_limit", job_limit),
+        ("request_limit", request_limit),
+        ("request_window", request_window),
     ):
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise InvalidParameterError(
@@ -240,8 +278,16 @@ def create_app(
                 },
             )
     require_server_extra()
+    from tuga import client_keys
+
     from szkarpawa.server._app import build_app
 
+    with tuga_errors():
+        clients = client_keys(tool.name)
+    answered = [*filter(None, setting("hosts").split(",")), *hosts]
+    if page is not None:  # an entry may be a path of the same origin
+        addresses = (gui_addresses() or {}).values()
+        answered.extend(address for address in addresses if "://" in address)
     return build_app(
         tool,
         workers=workers,
@@ -249,7 +295,12 @@ def create_app(
         job_workers=job_workers,
         job_timeout_s=job_timeout_s,
         job_keep_s=job_keep_s,
-        jobs_per_client=jobs_per_client,
+        clients=clients,
+        run_key=api_key(tool.name),
+        hosts=answered,
+        request_limit=request_limit,
+        request_window=request_window,
+        job_limit=job_limit,
         jobs_file=None
         if state_dir is None
         else Path(state_dir) / tool.name / "jobs.json",
@@ -307,6 +358,14 @@ def loopback(host: str) -> bool:
         return False
 
 
+def _every_address(host: str) -> bool:
+    """Tell whether ``host`` stands for all addresses, so for no name of the server."""
+    try:
+        return ipaddress.ip_address(host).is_unspecified
+    except ValueError:
+        return not host
+
+
 def bind(host: str, port: int) -> socket.socket:
     """Return a listening socket bound to ``host:port`` (port 0: a free one).
 
@@ -360,7 +419,7 @@ def serve(
     tool: Tool,
     *,
     host: str = DEFAULT_HOST,
-    port: int = DEFAULT_PORT,
+    port: int | None = None,
     open_browser: bool = False,
     make_app: Callable[[ServerLog, Path], Starlette] | None = None,
     warnings: Sequence[tuple[str, str]] = (),
@@ -380,14 +439,17 @@ def serve(
     tool : Tool
         The tool whose catalog the server serves.
     host : str, optional
-        Address to listen on (``127.0.0.1``: this computer only).
+        Address to listen on (``127.0.0.1``: this computer only), which the server
+        answers for. Of all addresses (``0.0.0.0``) it answers for those the setting
+        ``hosts`` names.
     port : int, optional
-        TCP port (``0`` takes a free one; the record ``start`` names it).
+        TCP port (``0`` takes a free one; the record ``start`` names it); ``None``
+        (default) takes the setting ``port``.
     open_browser : bool, optional
         Open the address in the default browser once the server listens.
     make_app : callable, optional
-        ``(log, state_dir) -> app``; :func:`create_app` of the tool with the log and
-        the state directory by default (a tool's GUI gives its own).
+        ``(log, state_dir) -> app``; :func:`create_app` of the tool with the log, the
+        state directory and the address by default (a tool's GUI gives its own).
     warnings : sequence of (str, str), optional
         ``(event, message)`` warnings of the caller, written as app records of the
         log once it has started, never on standard error (Nogat DEV-12.7).
@@ -408,6 +470,8 @@ def serve(
         If the port is in use (``details.reason`` ``port_in_use``).
     InvalidParameterError
         If ``host`` cannot be resolved (``details.reason`` ``invalid_host``).
+    SzkarpawaError
+        As :func:`create_app` raises it.
     """
     from szkarpawa._settings import resolve_setting
 
@@ -418,13 +482,17 @@ def serve(
     state_dir = Path(resolve_setting("state_dir", tool=tool.name).value)
     log = ServerLog(tool.name, tool.version, state_dir / tool.name / "logs")
 
+    if port is None:
+        port = int(resolve_setting("port", tool=tool.name).value)
+    listener = bind(host, port)
+    url = url_of(host, listener.getsockname()[1])
+
     def default(log: ServerLog, state: Path) -> Starlette:
-        return create_app(tool, log=log, state_dir=state)
+        hosts = () if _every_address(host) else (url,)
+        return create_app(tool, log=log, state_dir=state, hosts=hosts)
 
     build = make_app or default
-    listener = bind(host, port)
     try:
-        url = url_of(host, listener.getsockname()[1])
         started_at = _now()
         run(
             lambda: build(log, state_dir),

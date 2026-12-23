@@ -6,38 +6,49 @@ A setting comes from the first of: the command-line option, the environment vari
 configuration directory (``platformdirs.user_config_path("nogat")``) or the path in
 ``NOGAT_CONFIG``; it is read with ``tomllib`` and every tool works without it.
 
-The framework knows six settings of every tool: ``lang`` (language of human-readable
+The framework knows nine settings of every tool: ``lang`` (language of human-readable
 output), ``log_level`` (verbosity of the CLI log on stderr), ``data_dir`` (the shared
 data directory, DEV-18.2), ``state_dir`` (the shared state directory: a server writes
-its logs to ``<state_dir>/<tool>/logs``, Nogat DEV-12.6), and ``request_limit`` and
-``request_window`` (the requests a public server answers per client address in a
-window of that many seconds, Nogat DEV-15.9). Credentials come from the environment
-only (DEV-18.4): the key of a tool's server is ``<TOOL>_API_KEY`` or the file that
-``<TOOL>_API_KEY_FILE`` names (:func:`api_key`); a tool's other keys are read the same
-way (:func:`secret`). The deployment's tables ``gui`` (DEV-15.4) and ``operator``
+its logs to ``<state_dir>/<tool>/logs``, Nogat DEV-12.6), and those of the tool's
+server: ``port``, ``hosts`` (the names it answers for beside this computer's own),
+``request_limit`` in ``request_window`` seconds and ``job_limit`` (the requests and the
+active jobs of one client, AGI-6.9, AGI-6.10). ``port`` is the tool's own: no shared
+``NOGAT_PORT`` or ``[nogat] port`` gives it.
+
+Credentials come from files only (DEV-13.1, DEV-18.4), read with Tuga: first the fixed
+file ``<config>/nogat/keys/<tool>-<name>.key``, then the file that the variable
+``<NAME>_FILE`` names (:func:`credential`); a value in the variable ``<NAME>`` itself is
+an error. The deployment's tables ``gui`` (DEV-15.4) and ``operator``
 (DEV-15.7) of ``[nogat]`` are read by :func:`gui_addresses` and
 :func:`operator_table`.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import platformdirs
+
+from szkarpawa.exceptions import ErrorCode, SzkarpawaError
+
+if TYPE_CHECKING:
+    from tuga import CredentialSource
 
 __all__ = [
     "DEFAULTS",
     "KEYS",
     "Setting",
     "api_key",
-    "api_key_names",
     "config_path",
+    "credential",
+    "credential_source",
     "credentials",
     "default_data_dir",
     "default_state_dir",
@@ -45,7 +56,8 @@ __all__ = [
     "load_file",
     "operator_table",
     "resolve_setting",
-    "secret",
+    "server_credentials",
+    "tuga_errors",
 ]
 
 KEYS: Final = (
@@ -53,25 +65,35 @@ KEYS: Final = (
     "log_level",
     "data_dir",
     "state_dir",
+    "port",
+    "hosts",
     "request_limit",
     "request_window",
+    "job_limit",
 )
 """Names of the settings every tool has."""
 DEFAULTS: Final[Mapping[str, str]] = {
     "lang": "pl",
     "log_level": "warning",
+    "port": "8070",
+    "hosts": "",
     "request_limit": "300",
     "request_window": "60",
+    "job_limit": "2",
 }
 """Built-in default of each setting but the directories (:func:`default_data_dir`,
 :func:`default_state_dir`)."""
 _PATHS: Final = frozenset({"data_dir", "state_dir"})
 """The settings that are directories: ``~`` expanded, case kept."""
 _COUNTS: Final[Mapping[str, int]] = {
+    "port": 65_535,
     "request_limit": 1_000_000,
     "request_window": 86_400,
+    "job_limit": 1_000,
 }
 """The settings that are whole numbers, each with its largest value (at least 1)."""
+_OWN: Final = frozenset({"port"})
+"""The settings that only the tool's own variable and section give."""
 
 SettingSource = Literal["option", "environment", "file", "default"]
 
@@ -175,6 +197,8 @@ def _normalize(key: str, raw: object) -> str | None:
     """Return the value of ``key`` from ``raw``, or ``None`` when it is not usable."""
     if key in _COUNTS:
         return _count(raw, _COUNTS[key])
+    if key == "hosts" and isinstance(raw, list):  # a list in the file
+        raw = ",".join(name for name in raw if isinstance(name, str))
     if not isinstance(raw, str) or not raw.strip():
         return None
     if key in _PATHS:
@@ -243,13 +267,14 @@ def resolve_setting(
     if explicit is not None:
         return Setting(key, explicit, "option", f"--{key.replace('_', '-')}")
     source = os.environ if environ is None else environ
-    for prefix in (tool.upper(), "NOGAT"):
+    sections = (tool,) if key in _OWN else (tool, "nogat")
+    for prefix in (section.upper() for section in sections):
         name = f"{prefix}_{key.upper()}"
         value = _normalize(key, source.get(name))
         if value is not None:
             return Setting(key, value, "environment", name)
     data = load_file(config_path(source)) if file_data is None else file_data
-    for section in (tool, "nogat"):
+    for section in sections:
         table = data.get(section)
         if isinstance(table, Mapping):
             value = _normalize(key, table.get(key))
@@ -260,8 +285,20 @@ def resolve_setting(
     return Setting(key, default, "default")
 
 
-def api_key_names(tool: str) -> tuple[str, str]:
-    """Return the variables of the key of a tool's server.
+@contextlib.contextmanager
+def tuga_errors() -> Iterator[None]:
+    """Raise an error of Tuga's settings and key files as :class:`SzkarpawaError`."""
+    from tuga import TugaError
+
+    try:
+        yield
+    except TugaError as exc:
+        code = cast(ErrorCode, exc.code)  # both read Nogat's registry
+        raise SzkarpawaError(exc.message, code=code, details=exc.details) from None
+
+
+def server_credentials(tool: str) -> tuple[str, str]:
+    """Return the credentials of a tool's server.
 
     Parameters
     ----------
@@ -271,86 +308,107 @@ def api_key_names(tool: str) -> tuple[str, str]:
     Returns
     -------
     tuple of str
-        ``<TOOL>_API_KEY`` and ``<TOOL>_API_KEY_FILE`` (AGI-6.8, DEV-18.4).
+        ``<TOOL>_FRONT_KEY``, its clients' keys (AGI-6.13), and ``<TOOL>_API_KEY``, its
+        run key (AGI-6.8).
 
     Examples
     --------
-    >>> api_key_names("hydrolog")
-    ('HYDROLOG_API_KEY', 'HYDROLOG_API_KEY_FILE')
+    >>> server_credentials("hydrolog")
+    ('HYDROLOG_FRONT_KEY', 'HYDROLOG_API_KEY')
     """
     prefix = tool.upper()
-    return f"{prefix}_API_KEY", f"{prefix}_API_KEY_FILE"
+    return f"{prefix}_FRONT_KEY", f"{prefix}_API_KEY"
 
 
-def credentials(
-    names: Iterable[str], environ: Mapping[str, str] | None = None
-) -> list[dict[str, Any]]:
-    """Return each credential variable and whether it is set (DEV-18.6).
+def _key_name(tool: str, name: str) -> str:
+    """Return ``<name>`` of a credential's fixed file ``<tool>-<name>.key``.
+
+    ``TOY_API_KEY`` of the tool ``toy`` is ``api``; a name that is not the tool's own,
+    such as a provider's ``CDSAPI_KEY``, stays whole: ``cdsapi-key``.
+    """
+    prefix = f"{tool.upper()}_"
+    if name.startswith(prefix):
+        name = name.removeprefix(prefix).removesuffix("_KEY")
+    return name.lower().replace("_", "-")
+
+
+def credential_source(
+    tool: str, name: str, environ: Mapping[str, str] | None = None
+) -> CredentialSource:
+    """Return where a credential comes from, without reading it.
 
     Parameters
     ----------
-    names : iterable of str
-        The variables, in the order ``config show`` lists them.
-    environ : Mapping, optional
-        Environment to read; defaults to ``os.environ``.
+    tool, name, environ
+        As in :func:`credential`.
 
     Returns
     -------
-    list of dict
-        ``{"name", "present"}`` for each variable, ``present`` when it is set and not
-        blank; never the value.
+    tuga.CredentialSource
+        Its two places in order and the one it comes from.
+
+    Raises
+    ------
+    SzkarpawaError
+        ``validation_error`` or ``io_error``, as :func:`credential` raises them.
     """
-    source = os.environ if environ is None else environ
-    return [
-        {"name": name, "present": bool(source.get(name, "").strip())} for name in names
-    ]
+    import tuga
+
+    with tuga_errors():
+        return tuga.credential_source(
+            tool, _key_name(tool, name), variable=name, environ=environ
+        )
 
 
-def secret(
-    name: str, file_name: str, environ: Mapping[str, str] | None = None
+def credential(
+    tool: str, name: str, environ: Mapping[str, str] | None = None
 ) -> str | None:
-    """Return a key from a variable, else from the file another variable names.
+    """Return a credential from its key file (DEV-13.1, DEV-18.4).
 
-    The key is the variable ``name``; without it, the text of the file that
-    ``file_name`` names (the secret file of a service or a container). Surrounding
-    whitespace is dropped. A key is never read from ``nogat.toml`` (DEV-18.4).
+    The file is ``<config>/nogat/keys/<tool>-<key>.key``, ``<config>/nogat`` being the
+    user configuration directory (``NOGAT_CONFIG`` does not move it); without it, the
+    file that the variable ``<name>_FILE`` names. ``<key>`` is the name in lower case
+    with ``-`` for ``_``, without the tool's prefix and ``_KEY`` where it has the
+    prefix.
 
     Parameters
     ----------
+    tool : str
+        Name of the tool that reads it.
     name : str
-        The variable that holds the key.
-    file_name : str
-        The variable that names a file holding it.
+        The credential, such as ``TOY_API_KEY`` (``toy-api.key``) or a provider's
+        ``CDSAPI_KEY`` (``koga-cdsapi-key.key``).
     environ : Mapping, optional
         Environment to read; defaults to ``os.environ``.
 
     Returns
     -------
     str or None
-        The key; ``None`` when both variables are unset or blank, or the file is
-        missing, unreadable, not UTF-8 or blank.
+        The one value of the file; ``None`` when neither place has one.
+
+    Raises
+    ------
+    SzkarpawaError
+        ``validation_error`` when the variable ``name`` holds a value
+        (``credential_in_environment``) or ``<name>_FILE`` is blank
+        (``key_file_unnamed``); ``io_error`` for a file that cannot be read or is open
+        to others; ``data_error`` for one that is empty or holds several values. No
+        message holds the value.
     """
-    source = os.environ if environ is None else environ
-    key = source.get(name, "").strip()
-    if key:
-        return key
-    path = source.get(file_name, "").strip()
-    if not path:
-        return None
-    try:
-        key = Path(path).expanduser().read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        return None
-    return key or None
+    import tuga
+
+    with tuga_errors():
+        return tuga.credential(
+            tool, _key_name(tool, name), variable=name, environ=environ
+        )
 
 
 def api_key(tool: str, environ: Mapping[str, str] | None = None) -> str | None:
-    """Return the key of a tool's server, or ``None`` when none is set.
+    """Return the run key of a tool's server, or ``None`` when it has none.
 
-    The key is ``<TOOL>_API_KEY``; without it, the text of the file that
-    ``<TOOL>_API_KEY_FILE`` names (:func:`secret`). A run of a command whose
-    ``rest.key`` is true (``commands batch``, ``config show``) needs it in
-    ``X-API-Key`` (AGI-6.8).
+    The :func:`credential` ``<TOOL>_API_KEY``: ``<tool>-api.key``, else the file of
+    ``<TOOL>_API_KEY_FILE``. A run of a command whose ``rest.key`` is true
+    (``commands batch``, ``config show``) needs it in ``X-API-Key`` (AGI-6.8).
 
     Parameters
     ----------
@@ -363,8 +421,47 @@ def api_key(tool: str, environ: Mapping[str, str] | None = None) -> str | None:
     -------
     str or None
         The key.
+
+    Raises
+    ------
+    SzkarpawaError
+        As :func:`credential`.
     """
-    return secret(*api_key_names(tool), environ)
+    return credential(tool, server_credentials(tool)[1], environ)
+
+
+def credentials(
+    tool: str, names: Iterable[str], environ: Mapping[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """Return where each credential comes from, never its value (DEV-18.6).
+
+    Parameters
+    ----------
+    tool : str
+        Name of the tool that reads them.
+    names : iterable of str
+        The credentials, in the order ``config show`` lists them.
+    environ : Mapping, optional
+        Environment to read; defaults to ``os.environ``.
+
+    Returns
+    -------
+    list of dict
+        For each its ``name``, ``present``, ``state`` (``present`` or ``missing``),
+        ``files`` (its two places in order), ``source`` (the one it comes from) and
+        ``hidden`` (whether the fixed file hides the one the variable names).
+
+    Raises
+    ------
+    SzkarpawaError
+        As :func:`credential_source`.
+    """
+    found = []
+    for name in names:
+        place = credential_source(tool, name, environ)
+        entry = {"name": name, "present": place.source is not None}
+        found.append({**entry, **place.to_dict()})
+    return found
 
 
 def gui_addresses(

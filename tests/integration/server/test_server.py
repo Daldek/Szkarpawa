@@ -29,13 +29,12 @@ import pytest
 
 pytest.importorskip("starlette")
 
-from starlette.testclient import TestClient  # noqa: E402
-
 from szkarpawa.cli import main as cli  # noqa: E402
 from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
 from szkarpawa.schemas import error_registry, validator  # noqa: E402
 from szkarpawa.server import create_app  # noqa: E402
 from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
+from tests.integration.server._client import local_client  # noqa: E402
 from tests.toy import TOOL  # noqa: E402
 
 KEY = "test-key"
@@ -102,13 +101,13 @@ def client():
     own. It runs no lifespan: the workers start with the first run, inside a test and
     so with its isolated environment, as in a host that mounts the app without its
     lifespan; the fixture stops them."""
-    app = build_app(TOOL, workers=2, key=lambda: KEY)
-    yield TestClient(app)
+    app = build_app(TOOL, workers=2, run_key=KEY)
+    yield local_client(app)
     app.state.server.close()
 
 
 def _app(**settings):
-    settings.setdefault("key", lambda: KEY)
+    settings.setdefault("run_key", KEY)
     return build_app(TOOL, **settings)
 
 
@@ -203,14 +202,25 @@ def test_the_openapi_document_agrees_with_the_catalog(client):
         for operation in item.values()
         if "security" in operation
     }
-    assert keyed == {"toy_config_show", "toy_commands_batch"}
+    assert keyed == {"toy_config_show", "toy_commands_batch", "toy_jobs_start"}
+    start = document["paths"]["/jobs"]["post"]
+    assert start["security"] == [
+        {"ApiKey": []},
+        {},
+        {"ClientKey": []},
+    ]
+    assert document["security"] == [{}, {"ClientKey": []}]
+    client_key = document["components"]["securitySchemes"]["ClientKey"]
+    assert (client_key["type"], client_key["scheme"]) == ("http", "bearer")
+    assert "keys/toy-front.key" in client_key["description"]
     scheme = document["components"]["securitySchemes"]["ApiKey"]
     assert (scheme["type"], scheme["in"], scheme["name"]) == (
         "apiKey",
         "header",
         "X-API-Key",
     )
-    assert "TOY_API_KEY" in scheme["description"]
+    assert "keys/toy-api.key" in scheme["description"]
+    assert "TOY_API_KEY_FILE" in scheme["description"]
     assert "hydrolog" not in answer.text.lower()
 
 
@@ -245,7 +255,7 @@ def test_the_server_document_is_nogat_server_1(client):
     validator("server-1").validate(document)
     (service,) = document["services"]
     assert (service["tool"], service["version"]) == ("toy", TOOL.version)
-    assert service["api"] == {"1": "/api/v1"}
+    assert service["api"] == {"1": "../v1"}  # relative: right behind a prefix
     served = [command.group for command in TOOL.listed_commands() if command.rest]
     assert service["capabilities"] == [*dict.fromkeys(served), "jobs"]
     assert "view" not in service["capabilities"]  # its one command is not served
@@ -345,6 +355,7 @@ def test_a_keyed_command_is_refused_without_the_key(client):
     assert missing.headers["www-authenticate"] == "X-API-Key"
     validator("error-1").validate(missing.json())
     assert missing.json()["details"]["reason"] == "api_key_missing"
+    assert missing.json()["command"] == "config show"
     wrong = client.get("/api/v1/config/show", headers={"X-API-Key": "nope"})
     assert wrong.status_code == 401
     assert wrong.json()["details"]["reason"] == "api_key_invalid"
@@ -359,11 +370,8 @@ def test_a_keyed_command_is_refused_without_the_key(client):
     assert right.status_code == 200
 
 
-def test_a_server_without_a_key_refuses_every_keyed_command(monkeypatch):
-    """Without ``key`` the server's key is ``TOY_API_KEY`` (or its file), read at
-    each request: none is set here, then one is."""
-    app = _app(workers=1, key=None)
-    with TestClient(app) as made:
+def test_a_server_without_a_key_refuses_every_keyed_command():
+    with local_client(create_app(TOOL, workers=1)) as made:
         shown = made.get("/api/v1/config/show", headers={"X-API-Key": "x"})
         batch = made.post(
             "/api/v1/commands/batch", json={"calls": []}, headers={"X-API-Key": "x"}
@@ -371,9 +379,6 @@ def test_a_server_without_a_key_refuses_every_keyed_command(monkeypatch):
         for answer in (shown, batch):
             assert answer.status_code == 401
             assert answer.json()["details"]["reason"] == "api_key_not_configured"
-        monkeypatch.setenv("TOY_API_KEY", "x")
-        keyed = made.get("/api/v1/config/show", headers={"X-API-Key": "x"})
-    assert keyed.status_code == 200
 
 
 def test_a_path_option_is_forbidden_and_the_problem_names_the_inline_form(
@@ -474,7 +479,7 @@ def test_net_fetch_answers_from_the_cache_of_a_day():
     the id of an earlier one comes from the cache."""
     now = [1000.0]
     app = _app(workers=1, worker_module=NET, clock=lambda: now[0])
-    with TestClient(app) as made:
+    with local_client(app) as made:
         first = made.get("/api/v1/net/fetch", params={"key": "abc"})
         assert first.status_code == 200, first.text[:300]
         assert first.headers["cache-control"] == "public, max-age=86400"
@@ -498,7 +503,7 @@ def test_net_fetch_answers_from_the_cache_of_a_day():
 
 def test_a_long_job_outlasts_the_requests_time_limit():
     app = _app(workers=1, run_timeout_s=0.5)
-    with TestClient(app) as made:
+    with local_client(app) as made:
         options = {"steps": 3, "delay_s": 0.4}
         sync = made.get("/api/v1/slow/count", params=options)
         assert sync.status_code == 200
@@ -526,7 +531,7 @@ def test_a_long_job_outlasts_the_requests_time_limit():
 
 def test_a_cancelled_job_ends_cancelled_running_or_queued():
     app = _app(workers=1, job_workers=1)
-    with TestClient(app) as made:
+    with local_client(app) as made:
         running = made.post("/api/v1/jobs", json=LONG).json()
         queued = made.post("/api/v1/jobs", json=LONG).json()
         _wait(made, f"jobs/{running['id']}", until=("queued",))
@@ -548,7 +553,7 @@ def test_a_cancelled_job_ends_cancelled_running_or_queued():
 def test_an_ended_job_expires_after_its_hour():
     now = [1000.0]
     app = _app(workers=1, job_keep_s=3600, clock=lambda: now[0])
-    with TestClient(app) as made:
+    with local_client(app) as made:
         started = made.post(
             "/api/v1/jobs", json={"command": "slow count", "options": {"steps": 1}}
         ).json()
@@ -568,8 +573,8 @@ def test_an_ended_job_expires_after_its_hour():
 
 
 def test_two_active_jobs_per_client_counted_behind_a_trusted_proxy():
-    app = _app(workers=1, trusted_proxies="testclient")
-    with TestClient(app) as made:
+    app = _app(workers=1, trusted_proxies="192.0.2.1")
+    with local_client(app, client=("192.0.2.1", 50000)) as made:
 
         def start(address):
             return made.post(
@@ -613,8 +618,8 @@ def test_the_uptime_check_answers_get_and_head_without_a_key(client):
 
 
 def test_the_uptime_check_is_never_refused_by_the_job_limit():
-    app = _app(workers=1, jobs_per_client=1)
-    with TestClient(app) as made:
+    app = _app(workers=1, job_limit=1)
+    with local_client(app) as made:
         assert made.post("/api/v1/jobs", json=LONG).status_code == 202
         assert made.post("/api/v1/jobs", json=LONG).status_code == 429
 
@@ -637,7 +642,7 @@ def test_the_uptime_check_reads_no_file_and_runs_no_worker(tmp_path):
     )
     locked.chmod(0)
     try:
-        with TestClient(app) as made:
+        with local_client(app) as made:
             shutil.rmtree(app.state.server.root)
             added = made.get("/api/v1/calc/add", params={"a": 1, "b": 2})
             check = made.get("/health")
@@ -724,7 +729,7 @@ def test_the_api_pages_path_without_its_slash_answers_308_to_it(client):
         assert answer.status_code == 308
         assert answer.headers["location"] == "docs/"
     followed = client.get("/api/v1/docs")
-    assert str(followed.url) == "http://testserver/api/v1/docs/"
+    assert str(followed.url) == "http://localhost/api/v1/docs/"
     assert followed.content == _packaged("nogat-api-docs.html")
 
 
@@ -753,7 +758,9 @@ def test_the_api_page_is_no_operation_and_its_other_paths_stay_problems(client):
         {"workers": 0},
         {"workers": 1.5},
         {"job_workers": True},
-        {"jobs_per_client": 0},
+        {"job_limit": 0},
+        {"request_limit": 0},
+        {"request_window": 0},
         {"run_timeout_s": 0},
         {"job_timeout_s": -1.0},
         {"job_keep_s": 0},

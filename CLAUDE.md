@@ -33,6 +33,7 @@ documentation: [README.md](README.md). Nogat standard 1.8:
   error registry write it again with
   `uv run python -m szkarpawa.testing.interface write --directory interface`; the gate
   fails while it is stale (`tests/contract/test_interface_snapshot.py`).
+- What every server of the ecosystem shares belongs in Tuga, not here (AGI-6.13).
 - `src/szkarpawa/_errors.py` is generated: `uv run scripts/generate_errors.py`.
 - Code, docstrings, commits and docs are English (DEV-2.1); the Polish texts of the
   framework's own commands and of the CLI live beside the English ones.
@@ -50,8 +51,9 @@ uv run python -m szkarpawa.testing.interface write --directory interface  # inte
 
 Python 3.12 or newer. The tests are offline and run on the toy tool `tests/toy`
 (`from tests.toy import TOOL`, fixture `toy`), which uses every feature of the
-framework; an autouse fixture clears `TOY_*` and `NOGAT_*` and points `NOGAT_CONFIG` at
-a missing file. Subprocess tests of the server put the repository root on
+framework; an autouse fixture clears `TOY_*` and `NOGAT_*`, points `NOGAT_CONFIG` at a
+missing file and moves the user's configuration directory, so the key files, into the
+test's own. Subprocess tests of the server put the repository root on
 `PYTHONPATH` so that workers import `tests.toy:TOOL`. Coverage floor 80%.
 
 ## Code map
@@ -66,14 +68,16 @@ src/szkarpawa/
 ├── mcp/               # the MCP server (extra [mcp]): create_server(tool, ...), run_arguments
 ├── server/            # the REST server (extra [server]): create_app(tool), serve, jobs,
 │                      # OpenAPI and its page (nogat/, Nogat's kit), problem+json,
-│                      # worker processes importing tool.ref
+│                      # worker processes importing tool.ref; keys, limits, hosts,
+│                      # /health, nogat-server/1 and the provider cache are Tuga's
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
 │                      # formulas.py: Nogat's generated tests of a formula (CMP-6);
 │                      # interface.py: a tool's interface/ snapshot (AGI-4.5);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
-├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default
+├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default;
+│                      # credentials from key files (Tuga)
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
 ├── _attribution.py    # providers' lines (DEV §20), carried for a tool's own type
 ├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py

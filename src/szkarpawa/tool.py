@@ -159,8 +159,9 @@ class Tool:
         The version of the tool that removes the deprecated names of its commands and
         options, named by the notice ``deprecated``; ``None`` names none.
     credentials : tuple of str, optional
-        Environment variables of credentials besides the server's key
-        ``<TOOL>_API_KEY``, which ``config show`` reports as present or missing.
+        The tool's credentials beside its server's keys, by name (``"CDSAPI_KEY"``,
+        never the variable ``CDSAPI_KEY_FILE``): :func:`~szkarpawa.credential` reads
+        each from its key file and ``config show`` reports where it comes from.
     guide : Guide or None, optional
         The templates and texts of the agent guides (``commands guide``).
     renderers : Mapping of str to Renderer, optional
@@ -188,7 +189,8 @@ class Tool:
     Raises
     ------
     ValueError
-        If ``name`` is not a tool's name or ``ref`` is not ``"<module>:<attribute>"``.
+        If ``name`` is not a tool's name, ``ref`` is not ``"<module>:<attribute>"`` or
+        an entry of ``credentials`` names a file's variable.
 
     Examples
     --------
@@ -234,6 +236,12 @@ class Tool:
             raise ValueError(f"Tool ref {self.ref!r} must be '<module>:<attribute>'")
         if not isinstance(self.groups, tuple):
             raise ValueError("Tool groups must be a tuple of module names")
+        for credential in self.credentials:
+            if credential.endswith("_FILE"):
+                raise ValueError(
+                    f"Tool credentials name the credential, not the variable of its "
+                    f"file: {credential.removesuffix('_FILE')!r}, not {credential!r}"
+                )
 
     # --- names --------------------------------------------------------------------
 

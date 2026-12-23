@@ -33,12 +33,12 @@ from starlette.middleware import Middleware  # noqa: E402
 from starlette.responses import PlainTextResponse  # noqa: E402
 from starlette.routing import Mount, Route  # noqa: E402
 from starlette.staticfiles import StaticFiles  # noqa: E402
-from starlette.testclient import TestClient  # noqa: E402
 
 from szkarpawa.nogat_logging import ServerLog  # noqa: E402
 from szkarpawa.schemas import validator  # noqa: E402
 from szkarpawa.server import Page  # noqa: E402
 from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
+from tests.integration.server._client import local_client  # noqa: E402
 from tests.integration.server._started import (  # noqa: E402
     Started,
     get,
@@ -155,7 +155,7 @@ def make_app(web):
 
     def make(*, page=None, **settings):
         settings.setdefault("workers", 1)
-        settings.setdefault("key", lambda: KEY)
+        settings.setdefault("run_key", KEY)
         app = build_app(TOOL, page=_page(web) if page is None else page, **settings)
         made.append(app)
         return app
@@ -178,8 +178,8 @@ def _wait(client, location, *, timeout_s=30.0):
 
 def test_the_server_document_names_the_page_and_its_regulamin(make_app, web):
     terms = {"url": "../../terms.html", "version": "1.1"}
-    plain = TestClient(make_app())
-    public = TestClient(make_app(page=_page(web, terms=terms)))
+    plain = local_client(make_app())
+    public = local_client(make_app(page=_page(web, terms=terms)))
 
     described = plain.get("/api/v1/server")
     named = public.get("/api/v1/server")
@@ -198,7 +198,7 @@ def test_the_server_document_names_the_page_and_its_regulamin(make_app, web):
 def test_the_pages_routes_come_after_those_of_the_api(make_app):
     """Its files at ``/`` take no path of the API; a missing one keeps Starlette's
     plain answer, and a routing error under ``/api/`` is a problem."""
-    client = TestClient(make_app())
+    client = local_client(make_app())
 
     page = client.get("/")
     style = client.get("/css/app.css")
@@ -226,8 +226,8 @@ def test_the_pages_routes_come_after_those_of_the_api(make_app):
 
 
 def test_the_pages_middleware_wraps_every_answer_inside_the_proxy_headers(make_app):
-    app = make_app(trusted_proxies="testclient")
-    client = TestClient(app)
+    app = make_app(trusted_proxies="192.0.2.1")
+    client = local_client(app, client=("192.0.2.1", 50000))
     options = {"numerator": 3, "denominator": 1.5}
 
     answers = [
@@ -235,7 +235,7 @@ def test_the_pages_middleware_wraps_every_answer_inside_the_proxy_headers(make_a
         client.get("/api/hello"),
         client.get("/api/v1/calc/divide", params=options),
         client.get("/api/v1/calc/nope"),
-        client.get("/api/v1/server", headers={"X-Forwarded-For": "203.0.113.9"}),
+        client.get("/api/hello", headers={"X-Forwarded-For": "203.0.113.9"}),
     ]
     etag = answers[2].headers["etag"]
     again = client.get(
@@ -248,7 +248,7 @@ def test_the_pages_middleware_wraps_every_answer_inside_the_proxy_headers(make_a
     assert answers[2].headers["cache-control"] == f"public, max-age={MAX_AGE_S}"
     assert again.status_code == 304
     # the page sees the client's address of a trusted proxy's X-Forwarded-For
-    assert app.state.gui.clients == [*["testclient"] * 4, "203.0.113.9", "testclient"]
+    assert app.state.gui.clients == [*["192.0.2.1"] * 4, "203.0.113.9", "192.0.2.1"]
 
 
 def test_the_access_log_leaves_out_the_pages_static_content(make_app, tmp_path):
@@ -257,7 +257,7 @@ def test_the_access_log_leaves_out_the_pages_static_content(make_app, tmp_path):
     outside the page's middleware, so it records the page's refusals too."""
     logs = tmp_path / "logs"
     app = make_app(log=ServerLog("toy", TOOL.version, logs))
-    client = TestClient(
+    client = local_client(
         app, client=(ADDRESS, 50000), headers={"User-Agent": "Testowa/2.0"}
     )
     requests = [
@@ -309,7 +309,7 @@ def test_the_pages_lifespan_runs_with_the_servers_and_ok_computations_are_counte
     state = app.state.gui
     assert state.lifespan == []
 
-    with TestClient(app) as client:
+    with local_client(app) as client:
         assert state.lifespan == ["start"]
         answers = [
             client.get("/api/v1/calc/add", params={"a": 1, "b": 2}),
@@ -355,11 +355,11 @@ def test_a_page_whose_lifespan_fails_to_start_leaves_nothing_running(make_app):
 
     app = make_app(page=Page(routes=[], lifespan=failing))
 
-    with pytest.raises(RuntimeError), TestClient(app):
+    with pytest.raises(RuntimeError), local_client(app):
         pass
 
     assert not app.state.server.root.exists()
-    late = TestClient(app).get("/api/v1/calc/add", params={"a": 1, "b": 2})
+    late = local_client(app).get("/api/v1/calc/add", params={"a": 1, "b": 2})
     assert late.json()["code"] == "terminated"
 
 
@@ -375,7 +375,7 @@ def test_the_pages_lifespan_ends_after_the_workers_have_stopped(make_app):
 
     app = make_app(page=Page(routes=[], lifespan=lifespan))
 
-    with TestClient(app) as client:
+    with local_client(app) as client:
         added = client.get("/api/v1/calc/add", params={"a": 1, "b": 2})
 
     assert added.status_code == 200
@@ -387,7 +387,7 @@ def test_a_host_serves_the_page_and_the_api_under_its_prefix(make_app):
         return PlainTextResponse("host")
 
     host = Starlette(routes=[Route("/", own), Mount("/m/toy", app=make_app())])
-    client = TestClient(host)
+    client = local_client(host)
 
     page = client.get("/m/toy/")
     style = client.get("/m/toy/css/app.css")
@@ -404,11 +404,11 @@ def test_a_host_serves_the_page_and_the_api_under_its_prefix(make_app):
     assert added.json()["result"]["sum"] == 3
     (service,) = described.json()["services"]
     address = urllib.parse.urljoin(str(described.url), service["gui"])
-    assert address == "http://testserver/m/toy/"
+    assert address == "http://localhost/m/toy/"
     assert client.get(address).text == PAGE
     (server,) = openapi.json()["servers"]
     base = urllib.parse.urljoin(str(openapi.url), server["url"])
-    assert base == "http://testserver/m/toy/api/v1"
+    assert base == "http://localhost/m/toy/api/v1"
     assert missing.status_code == 404
     assert missing.json()["details"]["reason"] == "unknown_route"
     assert started.status_code == 202
@@ -419,11 +419,11 @@ def test_a_host_serves_the_page_and_the_api_under_its_prefix(make_app):
 
 
 def test_the_uptime_check_precedes_the_pages_files_and_follows_a_prefix(make_app):
-    """``/health`` is the server's (Nogat AGI-6.11), not a file of the page at ``/``,
-    with its middleware around it; under a host's prefix it is ``<prefix>/health``."""
+    """``/health`` is the layer's (Nogat AGI-6.11), not a file of the page at ``/``;
+    under a host's prefix it is ``<prefix>/health``."""
     healthy = {"status": "ok", "app": "toy", "version": TOOL.version}
-    alone = TestClient(make_app(key=lambda: None))
-    host = TestClient(Starlette(routes=[Mount("/m/toy", app=make_app())]))
+    alone = local_client(make_app(run_key=None))
+    host = local_client(Starlette(routes=[Mount("/m/toy", app=make_app())]))
 
     checks = [alone.get("/health"), host.get("/m/toy/health")]
     head = host.head("/m/toy/health")
@@ -432,7 +432,6 @@ def test_the_uptime_check_precedes_the_pages_files_and_follows_a_prefix(make_app
     for answer in (*checks, head):
         assert answer.status_code == 200, answer.url
         assert answer.headers["cache-control"] == "no-store"
-        assert answer.headers["x-toy-page"] == "1"
     assert [check.json() for check in checks] == [healthy, healthy]
     assert head.content == b""
     assert outside.status_code == 404  # the host's root is not the server's
@@ -458,7 +457,7 @@ def test_the_api_page_precedes_the_pages_files_and_follows_a_prefix(make_app, we
     for name in ("index.html", "nogat-api-docs.js", "nogat-api-docs.css"):
         (docs / name).write_text("the page's own file\n", encoding="utf-8")
     nogat = files("szkarpawa.server").joinpath("nogat")
-    host = TestClient(Starlette(routes=[Mount("/m/toy", app=make_app())]))
+    host = local_client(Starlette(routes=[Mount("/m/toy", app=make_app())]))
 
     moved = host.get("/m/toy/api/v1/docs", follow_redirects=False)
     address = urllib.parse.urljoin(str(moved.url), moved.headers["location"])
@@ -468,20 +467,20 @@ def test_the_api_page_precedes_the_pages_files_and_follows_a_prefix(make_app, we
     resolved = [urllib.parse.urljoin(address, link) for link in links.found]
     named = {url: host.get(url) for url in resolved}
 
-    assert (moved.status_code, address) == (308, "http://testserver/m/toy/api/v1/docs/")
+    assert (moved.status_code, address) == (308, "http://localhost/m/toy/api/v1/docs/")
     assert page.content == nogat.joinpath("nogat-api-docs.html").read_bytes()
     assert page.headers["x-toy-page"] == "1"
     assert sorted(named) == [
-        "http://testserver/m/toy/api/v1/docs/nogat-api-docs.css",
-        "http://testserver/m/toy/api/v1/docs/nogat-api-docs.js",
-        "http://testserver/m/toy/api/v1/openapi.json",
+        "http://localhost/m/toy/api/v1/docs/nogat-api-docs.css",
+        "http://localhost/m/toy/api/v1/docs/nogat-api-docs.js",
+        "http://localhost/m/toy/api/v1/openapi.json",
     ]
     for url, answer in named.items():
         assert answer.status_code == 200, url
         name = url.rsplit("/", 1)[1]
         if name != "openapi.json":
             assert answer.content == nogat.joinpath(name).read_bytes()
-    assert named["http://testserver/m/toy/api/v1/openapi.json"].json()["paths"]
+    assert named["http://localhost/m/toy/api/v1/openapi.json"].json()["paths"]
 
 
 @posix_signals

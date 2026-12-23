@@ -69,7 +69,7 @@ TOOL = Tool(
         terms_notice=("Regulamin danych zabawki: https://example.org/terms",),
     ),
     removed_in="2.0.0",
-    credentials=("TOY_ADMIN_API_KEY", "TOY_ADMIN_API_KEY_FILE"),
+    credentials=("TOY_ADMIN_KEY", "PROVIDER_TOKEN"),
     guide=GUIDE,
     renderers={"toy-calc-add/1": _render_add},
     mcp_instructions="The toy tool computes nothing real; its provider is offline.",

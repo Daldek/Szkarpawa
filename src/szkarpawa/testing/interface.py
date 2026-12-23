@@ -24,7 +24,8 @@ every tool on it (ECO-106):
   that of each module it names public (:attr:`Tool.public_modules`, AGI-7.1);
 * ``config.json``: ``<tool> config show --json`` without a configuration file or a
   setting in the environment, the default directories written ``<data_dir>`` and
-  ``<state_dir>``, each credential ``secret`` without a value;
+  ``<state_dir>``, a whole number as one, each credential ``secret`` with its
+  ``files`` and without a value;
 * ``errors.json``: the codes of the error registry a call can end with, their exit
   codes and HTTP statuses;
 * ``calls.json``: the calls of other tools that the tool stores, from the function
@@ -32,8 +33,8 @@ every tool on it (ECO-106):
   ``interface/README.md``.
 
 Every member is read in this process; while it is read, no ``NOGAT_*`` or
-``<TOOL>_*`` variable is set and ``NOGAT_CONFIG`` names a file that does not exist,
-so the snapshot is the same on every machine.
+``<TOOL>_*`` variable is set, ``NOGAT_CONFIG`` names a file that does not exist and
+the user's key files are out of reach, so the snapshot is the same on every machine.
 
 Use from a tool's tests, the freshness check of its gate::
 
@@ -116,11 +117,14 @@ class _Failed(RuntimeError):
 def _isolated(tool: str | None) -> Iterator[None]:
     """Hide every setting of the environment and the configuration file."""
     prefixes = ("NOGAT_",) + ((f"{tool.upper()}_",) if tool else ())
+    # where platformdirs and Tuga look for the user's configuration, and so the keys
+    homes = ("XDG_CONFIG_HOME", "LOCALAPPDATA")
     saved = dict(os.environ)
     with tempfile.TemporaryDirectory(prefix="szkarpawa-interface-") as empty:
         for name in [n for n in os.environ if n.startswith(prefixes)]:
             del os.environ[name]
         os.environ["NOGAT_CONFIG"] = str(Path(empty) / "nogat.toml")
+        os.environ.update(dict.fromkeys(homes, empty))
         try:
             yield
         finally:
@@ -239,10 +243,15 @@ def _config(tool: Tool, run: Callable[[list[str]], str]) -> dict[str, Any]:
     shown = envelope["result"]
     document = {
         "keys": {
-            item["key"]: {"value": item["value"], "source": item["source"]}
+            item["key"]: {
+                "value": int(item["value"])
+                if item["value"].isdigit()
+                else item["value"],
+                "source": item["source"],
+            }
             for item in shown["settings"]
         },
-        "credentials": [item["name"] for item in shown["credentials"]],
+        "credentials": {item["name"]: item for item in shown["credentials"]},
     }
     return nogat_interface.read_config(
         document,

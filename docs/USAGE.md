@@ -116,11 +116,11 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
 - MCP: `szkarpawa.mcp.main(TOOL)` for a `demo-mcp` script, or `demo mcp`; tools
   `demo_series_mean` and the framework's, families with `--tools`.
 - REST: `szkarpawa.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
-  port=...)`, or `demo server`; `GET /api/v1/server` is `nogat-server/1`, long
+  port=...)`, or `demo server` ([its keys, limits and hosts](#the-server)); `GET /api/v1/server` is `nogat-server/1`, long
   commands run as jobs (`nogat-job/1`). `GET` and `HEAD /health`, at the app's root
   (`<prefix>/health` when a host mounts it under a prefix), is the uptime check of
   Nogat AGI-6.11 (standard 1.11): `{"status": "ok", "app": "demo", "version":
-  "<installed version>"}`, `no-store`, without a key, never refused by the job limit;
+  "<installed version>"}`, `no-store`, without a key and never limited;
   it reads no data, starts no worker and calls no provider. A tool's GUI (`Page`)
   gets it too, before its own routes.
   `GET /api/v1/docs/` is the kit's API page of Nogat AGI-6.12 (standard 1.11): it
@@ -133,6 +133,60 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
   `<prefix>/api/v1/docs/`, before the page's own files.
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
   `llms.txt` and consumer block through `commands guide`.
+
+## The server
+
+What every server of the ecosystem shares comes from
+[Tuga](https://github.com/Daldek/Tuga). The settings are read once, at the start:
+
+| Setting of `demo` | Default | What it is |
+|---|---|---|
+| `port` | 8070 | the port; only `DEMO_PORT` and `[demo]` give it, never a shared key |
+| `hosts` | none | names and addresses the server answers for beside `localhost`, the loopback addresses and `--host`: a list in `nogat.toml`, `,` between them in `DEMO_HOSTS` |
+| `request_limit`, `request_window` | 300 in 60 s | requests of one client; `429 rate_limited` above |
+| `job_limit` | 2 | active jobs of one client |
+
+**Keys** stand in files of mode `0600`, never in a variable (Nogat DEV-13.1): the fixed
+one in nogat's configuration directory (`~/.config/nogat/` on Linux), else the one the
+variable names. After a change the server is started again.
+
+| Key | Fixed file | Else named by |
+|---|---|---|
+| run key, sent in `X-API-Key` for `config show` and `commands batch` | `keys/demo-api.key` | `DEMO_API_KEY_FILE` |
+| keys of the clients, a front or another tool | `keys/demo-front.key` | `DEMO_FRONT_KEY_FILE` |
+
+- A key in `DEMO_API_KEY`, a blank `*_FILE` variable and a file that is empty or open to
+  others stop the start, with an error that names the file or the variable.
+- The clients' file has a line per key: a name (`latarnik`, `hydrolog`), a space and 64
+  hexadecimal digits (`openssl rand -hex 32`); a client has two lines while its key
+  changes. With this file every request but `/health` needs `Authorization: Bearer
+  <key>`, each key has the limits for itself, and the commands that need the run key
+  answer `403 forbidden`, `public_read_only`.
+- A server with a GUI (`Page`) has no such file, since a browser sends no key. It
+  answers for the addresses of `[nogat] gui` too and leaves the limit of requests to the
+  page's own middleware.
+- Without it a client is its address, or the one `X-Forwarded-For` gives when a trusted
+  proxy sends it: `FORWARDED_ALLOW_IPS`, addresses or networks, `127.0.0.1` by default.
+- Without it the server also refuses what a page of another site can make a browser
+  send: another `Host` (`invalid_host`), a write from another site (`cross_site`), and a
+  body that is not `application/json` (`content_type`). Name in `hosts` the public name
+  of a proxy, a container's name, or this computer's address behind `--host 0.0.0.0`.
+
+The server keeps a provider's answer to a `network` command a day per options and asks
+the provider once for requests at one time, with and without the clients' file. A
+command with `rest_key=True` runs each time.
+
+A tool's own credentials are read the same way: `credential("demo", "PROVIDER_TOKEN")`
+reads `keys/demo-provider-token.key`, else the file `PROVIDER_TOKEN_FILE` names, and
+`Tool.credentials=("PROVIDER_TOKEN",)` lists it in `config show`, which gives each
+credential's `state`, `files`, `source` and whether the fixed file hides another
+(`hidden`), never its value. A name with the tool's prefix, `DEMO_STORE_KEY`, is
+`keys/demo-store.key`.
+
+A test's client asks for `http://localhost`, not Starlette's `http://testserver`:
+`TestClient(create_app(TOOL), base_url="http://localhost")`.
+A tool's tests keep the key files of the machine out as they do its settings: a fixture
+sets `XDG_CONFIG_HOME` (`LOCALAPPDATA` on Windows) to a directory of the test.
 
 ## A command another program took over
 
@@ -234,7 +288,7 @@ command with its options, and the program `<tool>-mcp` where the package install
 and `routes.json` (the server's app), `library.json` (the signatures of the
 package's `__all__` and of its `public_modules`), `config.json` (`config show` at its
 defaults, directories as
-`<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
+`<data_dir>` and `<state_dir>`, credentials with their files and without values) and `errors.json` (the
 error registry's codes). `calls.json` is absent unless the tool names the function
 that returns the calls of other tools it stores; a tool with a GUI names its apps for
 `routes.json`. It needs the `mcp` and `server` extras.
@@ -299,9 +353,11 @@ offline, under the tool's own fixtures, which isolate them from the machine's se
 
 Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
 `<TOOL>_LANG`, `<TOOL>_LOG_LEVEL`, `<TOOL>_DATA_DIR`, `<TOOL>_STATE_DIR`,
-`<TOOL>_REQUEST_LIMIT`, `<TOOL>_REQUEST_WINDOW` (each before `NOGAT_<KEY>`), and the
-server's key `<TOOL>_API_KEY` or `<TOOL>_API_KEY_FILE`. A tool lists them in its own
-README and `.env.example` (DEV-18.3).
+`<TOOL>_HOSTS`, `<TOOL>_REQUEST_LIMIT`, `<TOOL>_REQUEST_WINDOW`, `<TOOL>_JOB_LIMIT` (each
+before `NOGAT_<KEY>`), `<TOOL>_PORT`, `FORWARDED_ALLOW_IPS`, and `<TOOL>_API_KEY_FILE`
+and `<TOOL>_FRONT_KEY_FILE`, the files of the server's keys. `<TOOL>_API_KEY` and
+`<TOOL>_FRONT_KEY` would hold a key: a server or `config show` that finds one set stops.
+A tool lists the others in its own README and `.env.example` (DEV-18.3).
 
 ## Nogat's shared files
 

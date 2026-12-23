@@ -63,6 +63,7 @@ from szkarpawa.catalog.document import input_schema
 from szkarpawa.catalog.spec import API_BASE, TOOL_NAME_MAX_CHARS, Command
 from szkarpawa.schemas import error_registry, validator
 from szkarpawa.testing._installs import install_problems
+from szkarpawa.testing.interface import _isolated
 
 if TYPE_CHECKING:
     import mcp.types
@@ -219,9 +220,11 @@ def _openapi(tool: Tool) -> dict[str, Any]:
 
     from szkarpawa.server import create_app
 
-    app = create_app(tool, workers=1)
+    with _isolated(tool.name):  # without the key files of the machine
+        app = create_app(tool, workers=1)
     try:
-        answer = TestClient(app).get(f"{API_BASE}/openapi.json")
+        client = TestClient(app, base_url="http://localhost")
+        answer = client.get(f"{API_BASE}/openapi.json")
     finally:
         app.state.server.close()
     if answer.status_code != 200:

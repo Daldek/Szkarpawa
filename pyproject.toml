@@ -38,6 +38,9 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "platformdirs>=4.0",
+    # The layer of a tool's server and the reader of its key files; it imports the
+    # standard library only.
+    "tuga @ git+https://github.com/Daldek/Tuga.git",
 ]
 
 [project.optional-dependencies]
@@ -95,6 +98,8 @@ dev = [
     # The property tests that nogat_formulas.py generates from a formula's spec
     # (Nogat CMP-6.5, CMP-6.9), as in the tools.
     "hypothesis>=6.170.15",
+    # The conformance suite of a server (Nogat AGI-6.13).
+    "tuga[testing] @ git+https://github.com/Daldek/Tuga.git",
 ]
 
 [tool.ruff]

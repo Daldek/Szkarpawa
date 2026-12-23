@@ -812,6 +812,10 @@ class TestTool:
         with pytest.raises(ValueError):
             _tool(ref=ref)
 
+    def test_a_credential_is_named_not_the_variable_of_its_file(self):
+        with pytest.raises(ValueError, match="'CDSAPI_KEY', not 'CDSAPI_KEY_FILE'"):
+            _tool(credentials=("CDSAPI_KEY_FILE",))
+
     def test_the_groups_are_a_tuple(self):
         with pytest.raises(ValueError):
             _tool(groups=["tests.toy.files"])
