@@ -402,10 +402,15 @@ def _run_server(
         raise UsageError(
             f"Unrecognized arguments: {' '.join(extras)}", prog=parser.prog
         )
-    from szkarpawa._settings import credential_source, server_credentials
+    from szkarpawa._settings import (
+        credential_source,
+        server_credentials,
+        server_port,
+    )
     from szkarpawa.server import loopback, serve, url_of
 
-    host, port = str(namespace.host), int(namespace.port)
+    host = str(namespace.host)
+    port = server_port(tool) if namespace.port is None else int(namespace.port)
     warnings: list[tuple[str, str]] = []
     front = server_credentials(tool.name)[0]
     if not loopback(host) and credential_source(tool.name, front).source is None:

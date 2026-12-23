@@ -129,6 +129,10 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "Port TCP, od 0 (dowolny wolny) do 65535; domyślnie {port}.",
         "TCP port, 0 (any free one) to 65535; {port} by default.",
     ),
+    "server_port_none": (
+        "Port TCP, od 0 (dowolny wolny) do 65535; bez wartości domyślnej.",
+        "TCP port, 0 (any free one) to 65535; there is no default.",
+    ),
     "root_footer": (
         "Opcje komendy: {tool} <grupa> <komenda> --help; "
         "lista komend: {tool} commands list.",

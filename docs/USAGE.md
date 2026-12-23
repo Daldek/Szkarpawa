@@ -39,8 +39,13 @@ TOOL = Tool(
     summary="A demo tool: the mean of a series.",
     summary_pl="Narzędzie pokazowe: średnia szeregu.",
     groups=("demo.series",),
+    port=8079,
 )
 ```
+
+`port` is the default port of the tool's own server, the one Nogat's registry gives it
+(HUB-2.10). A tool that declares none has no default: `demo server` and `serve` then
+need a port, from `--port` or a setting, and never take another tool's.
 
 A group is a module that exports `COMMANDS`; each command names the function that
 runs it, a keyword-only function of its options:
@@ -141,7 +146,7 @@ What every server of the ecosystem shares comes from
 
 | Setting of `demo` | Default | What it is |
 |---|---|---|
-| `port` | 8070 | the port; only `DEMO_PORT` and `[demo]` give it, never a shared key |
+| `port` | 8079, its `Tool.port` | the port; only `DEMO_PORT` and `[demo]` give it, never a shared key |
 | `hosts` | none | names and addresses the server answers for beside `localhost`, the loopback addresses and `--host`: a list in `nogat.toml`, `,` between them in `DEMO_HOSTS` |
 | `request_limit`, `request_window` | 300 in 60 s | requests of one client; `429 rate_limited` above |
 | `job_limit` | 2 | active jobs of one client |

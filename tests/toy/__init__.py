@@ -70,6 +70,7 @@ TOOL = Tool(
     ),
     removed_in="2.0.0",
     credentials=("TOY_ADMIN_KEY", "PROVIDER_TOKEN"),
+    port=8079,
     guide=GUIDE,
     renderers={"toy-calc-add/1": _render_add},
     mcp_instructions="The toy tool computes nothing real; its provider is offline.",

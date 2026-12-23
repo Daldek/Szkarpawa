@@ -444,7 +444,7 @@ def serve(
         ``hosts`` names.
     port : int, optional
         TCP port (``0`` takes a free one; the record ``start`` names it); ``None``
-        (default) takes the setting ``port``.
+        (default) takes the setting ``port``, whose default the tool declares.
     open_browser : bool, optional
         Open the address in the default browser once the server listens.
     make_app : callable, optional
@@ -469,11 +469,13 @@ def serve(
     ConflictError
         If the port is in use (``details.reason`` ``port_in_use``).
     InvalidParameterError
-        If ``host`` cannot be resolved (``details.reason`` ``invalid_host``).
+        If ``host`` cannot be resolved (``details.reason`` ``invalid_host``), or
+        ``port`` is ``None`` and neither a setting nor the tool gives one
+        (``no_default_port``).
     SzkarpawaError
         As :func:`create_app` raises it.
     """
-    from szkarpawa._settings import resolve_setting
+    from szkarpawa._settings import resolve_setting, server_port
 
     require_server_extra(extra, hint)
     from szkarpawa.nogat_logging import ServerLog
@@ -483,7 +485,7 @@ def serve(
     log = ServerLog(tool.name, tool.version, state_dir / tool.name / "logs")
 
     if port is None:
-        port = int(resolve_setting("port", tool=tool.name).value)
+        port = server_port(tool)
     listener = bind(host, port)
     url = url_of(host, listener.getsockname()[1])
 

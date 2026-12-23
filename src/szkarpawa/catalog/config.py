@@ -145,7 +145,7 @@ def config_show() -> ConfigShow:
         raise RuntimeError("config show runs as a command of a tool")
     path = config_path()
     return ConfigShow(
-        settings=[resolve_setting(key, tool=tool.name).to_dict() for key in KEYS],
+        settings=[resolve_setting(key, tool=tool).to_dict() for key in KEYS],
         config_file={"path": str(path), "exists": path.is_file()},
         credentials=credentials(
             tool.name, (*server_credentials(tool.name), *tool.credentials)

@@ -53,7 +53,7 @@ class TestPrecedence:
         assert DEFAULTS == {
             "lang": "pl",
             "log_level": "warning",
-            "port": "8070",
+            "port": "",
             "hosts": "",
             "request_limit": "300",
             "request_window": "60",

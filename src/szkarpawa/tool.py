@@ -162,6 +162,10 @@ class Tool:
         The tool's credentials beside its server's keys, by name (``"CDSAPI_KEY"``,
         never the variable ``CDSAPI_KEY_FILE``): :func:`~szkarpawa.credential` reads
         each from its key file and ``config show`` reports where it comes from.
+    port : int or None, optional
+        The default port of the tool's server, the one Nogat's registry gives it
+        (HUB-2.10): the default of its setting ``port``. A tool without one has no
+        default: ``<tool> server`` then needs ``--port`` or the setting.
     guide : Guide or None, optional
         The templates and texts of the agent guides (``commands guide``).
     renderers : Mapping of str to Renderer, optional
@@ -189,8 +193,9 @@ class Tool:
     Raises
     ------
     ValueError
-        If ``name`` is not a tool's name, ``ref`` is not ``"<module>:<attribute>"`` or
-        an entry of ``credentials`` names a file's variable.
+        If ``name`` is not a tool's name, ``ref`` is not ``"<module>:<attribute>"``, an
+        entry of ``credentials`` names a file's variable or ``port`` is no whole number
+        from 1 to 65535.
 
     Examples
     --------
@@ -218,6 +223,7 @@ class Tool:
     served_lines: AttributionLike | None = None
     removed_in: str | None = None
     credentials: tuple[str, ...] = ()
+    port: int | None = None
     guide: Guide | None = None
     renderers: Mapping[str, Renderer] = field(default_factory=dict)
     interval_estimates: tuple[str, ...] = ()
@@ -242,6 +248,12 @@ class Tool:
                     f"Tool credentials name the credential, not the variable of its "
                     f"file: {credential.removesuffix('_FILE')!r}, not {credential!r}"
                 )
+        if self.port is not None and (
+            type(self.port) is not int or not 1 <= self.port <= 65_535
+        ):
+            raise ValueError(
+                f"Tool port {self.port!r} must be a whole number from 1 to 65535"
+            )
 
     # --- names --------------------------------------------------------------------
 
