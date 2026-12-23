@@ -856,7 +856,7 @@
         },
         {
           "name": "require_server_extra",
-          "signature": "(extra: str = 'server', hint: str = 'pip install \"szkarpawa[server]\"') -> None"
+          "signature": "(extra: str = 'server', hint: str | None = None) -> None"
         },
         {
           "name": "rest_problem",
@@ -864,7 +864,7 @@
         },
         {
           "name": "serve",
-          "signature": "(tool: 'Tool', *, host: 'str' = '127.0.0.1', port: 'int' = 8070, open_browser: 'bool' = False, make_app: 'Callable[[ServerLog, Path], Starlette] | None' = None, warnings: 'Sequence[tuple[str, str]]' = (), extra: 'str' = 'server', hint: 'str' = 'pip install \"szkarpawa[server]\"') -> 'dict[str, Any]'"
+          "signature": "(tool: 'Tool', *, host: 'str' = '127.0.0.1', port: 'int' = 8070, open_browser: 'bool' = False, make_app: 'Callable[[ServerLog, Path], Starlette] | None' = None, warnings: 'Sequence[tuple[str, str]]' = (), extra: 'str' = 'server', hint: 'str | None' = None) -> 'dict[str, Any]'"
         },
         {
           "name": "url_of",

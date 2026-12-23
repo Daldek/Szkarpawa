@@ -23,7 +23,13 @@ from szkarpawa.exceptions import (  # noqa: E402
     MissingDependencyError,
 )
 from szkarpawa.schemas import validator  # noqa: E402
-from szkarpawa.server import create_app, loopback, serve, url_of  # noqa: E402
+from szkarpawa.server import (  # noqa: E402
+    INSTALL_HINT,
+    create_app,
+    loopback,
+    serve,
+    url_of,
+)
 from tests.integration.server._started import (  # noqa: E402
     Started,
     free_port,
@@ -188,7 +194,7 @@ def test_without_the_extra_the_server_says_how_to_install_it(monkeypatch, module
     ):
         with pytest.raises(MissingDependencyError) as raised:
             start()
-        assert raised.value.hint == 'pip install "szkarpawa[server]"'
+        assert raised.value.hint == INSTALL_HINT
         assert raised.value.details == {"extra": "server", "module": module}
 
 

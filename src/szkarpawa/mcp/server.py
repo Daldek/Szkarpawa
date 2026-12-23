@@ -44,6 +44,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, NoReturn
 
+from szkarpawa._install import install_command
 from szkarpawa.exceptions import (
     InvalidParameterError,
     MissingDependencyError,
@@ -73,7 +74,7 @@ __all__ = [
 
 SDK_REQUIREMENT: Final = "mcp>=2.3,<3"
 """Requirement on the SDK; the ``mcp`` extra of Szkarpawa says the same."""
-INSTALL_HINT: Final = 'pip install "szkarpawa[mcp]"'
+INSTALL_HINT: Final = install_command("mcp")
 """Command that installs the SDK, as shown in the ``missing_dependency`` error."""
 EXIT_INTERRUPTED: Final = 130
 """Exit status of :func:`main` after Ctrl-C (128 + SIGINT)."""

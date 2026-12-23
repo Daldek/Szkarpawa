@@ -11,6 +11,7 @@ import copy
 import dataclasses
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -27,6 +28,24 @@ from tests.toy.__main__ import run  # noqa: E402
 SCRIPT = "tests.toy.__main__:run"
 
 
+TOY_INSTALL = "uv add 'toy @ git+https://github.com/Daldek/Toy.git@v1.2.3'\n"
+"""How the documents of the toy's repository install it."""
+
+
+def _repository(root: Path, **files: str) -> Path:
+    """Write the toy's repository, or one with other ``files`` (``a__b`` is a/b)."""
+    texts = {
+        "README.md": TOY_INSTALL,
+        "docs/USAGE.md": TOY_INSTALL,
+        "pyproject.toml": '[project]\nname = "toy"\n',
+    }
+    texts |= {name.replace("__", "/", 1): text for name, text in files.items()}
+    for name, text in texts.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
 class TestToy(ToolContract):
     tool = TOOL
     script = SCRIPT
@@ -37,6 +56,13 @@ from tests.toy.samples import sample_values
 values: list[float] = sample_values()
 mean: str = run_command("calc mean", values=values).to_json()
 """
+
+
+@pytest.fixture(autouse=True)
+def _toy_repository(tmp_path_factory, monkeypatch):
+    """Give the toy, which has no repository of its own, one with its documents."""
+    root = _repository(tmp_path_factory.mktemp("toy"))
+    monkeypatch.setattr(TestToy, "root", root, raising=False)
 
 
 # --- command lines that break the contract of an error --------------------------------
@@ -164,11 +190,24 @@ class TestMcpFaults:
         with pytest.raises(AssertionError, match=f"{length} characters"):
             TestToy().test_mcp_instructions_are_within_the_budget()
 
-    def test_a_slow_start_is_named(self, monkeypatch):
-        _served(monkeypatch, start_s=5.0)
+    @staticmethod
+    def _started(monkeypatch, *seconds: float) -> None:
+        """Make the first start and those after it take ``seconds``."""
+        session = contract._session(TOOL, SCRIPT)
+        first, *later = [dataclasses.replace(session, start_s=s) for s in seconds]
+        monkeypatch.setattr(contract, "_session", lambda tool, script: first)
+        monkeypatch.setattr(contract, "_start", lambda tool, script: later.pop(0))
 
-        with pytest.raises(AssertionError, match=r"took 5\.0 s"):
+    def test_a_start_slow_every_time_is_named(self, monkeypatch):
+        self._started(monkeypatch, 9.0, 6.0, 7.0)
+
+        with pytest.raises(AssertionError, match=r"took 6\.0 s"):
             TestToy().test_mcp_starts_in_time()
+
+    def test_a_start_slow_once_passes(self, monkeypatch):
+        self._started(monkeypatch, 9.0, 2.0)
+
+        TestToy().test_mcp_starts_in_time()
 
 
 # --- an OpenAPI document that is not its catalog --------------------------------------
@@ -305,3 +344,85 @@ class TestLibraryFaults:
 
         with pytest.raises(AssertionError, match="does not read the types"):
             Untyped().test_consumer_passes_mypy_strict(work)
+
+
+# --- install commands that install another program ------------------------------------
+
+
+GIT = "git+https://github.com/Daldek"
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+
+class TestInstallFaults:
+    def _problems(self, root: Path, version: str = "1.2.3") -> str:
+        class Installed(ToolContract):
+            pass
+
+        Installed.tool = dataclasses.replace(TOOL, version=version)
+        Installed.root = root
+        with pytest.raises(AssertionError) as caught:
+            Installed().test_install_commands_are_exact(None)  # type: ignore[arg-type]
+        return str(caught.value)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "hint = \"pip install 'statystyk[mcp]'\"",
+            "uv tool install --python 3.12 koga",
+            '["--from", "koga[mcp]", "koga"]',
+            'hint = (\n    "uv add "\n    "koga"\n)',
+            f"uv tool install {GIT}/Koga",
+            f'pip install "koga @ {GIT}/Koga.git@develop"',
+        ],
+    )
+    def test_an_inexact_command_is_named_with_its_file(self, tmp_path, text):
+        root = _repository(tmp_path, src__hints_py=text)
+        (root / "src/hints_py").rename(root / "src/hints.py")
+
+        assert "src/hints.py: " in self._problems(root)
+
+    def test_the_tag_of_an_earlier_release_is_named(self, tmp_path):
+        root = _repository(tmp_path)
+
+        found = self._problems(root, version="1.3.0")
+
+        assert "README.md: installs Toy at v1.2.3, not at v1.3.0" in found
+        assert "docs/USAGE.md: installs Toy at v1.2.3" in found
+
+    def test_a_development_version_is_installed_from_a_commit(self, tmp_path):
+        root = _repository(tmp_path)
+        readme = TOY_INSTALL.replace("v1.2.3", COMMIT)
+        (root / "README.md").write_text(readme, encoding="utf-8")
+
+        found = self._problems(root, version="1.3.0.dev0")
+
+        assert "docs/USAGE.md: installs Toy at v1.2.3, not at a commit" in found
+        assert "README.md: " not in found
+
+    def test_a_document_without_a_command_is_named(self, tmp_path):
+        root = _repository(tmp_path)
+        (root / "README.md").write_text("Toy\n", encoding="utf-8")
+
+        assert "README.md: no command that installs Toy" in self._problems(root)
+
+    @pytest.mark.parametrize("table", ["dependencies", "extra"])
+    def test_a_requirement_without_an_address_is_named(self, tmp_path, table):
+        listed = '["numpy", "szkarpawa[mcp]>=0.6"]'
+        text = f'[project]\nname = "toy"\ndependencies = {listed}\n'
+        if table == "extra":
+            text = f"[project]\n[project.optional-dependencies]\nmcp = {listed}\n"
+        root = _repository(tmp_path)
+        (root / "pyproject.toml").write_text(text, encoding="utf-8")
+
+        assert "pyproject.toml: szkarpawa[mcp]>=0.6" in self._problems(root)
+
+    def test_history_and_placeholders_are_left_alone(self, tmp_path):
+        root = _repository(tmp_path)
+        for name in ("CHANGELOG.md", "docs/decisions/001-cut.md"):
+            (root / name).parent.mkdir(exist_ok=True)
+            (root / name).write_text("pip install koga", encoding="utf-8")
+        text = f"{TOY_INSTALL}uv add 'toy @ {GIT}/Toy.git@v<version>'\n"
+        (root / "docs/USAGE.md").write_text(text, encoding="utf-8")
+
+        TestToy.root = root
+        TestToy().test_install_commands_are_exact(None)  # type: ignore[arg-type]
