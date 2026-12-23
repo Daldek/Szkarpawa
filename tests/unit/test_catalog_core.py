@@ -2060,7 +2060,7 @@ class TestEnvelope:
             "schema": "toy-demo-run/1",
             "value": None,
             "pair": [1, 2],
-            "path": str(Path("/x/y")),
+            "path": "/x/y",
         }
         assert "\n" not in text
         pretty = TOOL.run_command(command, {"distance_km": 1}).to_json(indent=2)
