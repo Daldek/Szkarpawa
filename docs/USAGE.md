@@ -6,7 +6,7 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa@v0.4.0"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.6.0"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the
@@ -280,11 +280,17 @@ pytest then runs, with a case per command:
   resolved, and its operations and options are the catalog's;
 - the library (AGI-7.1): every name of `__all__` and of the public modules imports,
   `import <package>` loads neither them nor a heavy library, and a consumer passes
-  `mypy --strict`.
+  `mypy --strict`;
+- the install commands (REL-5.1) of the sources, documents, guides, `interface/` and
+  metadata: each gives the Git address with a tag or a commit, and those of the tool
+  itself the version that runs (a development version, which has no tag, a commit), so a
+  release raises them with `__version__`; `README.md` and `docs/USAGE.md` have one. The
+  CHANGELOG and the decision records are not read.
 
 The suite calls the console script `<tool>` that the package installs. A tool whose
 library others import adds `consumer`, the source of a module that uses those names as
-they do; the functions of AGI-2.1 are always checked. It needs the extras `mcp` and
+they do; the functions of AGI-2.1 are always checked. The repository is the root pytest
+finds, or the path in `root`. The suite needs the extras `mcp` and
 `server` and, among the tool's development dependencies, `pytest`, `mypy`,
 `jsonschema` and `openapi-spec-validator`; the tests run from the repository's root,
 offline, under the tool's own fixtures, which isolate them from the machine's settings.

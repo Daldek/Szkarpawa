@@ -141,8 +141,8 @@ def web(tmp_path):
     """The page's files: its start page and its stylesheet."""
     directory = tmp_path / "web"
     (directory / "css").mkdir(parents=True)
-    (directory / "index.html").write_text(PAGE, encoding="utf-8")
-    (directory / "css" / "app.css").write_text(STYLE, encoding="utf-8")
+    (directory / "index.html").write_text(PAGE, encoding="utf-8", newline="\n")
+    (directory / "css" / "app.css").write_text(STYLE, encoding="utf-8", newline="\n")
     return directory
 
 

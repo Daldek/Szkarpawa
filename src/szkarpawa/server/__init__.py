@@ -47,6 +47,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
+from szkarpawa._install import install_command
 from szkarpawa.exceptions import (
     ConflictError,
     InvalidParameterError,
@@ -88,7 +89,7 @@ DEFAULT_PORT: Final = 8070
 """The port of a tool's server by default, its API and its GUI."""
 REQUIREMENTS: Final = ("starlette>=1.10,<2", "uvicorn>=0.54,<1")
 """Requirements of the extra ``server``; ``pyproject.toml`` says the same."""
-INSTALL_HINT: Final = 'pip install "szkarpawa[server]"'
+INSTALL_HINT: Final = install_command("server")
 """Command that installs the extra, as shown in the ``missing_dependency`` error."""
 _HOOKS: Final[dict[str, tuple[str, str]]] = {
     "Page": ("szkarpawa.server._app", "Page"),
@@ -124,7 +125,7 @@ def __getattr__(name: str) -> Any:
     return value
 
 
-def require_server_extra(extra: str = "server", hint: str = INSTALL_HINT) -> None:
+def require_server_extra(extra: str = "server", hint: str | None = None) -> None:
     """Raise :class:`MissingDependencyError` unless Starlette and uvicorn import.
 
     Parameters
@@ -132,7 +133,7 @@ def require_server_extra(extra: str = "server", hint: str = INSTALL_HINT) -> Non
     extra : str, optional
         The extra named in the error (a tool's own, such as ``gui``).
     hint : str, optional
-        The command that installs it.
+        The command that installs it; :data:`INSTALL_HINT` by default.
 
     Raises
     ------
@@ -146,7 +147,7 @@ def require_server_extra(extra: str = "server", hint: str = INSTALL_HINT) -> Non
             raise MissingDependencyError(
                 f"The server needs the '{extra}' extra ({', '.join(REQUIREMENTS)}): "
                 f"cannot import {module!r} ({exc})",
-                hint=hint,
+                hint=INSTALL_HINT if hint is None else hint,
                 details={"extra": extra, "module": module},
             ) from exc
 
@@ -364,7 +365,7 @@ def serve(
     make_app: Callable[[ServerLog, Path], Starlette] | None = None,
     warnings: Sequence[tuple[str, str]] = (),
     extra: str = "server",
-    hint: str = INSTALL_HINT,
+    hint: str | None = None,
 ) -> dict[str, Any]:
     """Serve a tool's catalog until Ctrl+C or ``SIGTERM``.
 

@@ -57,7 +57,8 @@ That of a failed run is ``{"error": {"code", "details"}}``. The tool's version, 
 ``inputs``, the providers' lines (``attribution``, ``terms_notice``) and every text
 meant for a person are left out; a nested envelope or error document (a batch's
 results) takes the same form; the path of the case's working directory is written
-``$CASE``. The SHA-256 is that of the canonical JSON: keys sorted, no blanks, UTF-8.
+``$CASE``, with ``/`` between the parts of the path on every platform. The SHA-256 is
+that of the canonical JSON: keys sorted, no blanks, UTF-8.
 
 The framework's own commands (``config show``, ``commands *``), which describe the
 catalog rather than compute, and the commands that use the network are left out by
@@ -260,9 +261,15 @@ def digest(value: Any) -> str:
 
 
 def _replaced(value: Any, directory: str) -> Any:
-    """Return ``value`` with ``directory`` written :data:`CASE_DIRECTORY` in strings."""
+    """Return ``value`` with ``directory`` written :data:`CASE_DIRECTORY` in strings.
+
+    A string that names the directory gets ``/`` between the parts of its paths on
+    every platform, so a corpus recorded on one holds on another.
+    """
     if isinstance(value, str):
-        return value.replace(directory, CASE_DIRECTORY)
+        if directory not in value:
+            return value
+        return value.replace(directory, CASE_DIRECTORY).replace(os.sep, "/")
     if isinstance(value, Mapping):
         return {key: _replaced(item, directory) for key, item in value.items()}
     if isinstance(value, list):

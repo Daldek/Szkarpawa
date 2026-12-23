@@ -27,7 +27,10 @@ It checks the tool as it is installed and served, never its declaration alone:
 * the library (AGI-7.1): every name of ``__all__``, of the top level and of each
   module of :attr:`Tool.public_modules`, imports; importing the top level loads no such
   module and no heavy library (AGI-7.3); a consumer passes ``mypy --strict`` and a
-  wrong use of the library does not.
+  wrong use of the library does not;
+* the install commands (REL-5.1) of the sources, the documents, the guides and the
+  metadata: each names a Git address with a tag or a commit, and the tool's own the
+  version that runs.
 
 The suite needs the extras ``mcp`` and ``server`` and, of the tool's development
 dependencies, ``pytest``, ``mypy``, ``jsonschema`` and ``openapi-spec-validator``. It
@@ -59,6 +62,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final
 from szkarpawa.catalog.document import input_schema
 from szkarpawa.catalog.spec import API_BASE, TOOL_NAME_MAX_CHARS, Command
 from szkarpawa.schemas import error_registry, validator
+from szkarpawa.testing._installs import install_problems
 
 if TYPE_CHECKING:
     import mcp.types
@@ -163,9 +167,8 @@ def _run(script: str, arguments: list[str]) -> _Ended:
     return _Ended(status, stdout.getvalue(), stderr.getvalue())
 
 
-@functools.cache
-def _session(tool: Tool, script: str) -> _Session:
-    """Start ``<tool> mcp`` once and return what the checks need of it."""
+def _start(tool: Tool, script: str) -> _Session:
+    """Start ``<tool> mcp`` and return what the checks need of it."""
     import anyio
     from mcp import Client
     from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -203,6 +206,10 @@ def _session(tool: Tool, script: str) -> _Session:
                 f"`{tool.name} mcp` did not serve a client; its standard error ends "
                 f"with: {log.read()[-2_000:]}"
             ) from error
+
+
+_session = functools.cache(_start)
+"""The one start that every check but that of its time reads."""
 
 
 @functools.cache
@@ -338,9 +345,8 @@ def _mcp_tool_problems(
     if not re.fullmatch(pattern, served.name) or len(served.name) > TOOL_NAME_MAX_CHARS:
         yield f"the name {served.name!r} is not AGI-5.2's"
     description = served.description or ""
-    for text in (command.summary, command.description, *command.rules):
-        if text not in description:
-            yield f"the description lacks the catalog's {text!r}"
+    if description != command.mcp_description:
+        yield f"the description is not the catalog's: {description!r}"
     if len(description) > DESCRIPTION_MAX_CHARS:
         yield f"the description has {len(description)} characters"
     hints = served.annotations
@@ -530,6 +536,9 @@ class ToolContract:
     script : str or None
         The function of the tool's command line, ``"<module>:<function>"``. ``None``
         (the default) is that of the console script ``<tool>`` its package installs.
+    root : Path or None
+        The repository whose install commands are read; ``None`` (the default) is the
+        root directory that pytest finds.
 
     Examples
     --------
@@ -547,6 +556,7 @@ class ToolContract:
     tool: ClassVar[Tool]
     consumer: ClassVar[str] = ""
     script: ClassVar[str | None] = None
+    root: ClassVar[Path | None] = None
 
     def pytest_generate_tests(self, metafunc: pytest.Metafunc) -> None:
         """Give each test about a command or a module its cases."""
@@ -610,10 +620,19 @@ class ToolContract:
     # --- the MCP server -----------------------------------------------------------
 
     def test_mcp_starts_in_time(self) -> None:
-        """AGI-5.11: the start and the first ``tools/list``."""
-        elapsed = _session(self.tool, self._script()).start_s
-        if elapsed >= START_MAX_S:
-            raise AssertionError(f"start and tools/list took {elapsed:.1f} s")
+        """AGI-5.11: the start and the first ``tools/list``.
+
+        A slow start is measured again, up to twice, and the fastest counts: a machine
+        busy with something else slows one start, a heavy import each of them.
+        """
+        script = self._script()
+        fastest = _session(self.tool, script).start_s
+        for _ in range(2):
+            if fastest < START_MAX_S:
+                return
+            fastest = min(fastest, _start(self.tool, script).start_s)
+        if fastest >= START_MAX_S:
+            raise AssertionError(f"start and tools/list took {fastest:.1f} s")
 
     def test_mcp_lists_the_agent_tools_of_the_catalog(self) -> None:
         """AGI-5.2: one tool per command, in the order of the catalog."""
@@ -730,3 +749,11 @@ class ToolContract:
         _require("mypy --strict", [line for lines in errors.values() for line in lines])
         if len(misuse) != 1:
             raise AssertionError(f"mypy does not read the types of {package}: {misuse}")
+
+    # --- the repository -----------------------------------------------------------
+
+    def test_install_commands_are_exact(self, pytestconfig: pytest.Config) -> None:
+        """REL-5.1: a Git address with a tag or a commit, the tool's of this version."""
+        root = self.root or pytestconfig.rootpath
+        tool = self.tool
+        _require("installs", install_problems(root, tool.title, tool.version))

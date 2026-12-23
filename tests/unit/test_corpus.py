@@ -111,6 +111,24 @@ def test_written_files_are_relative_to_the_case(tmp_path):
     assert not (Path.cwd() / "out.txt").exists()
 
 
+def test_a_path_in_the_case_is_the_same_on_a_platform_with_another_separator(
+    monkeypatch,
+):
+    """Windows gives backslashes; the corpus of Linux has ``$CASE/out/a.txt``."""
+    monkeypatch.setattr(corpus.os, "sep", "\\")
+    form = {
+        "files": [{"path": r"C:\case\out\a.txt"}],
+        "message": r"No C:\case\b.csv",
+        "pattern": r"\d+",
+    }
+
+    assert corpus._replaced(form, r"C:\case") == {
+        "files": [{"path": "$CASE/out/a.txt"}],
+        "message": "No $CASE/b.csv",
+        "pattern": r"\d+",
+    }
+
+
 def test_a_case_reads_the_files_beside_its_corpus(tmp_path):
     files = corpus.corpus_path(tmp_path, "files read").with_suffix("")
     files.mkdir(parents=True)

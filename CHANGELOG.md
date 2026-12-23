@@ -14,7 +14,9 @@ All notable changes to Szkarpawa. The format follows
   against the catalog through an SDK client (AGI-5.13), the whole `openapi.json` and its
   operations and options (AGI-6.6), and the library: every public name imports and a
   consumer passes `mypy --strict` (AGI-7.1). It needs `openapi-spec-validator` among the
-  tool's development dependencies.
+  tool's development dependencies. The install commands of the tool's repository are
+  read too: each names a Git address with a tag or a commit, and the tool's own the
+  version that runs (REL-5.1).
 - The modules Szkarpawa names public beside `szkarpawa.__all__` (Nogat AGI-7.1, ECO-126):
   `szkarpawa.cli`, `.guide`, `.mcp`, `.nogat_formulas`, `.nogat_logging`, `.schemas`,
   `.server` and `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface`.
@@ -30,11 +32,20 @@ All notable changes to Szkarpawa. The format follows
 
 ### Changed
 
+- The hints of the missing extras `mcp` and `server` give the Git address of Szkarpawa with
+  the tag of the version that runs (Nogat REL-5.1), not a bare name, which PyPI does not
+  have. `require_server_extra` and `serve` take `hint=None`, the default.
+- `Command` counts the blank lines between the summary, description and rules in the 600
+  characters of an MCP tool's description, as DOC-1.7 does; a text of 601 to 604 characters
+  no longer passes. `Command.mcp_description` is that text.
 - A page of `commands schema` (every interface) ends before 20,000 characters, the
   default page of Nogat DOC-1.7, with one command at least: five commands took up to
   47,000. `limit` stays the most commands of a page and `page.next_cursor` gives the
   rest. Its `computation_version` is 2.
 - `Tool.parse_command` also takes the words of a line.
+- The reference corpus writes a path in the directory of its case with `/` on every
+  platform, so a corpus recorded on Linux or macOS holds on Windows. No recorded case
+  changes.
 - Nogat's files are copied again from standard 1.12: `error_registry.json` (the
   meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
   `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
