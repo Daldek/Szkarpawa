@@ -38,6 +38,9 @@ All notable changes to Szkarpawa. The format follows
   `public_read_only`, as a route and as a job.
 - The settings `port`, `hosts` and `job_limit`, in `config show` too. `<tool> server` and
   `serve` take the setting `port` where none is given.
+- `Tool.port`: the default port of the tool's server, the one Nogat's registry gives it
+  (HUB-2.10). `resolve_setting` takes the `Tool` as well as its name, which the default of
+  `port` needs.
 - `credential(tool, name)`: a tool's credential from its key file, the fixed
   `keys/<tool>-<name>.key` first, then the file `<NAME>_FILE` names (Nogat DEV-13.1).
 - OpenAPI names the clients' key (`ClientKey`, HTTP `bearer`, optional for every
@@ -62,6 +65,11 @@ All notable changes to Szkarpawa. The format follows
   | A refusal of the layer (a key, a host, a site, a body's type, the request limit) has the fields of RFC 9457, `code`, `hint` and `details`, without `message`, `schema` and `exit_code`; OpenAPI no longer requires `message` | read `detail` |
   | A refusal for the run key or the job limit is in the language of `Accept-Language` | read `code` and `details.reason` |
 
+- **No server has the default port 8070 any more**: each tool declares its own
+  (`Tool.port`). To do: a tool on Szkarpawa names its port; an operator who relied on 8070
+  opens the tool's new address, or sets `<TOOL>_PORT` or `port` in `[<tool>]`. A tool that
+  declares none does not start without `--port` or the setting (`validation_error`,
+  `no_default_port`), and its `config show` has an empty `port`.
 - `api` of `nogat-server/1` is `{"1": "../v1"}`, relative to the document as its other
   addresses, so that it holds behind a prefix: resolve it against the document's address.
 - **`config show`** (computation version 2) lists a credential once, by its name, with

@@ -963,15 +963,15 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     -------
     CatalogParser
         Parser of ``--host`` (``szkarpawa.server.DEFAULT_HOST``), ``--port`` (the
-        setting ``port``) and ``-h``. Like ``<tool> mcp`` it has no ``--lang``: the
-        server's documents are English and its problem titles follow
-        ``Accept-Language``, so the option is refused when the server starts
-        (:mod:`szkarpawa.cli.main`); it still selects the language of this help.
+        setting ``port``, ``None`` where the tool has none) and ``-h``. Like ``<tool>
+        mcp`` it has no ``--lang``: the server's documents are English and its problem
+        titles follow ``Accept-Language``, so the option is refused when the server
+        starts (:mod:`szkarpawa.cli.main`); it still selects the language of this help.
     """
     from szkarpawa._settings import resolve_setting, server_credentials
     from szkarpawa.server import DEFAULT_HOST
 
-    port = int(resolve_setting("port", tool=tool.name).value)
+    port = resolve_setting("port", tool=tool).value
     variable = f"{server_credentials(tool.name)[1]}_FILE"
     parser = _help_parser(
         f"{tool.name} server",
@@ -990,7 +990,7 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     group.add_argument(
         "--port",
         type=_port,
-        default=port,
-        help=text("server_port", lang, port=port),
+        default=int(port) if port else None,
+        help=text("server_port" if port else "server_port_none", lang, port=port),
     )
     return parser

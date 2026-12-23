@@ -13,7 +13,8 @@ its logs to ``<state_dir>/<tool>/logs``, Nogat DEV-12.6), and those of the tool'
 server: ``port``, ``hosts`` (the names it answers for beside this computer's own),
 ``request_limit`` in ``request_window`` seconds and ``job_limit`` (the requests and the
 active jobs of one client, AGI-6.9, AGI-6.10). ``port`` is the tool's own: no shared
-``NOGAT_PORT`` or ``[nogat] port`` gives it.
+``NOGAT_PORT`` or ``[nogat] port`` gives it, and its default is the one the tool
+declares (``Tool.port``); a tool that declares none has none (:func:`server_port`).
 
 Credentials come from files only (DEV-13.1, DEV-18.4), read with Tuga: first the fixed
 file ``<config>/nogat/keys/<tool>-<name>.key``, then the file that the variable
@@ -36,10 +37,12 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import platformdirs
 
-from szkarpawa.exceptions import ErrorCode, SzkarpawaError
+from szkarpawa.exceptions import ErrorCode, InvalidParameterError, SzkarpawaError
 
 if TYPE_CHECKING:
     from tuga import CredentialSource
+
+    from szkarpawa.tool import Tool
 
 __all__ = [
     "DEFAULTS",
@@ -57,6 +60,7 @@ __all__ = [
     "operator_table",
     "resolve_setting",
     "server_credentials",
+    "server_port",
     "tuga_errors",
 ]
 
@@ -75,14 +79,14 @@ KEYS: Final = (
 DEFAULTS: Final[Mapping[str, str]] = {
     "lang": "pl",
     "log_level": "warning",
-    "port": "8070",
+    "port": "",
     "hosts": "",
     "request_limit": "300",
     "request_window": "60",
     "job_limit": "2",
 }
 """Built-in default of each setting but the directories (:func:`default_data_dir`,
-:func:`default_state_dir`)."""
+:func:`default_state_dir`) and the ``port`` of a tool that declares one."""
 _PATHS: Final = frozenset({"data_dir", "state_dir"})
 """The settings that are directories: ``~`` expanded, case kept."""
 _COUNTS: Final[Mapping[str, int]] = {
@@ -229,7 +233,7 @@ def _count(raw: object, maximum: int) -> str | None:
 def resolve_setting(
     key: str,
     *,
-    tool: str,
+    tool: str | Tool,
     explicit: str | None = None,
     environ: Mapping[str, str] | None = None,
     file_data: Mapping[str, Any] | None = None,
@@ -240,9 +244,10 @@ def resolve_setting(
     ----------
     key : str
         One of :data:`KEYS`.
-    tool : str
-        Name of the tool: ``<TOOL>_<KEY>`` and ``[<tool>]`` come before the shared
-        ``NOGAT_<KEY>`` and ``[nogat]``.
+    tool : str or Tool
+        The tool or its name: ``<TOOL>_<KEY>`` and ``[<tool>]`` come before the shared
+        ``NOGAT_<KEY>`` and ``[nogat]``. The default of ``port`` is the one the tool
+        declares, so it needs the tool: a name alone has the default ``""``, none.
     explicit : str, optional
         The value of the command-line option, already validated by the caller.
     environ : Mapping, optional
@@ -266,13 +271,14 @@ def resolve_setting(
         raise KeyError(key)
     if explicit is not None:
         return Setting(key, explicit, "option", f"--{key.replace('_', '-')}")
+    name = tool if isinstance(tool, str) else tool.name
     source = os.environ if environ is None else environ
-    sections = (tool,) if key in _OWN else (tool, "nogat")
+    sections = (name,) if key in _OWN else (name, "nogat")
     for prefix in (section.upper() for section in sections):
-        name = f"{prefix}_{key.upper()}"
-        value = _normalize(key, source.get(name))
+        variable = f"{prefix}_{key.upper()}"
+        value = _normalize(key, source.get(variable))
         if value is not None:
-            return Setting(key, value, "environment", name)
+            return Setting(key, value, "environment", variable)
     data = load_file(config_path(source)) if file_data is None else file_data
     for section in sections:
         table = data.get(section)
@@ -280,9 +286,44 @@ def resolve_setting(
             value = _normalize(key, table.get(key))
             if value is not None:
                 return Setting(key, value, "file", f"[{section}] {key}")
+    if key == "port" and not isinstance(tool, str) and tool.port is not None:
+        return Setting(key, str(tool.port), "default")
     defaults = {"data_dir": default_data_dir, "state_dir": default_state_dir}
     default = defaults[key]() if key in defaults else DEFAULTS[key]
     return Setting(key, default, "default")
+
+
+def server_port(tool: Tool) -> int:
+    """Return the port of a tool's server where the caller gives none.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool.
+
+    Returns
+    -------
+    int
+        The setting ``port``: ``<TOOL>_PORT``, ``[<tool>] port`` or the port the tool
+        declares.
+
+    Raises
+    ------
+    InvalidParameterError
+        If neither a setting nor the tool gives one (``details.reason``
+        ``no_default_port``): the port of another tool is never taken instead.
+    """
+    port = resolve_setting("port", tool=tool).value
+    if not port:
+        raise InvalidParameterError(
+            f"{tool.title} declares no default port for its server",
+            details={"option": "port", "reason": "no_default_port"},
+            hint=(
+                f"Give one with --port, {tool.env('port')} or port in "
+                f"[{tool.name}] of nogat.toml."
+            ),
+        )
+    return int(port)
 
 
 @contextlib.contextmanager

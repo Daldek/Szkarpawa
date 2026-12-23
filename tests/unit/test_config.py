@@ -80,7 +80,7 @@ class TestConfigShow:
                 "default",
                 None,
             ),
-            "port": _setting("port", "8070", "default", None),
+            "port": _setting("port", "8079", "default", None),
             "hosts": _setting("hosts", "", "default", None),
             "request_limit": _setting("request_limit", "300", "default", None),
             "request_window": _setting("request_window", "60", "default", None),

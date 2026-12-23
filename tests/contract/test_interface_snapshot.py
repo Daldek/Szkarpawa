@@ -114,7 +114,7 @@ class TestToolSnapshot:
 
         assert keys["data_dir"] == {"secret": False, "default": "<data_dir>"}
         assert keys["state_dir"] == {"secret": False, "default": "<state_dir>"}
-        assert keys["port"] == {"secret": False, "default": 8070}
+        assert keys["port"] == {"secret": False, "default": 8079}
         assert keys["TOY_API_KEY"] == {
             "secret": True,
             "files": ["keys/toy-api.key", "TOY_API_KEY_FILE"],

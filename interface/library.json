@@ -214,7 +214,7 @@
     },
     {
       "name": "Tool",
-      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = (), public_modules: 'tuple[str, ...]' = ())"
+      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), port: 'int | None' = None, guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = (), public_modules: 'tuple[str, ...]' = ())"
     },
     {
       "name": "TypicalRange",
@@ -378,7 +378,7 @@
     },
     {
       "name": "resolve_setting",
-      "signature": "(key: str, *, tool: str, explicit: str | None = None, environ: collections.abc.Mapping[str, str] | None = None, file_data: collections.abc.Mapping[str, Any] | None = None) -> szkarpawa._settings.Setting"
+      "signature": "(key: 'str', *, tool: 'str | Tool', explicit: 'str | None' = None, environ: 'Mapping[str, str] | None' = None, file_data: 'Mapping[str, Any] | None' = None) -> 'Setting'"
     },
     {
       "name": "result_schema",
