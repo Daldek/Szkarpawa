@@ -11,11 +11,12 @@ relative to the base of the API and ``servers`` is the relative URL ``../v1``, s
 document reads right at ``/api/v1/openapi.json`` and behind a proxy that routes
 ``/<tool>/v1/`` to it (AGI-6.9). The texts are English (AGI-9.2).
 
-``GET /api/v1/server`` answers ``nogat-server/1`` (AGI-6.7): one service, the tool,
-its version, its API major 1 at ``/api/v1``, its capabilities (each command group it
-serves, and ``jobs``), the lines of the providers whose data it fetches itself
-(:attr:`~szkarpawa.Tool.served_lines`) and, served with a page, the page's address
-and regulamin. Both documents are built once per tool.
+``GET /api/v1/server`` answers ``nogat-server/1`` (AGI-6.7), which Tuga's layer writes
+from :func:`service_of`: the tool, its version, its API major 1 at ``../v1``, relative
+to the document, its capabilities (each command group it serves, and ``jobs``), the
+lines of the providers whose data it fetches itself
+(:attr:`~szkarpawa.Tool.served_lines`) and, served with a page, the page's address and
+regulamin. The OpenAPI document is built once per tool.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Final
 
 from szkarpawa._errors import BY_CODE
-from szkarpawa._settings import api_key_names
+from szkarpawa._settings import credential_source, server_credentials
 from szkarpawa.catalog.document import input_schema
 from szkarpawa.catalog.envelope import result_schema
 from szkarpawa.catalog.lines import format_command
@@ -37,6 +38,8 @@ from szkarpawa.server._problems import PROBLEM_MEDIA_TYPE, REGISTRY_PAGE, http_s
 from szkarpawa.server._routes import Served, served_commands
 
 if TYPE_CHECKING:
+    from tuga import Service
+
     from szkarpawa.tool import Tool
 
 __all__ = [
@@ -44,28 +47,24 @@ __all__ = [
     "JOBS_PATH",
     "OPENAPI_PATH",
     "SERVER_PATH",
-    "SERVER_SCHEMA",
     "capabilities",
     "openapi_document",
-    "server_document",
+    "service_of",
 ]
 
 SERVER_PATH: Final = f"{API_BASE}/server"
 OPENAPI_PATH: Final = f"{API_BASE}/openapi.json"
 JOBS_PATH: Final = f"{API_BASE}/jobs"
-SERVER_SCHEMA: Final = "nogat-server/1"
 API_KEY_HEADER: Final = "X-API-Key"
-"""The header of the server's key (AGI-6.5, AGI-6.8)."""
+"""The header of the server's run key (AGI-6.5, AGI-6.8)."""
 
 _OPENAPI: Final = "3.1.0"
-_SERVERS_URL: Final = "../v1"
+_BASE_URL: Final = "../v1"
+"""``/api/v1`` from a document in it, so that it holds behind a prefix."""
 _JSON: Final = "application/json"
-_COMMON_ERRORS: Final = (
-    "validation_error",
-    "forbidden",
-    "rate_limited",
-    "internal_error",
-)
+_LAYER_ERRORS: Final = ("unauthorized", "forbidden", "rate_limited")
+"""What any request may answer: the client's key, the host, the request limit."""
+_COMMON_ERRORS: Final = ("validation_error", *_LAYER_ERRORS, "internal_error")
 _DOCUMENTS: weakref.WeakKeyDictionary[Tool, Mapping[str, Any]] = (
     weakref.WeakKeyDictionary()
 )
@@ -99,13 +98,13 @@ def capabilities(tool: Tool) -> list[str]:
     return [*groups, "jobs"]
 
 
-def server_document(
+def service_of(
     tool: Tool,
     *,
     gui: str | None = None,
     terms: Mapping[str, str] | None = None,
-) -> dict[str, Any]:
-    """Return ``nogat-server/1`` of a tool's server (AGI-6.7).
+) -> Service:
+    """Return what ``nogat-server/1`` says of a tool's server (AGI-6.7).
 
     Parameters
     ----------
@@ -119,25 +118,22 @@ def server_document(
 
     Returns
     -------
-    dict
-        The document, one service.
+    tuga.Service
+        The document's one service.
     """
-    service: dict[str, Any] = {
-        "tool": tool.name,
-        "version": tool.version,
-        "api": {"1": API_BASE},
-        "capabilities": capabilities(tool),
-    }
-    if gui is not None:
-        service["gui"] = gui
-    if terms is not None:
-        service["terms"] = dict(terms)
+    from tuga import Service
+
     lines = tool.served_lines
-    if lines is not None and lines.lines:
-        service["attribution"] = list(lines.lines)
-    if lines is not None and lines.terms_notice:
-        service["terms_notice"] = list(lines.terms_notice)
-    return {"schema": SERVER_SCHEMA, "services": [service]}
+    return Service(
+        tool=tool.name,
+        version=tool.version,
+        api={"1": _BASE_URL},
+        capabilities=capabilities(tool),
+        gui=gui,
+        terms=terms,
+        attribution=(tuple(lines.lines) or None) if lines else None,
+        terms_notice=(tuple(lines.terms_notice) or None) if lines else None,
+    )
 
 
 # --- OpenAPI ----------------------------------------------------------------------
@@ -153,8 +149,8 @@ def _problem_response(code: str) -> dict[str, Any]:
     }
 
 
-def _responses(codes: Iterable[str], ok: dict[str, Any]) -> dict[str, Any]:
-    responses: dict[str, Any] = {"200": ok}
+def _responses(codes: Iterable[str], known: Mapping[str, Any]) -> dict[str, Any]:
+    responses = dict(known)
     for code in codes:
         status = str(http_status(code))
         responses.setdefault(status, _problem_response(code))
@@ -191,8 +187,6 @@ def _without_paths(schema: dict[str, Any], served: Served) -> dict[str, Any]:
 
 def _errors_of(command: Command) -> list[str]:
     codes = [*command.errors, *_COMMON_ERRORS]
-    if command.rest is not None and command.rest.key:
-        codes.append("unauthorized")
     if command.network:
         codes.append("source_unavailable")
     return list(dict.fromkeys(codes))
@@ -209,7 +203,7 @@ def _description(tool: Tool, command: Command) -> str:
             "Long: also served as a job (POST /api/v1/jobs with "
             f'{{"command": "{command.name}", "options": {{...}}}}).'
         )
-    if command.network:
+    if command.network and command.rest is not None and not command.rest.key:
         parts.append(
             "Uses the network: the server keeps each answer a day per options, so a "
             "provider is asked once per key."
@@ -267,7 +261,7 @@ def _operation(tool: Tool, served: Served) -> dict[str, Any]:
         f"{command.result_schema}.",
         "content": {_JSON: {"schema": {"$ref": "#/components/schemas/Envelope"}}},
     }
-    operation["responses"] = _responses(_errors_of(command), ok)
+    operation["responses"] = _responses(_errors_of(command), {"200": ok})
     if served.rest.key:
         operation["security"] = [{"ApiKey": []}]
     return operation
@@ -285,7 +279,7 @@ def _own_paths(tool: Tool) -> dict[str, Any]:
         "description": f"The job, {JOB_SCHEMA}.",
         "content": {_JSON: {"schema": {"$ref": "#/components/schemas/Job"}}},
     }
-    return {
+    paths: dict[str, Any] = {
         SERVER_PATH.removeprefix(API_BASE): {
             "get": {
                 "operationId": f"{tool.name}_server",
@@ -296,7 +290,7 @@ def _own_paths(tool: Tool) -> dict[str, Any]:
                 "tags": ["server"],
                 "responses": {
                     "200": {
-                        "description": f"The {SERVER_SCHEMA} document.",
+                        "description": "The nogat-server/1 document.",
                         "content": {_JSON: {"schema": {"type": "object"}}},
                     }
                 },
@@ -322,12 +316,13 @@ def _own_paths(tool: Tool) -> dict[str, Any]:
                 "summary": "Start a job: the run of a long command.",
                 "description": "Starts the command as a job (AGI-6.10): the body is "
                 '{"command": "<group> <verb>", "options": {...}}, the options as the '
-                "command's route takes them; access as for the command (its key "
+                "command's route takes them; access as for the command (the run key "
                 "when rest.key is true). Answers 202, Location: jobs/<id> and the "
                 "job. A command that is not long is refused (validation_error, "
                 "reason not_a_job); each client has a limit of active jobs "
                 "(rate_limited, reason job_limit).",
                 "tags": ["server"],
+                "security": [{"ApiKey": []}, {}, {"ClientKey": []}],
                 "requestBody": {
                     "required": True,
                     "content": {
@@ -347,15 +342,7 @@ def _own_paths(tool: Tool) -> dict[str, Any]:
                             _JSON: {"schema": {"$ref": "#/components/schemas/Job"}}
                         },
                     },
-                    **{
-                        str(http_status(code)): _problem_response(code)
-                        for code in (
-                            "validation_error",
-                            "unauthorized",
-                            "forbidden",
-                            "rate_limited",
-                        )
-                    },
+                    "400": _problem_response("validation_error"),
                 },
             }
         },
@@ -411,10 +398,20 @@ def _own_paths(tool: Tool) -> dict[str, Any]:
             }
         },
     }
+    for item in paths.values():
+        for operation in item.values():
+            operation["responses"] = _responses(_LAYER_ERRORS, operation["responses"])
+    return paths
+
+
+def _key_file(tool: Tool, name: str) -> str:
+    """Say where a credential of the server stands, on any machine."""
+    fixed, variable = credential_source(tool.name, name, environ={}).files
+    return f"{fixed} in nogat's configuration directory, else the one {variable} names"
 
 
 def _components(tool: Tool) -> dict[str, Any]:
-    key, key_file = api_key_names(tool.name)
+    front, run = (_key_file(tool, name) for name in server_credentials(tool.name))
     envelope = result_schema(tool.name)
     error = error_schema(tool.name)
     return {
@@ -440,8 +437,10 @@ def _components(tool: Tool) -> dict[str, Any]:
             "Problem": {
                 "type": "object",
                 "description": f"RFC 9457 problem with the fields of {error} "
-                f"(AGI-6.3); type is the code's entry of {REGISTRY_PAGE}.",
-                "required": ["type", "title", "status", "code", "message"],
+                f"(AGI-6.3); type is the code's entry of {REGISTRY_PAGE}. A request "
+                "refused before its route (the client's key, the host, the body's "
+                "type, the request limit) has no schema, message and exit_code.",
+                "required": ["type", "title", "status", "detail", "instance", "code"],
                 "properties": {
                     "type": {"type": "string", "format": "uri"},
                     "title": {"type": "string"},
@@ -514,13 +513,20 @@ def _components(tool: Tool) -> dict[str, Any]:
             },
         },
         "securitySchemes": {
+            "ClientKey": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "The key of a client (a front or another tool), on a "
+                f"server with a file of its clients' keys: {front}. Such a server "
+                "asks every request for one and runs nothing that needs ApiKey.",
+            },
             "ApiKey": {
                 "type": "apiKey",
                 "in": "header",
                 "name": API_KEY_HEADER,
-                "description": f"The server's key ({key} or {key_file}), for the "
-                "commands whose rest.key is true.",
-            }
+                "description": f"The server's run key, for the commands whose rest.key "
+                f"is true. Its file: {run}.",
+            },
         },
     }
 
@@ -537,7 +543,9 @@ def _description_of(tool: Tool) -> str:
         "path_role is refused (forbidden, reason local_option) and its inline form is "
         "used instead. A long command (`long` in the catalog) also runs as a job, "
         "nogat-job/1, at POST /api/v1/jobs. A command whose rest.key is true needs "
-        "the server's key in X-API-Key."
+        "the server's run key in X-API-Key. A server with a file of its clients' keys "
+        "asks every request for one of them (Authorization: Bearer) and runs none of "
+        "those commands. Each client has a limit of requests and of active jobs."
     )
 
 
@@ -576,7 +584,7 @@ def openapi_document(tool: Tool) -> Mapping[str, Any]:
         },
         "servers": [
             {
-                "url": _SERVERS_URL,
+                "url": _BASE_URL,
                 "description": "The base of the API, relative to this document.",
             }
         ],
@@ -587,6 +595,7 @@ def openapi_document(tool: Tool) -> Mapping[str, Any]:
                 for name in tags
             ),
         ],
+        "security": [{}, {"ClientKey": []}],
         "paths": paths,
         "components": _components(tool),
     }

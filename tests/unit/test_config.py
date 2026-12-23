@@ -2,8 +2,8 @@
 
 Ported from Hydrolog's ``tests/unit/test_config.py`` to the toy tool: its own
 variables are ``TOY_*``, its section of ``nogat.toml`` is ``[toy]`` and its credentials
-are the server's ``TOY_API_KEY``/``TOY_API_KEY_FILE``, then its own
-``TOY_ADMIN_API_KEY``/``TOY_ADMIN_API_KEY_FILE`` (``Tool.credentials``).
+are the server's ``TOY_FRONT_KEY`` and ``TOY_API_KEY``, then its own ``TOY_ADMIN_KEY``
+and ``PROVIDER_TOKEN`` (``Tool.credentials``).
 """
 
 from __future__ import annotations
@@ -14,15 +14,16 @@ from typing import Any
 import platformdirs
 import pytest
 
-from szkarpawa import InvalidParameterError
+from szkarpawa import InvalidParameterError, SzkarpawaError
 from tests.toy import TOOL
 
-CREDENTIALS = (
-    "TOY_API_KEY",
-    "TOY_API_KEY_FILE",
-    "TOY_ADMIN_API_KEY",
-    "TOY_ADMIN_API_KEY_FILE",
-)
+CREDENTIALS = {
+    "TOY_FRONT_KEY": "keys/toy-front.key",
+    "TOY_API_KEY": "keys/toy-api.key",
+    "TOY_ADMIN_KEY": "keys/toy-admin.key",
+    "PROVIDER_TOKEN": "keys/toy-provider-token.key",
+}
+"""Each credential of the toy and its fixed file."""
 
 
 def _show() -> dict[str, Any]:
@@ -61,8 +62,11 @@ class TestConfigShow:
             "log_level",
             "data_dir",
             "state_dir",
+            "port",
+            "hosts",
             "request_limit",
             "request_window",
+            "job_limit",
         ]
         assert _settings(result) == {
             "lang": _setting("lang", "pl", "default", None),
@@ -76,8 +80,11 @@ class TestConfigShow:
                 "default",
                 None,
             ),
+            "port": _setting("port", "8070", "default", None),
+            "hosts": _setting("hosts", "", "default", None),
             "request_limit": _setting("request_limit", "300", "default", None),
             "request_window": _setting("request_window", "60", "default", None),
+            "job_limit": _setting("job_limit", "2", "default", None),
         }
         assert result["config_file"] == {
             "path": str(tmp_path / "absent.toml"),
@@ -118,23 +125,49 @@ class TestConfigShow:
         """The toy writes only the files named by the caller."""
         assert _show()["store"] is None
 
-    def test_the_credentials_are_reported_present_never_shown(self, monkeypatch):
+    def test_each_credential_says_where_it_comes_from_and_never_its_value(
+        self, monkeypatch, keys, tmp_path
+    ):
+        """Those of the server and the tool's own alike: a provider's from its fixed
+        file, which hides the one its variable names (DEV-18.6)."""
         assert _show()["credentials"] == [
-            {"name": name, "present": False} for name in CREDENTIALS
+            {
+                "name": name,
+                "present": False,
+                "state": "missing",
+                "files": [file, f"{name}_FILE"],
+                "source": None,
+                "hidden": False,
+            }
+            for name, file in CREDENTIALS.items()
         ]
-        monkeypatch.setenv("TOY_ADMIN_API_KEY", "sekretny-klucz")
-        monkeypatch.setenv("TOY_API_KEY_FILE", "/run/secrets/toy-key")
-        document = json.loads(TOOL.run_command("config show", {}).to_json())
-        assert document["result"]["credentials"] == [
-            {"name": name, "present": name in {"TOY_ADMIN_API_KEY", "TOY_API_KEY_FILE"}}
-            for name in CREDENTIALS
-        ]
-        assert "sekretny-klucz" not in json.dumps(document)
-        assert "/run/secrets/toy-key" not in json.dumps(document)
+        for path in (keys / "toy-provider-token.key", tmp_path / "token"):
+            path.write_text("sekretny-klucz", encoding="utf-8")
+            path.chmod(0o600)
+        monkeypatch.setenv("PROVIDER_TOKEN_FILE", str(tmp_path / "token"))
+        monkeypatch.setenv("TOY_API_KEY_FILE", str(tmp_path / "token"))
 
-    def test_a_blank_credential_is_missing(self, monkeypatch):
-        monkeypatch.setenv("TOY_API_KEY", "  ")
-        assert _show()["credentials"][0] == {"name": "TOY_API_KEY", "present": False}
+        document = json.loads(TOOL.run_command("config show", {}).to_json())
+
+        assert {
+            item["name"]: (item["state"], item["source"], item["hidden"])
+            for item in document["result"]["credentials"]
+        } == {
+            "TOY_FRONT_KEY": ("missing", None, False),
+            "TOY_API_KEY": ("present", "TOY_API_KEY_FILE", False),
+            "TOY_ADMIN_KEY": ("missing", None, False),
+            "PROVIDER_TOKEN": ("present", "keys/toy-provider-token.key", True),
+        }
+        assert "sekretny-klucz" not in json.dumps(document)
+
+    def test_a_credential_in_the_environment_is_an_error(self, monkeypatch):
+        monkeypatch.setenv("PROVIDER_TOKEN", "sekretny-klucz")
+
+        with pytest.raises(SzkarpawaError) as raised:
+            TOOL.run_command("config show", {})
+
+        assert raised.value.details["reason"] == "credential_in_environment"
+        assert "sekretny-klucz" not in str(raised.value)
 
     def test_the_environment_is_reported_with_its_variable(self, monkeypatch):
         monkeypatch.setenv("TOY_LANG", "en")

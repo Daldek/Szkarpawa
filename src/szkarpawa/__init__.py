@@ -134,11 +134,11 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "Setting": ("szkarpawa._settings", "Setting"),
     "api_key": ("szkarpawa._settings", "api_key"),
     "config_path": ("szkarpawa._settings", "config_path"),
+    "credential": ("szkarpawa._settings", "credential"),
     "gui_addresses": ("szkarpawa._settings", "gui_addresses"),
     "load_config": ("szkarpawa._settings", "load_file"),
     "operator_table": ("szkarpawa._settings", "operator_table"),
     "resolve_setting": ("szkarpawa._settings", "resolve_setting"),
-    "secret": ("szkarpawa._settings", "secret"),
     # guides
     "Flow": ("szkarpawa.guide", "Flow"),
     "Guide": ("szkarpawa.guide", "Guide"),
@@ -215,6 +215,7 @@ __all__ = [
     "constraint_option",
     "constraint_range",
     "constraint_ranges",
+    "credential",
     "current_attribution",
     "current_tool",
     "error_document",
@@ -241,7 +242,6 @@ __all__ = [
     "report_progress",
     "resolve_setting",
     "result_schema",
-    "secret",
     "staging_directory",
     "to_jsonable",
     "typical_range_fields",
@@ -301,10 +301,10 @@ if TYPE_CHECKING:
         Setting,
         api_key,
         config_path,
+        credential,
         gui_addresses,
         operator_table,
         resolve_setting,
-        secret,
     )
     from szkarpawa._settings import load_file as load_config
     from szkarpawa._warnings import (

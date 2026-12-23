@@ -716,8 +716,15 @@ def _config_lines(renderer: _Renderer, result: Mapping[str, Any]) -> list[str]:
     if credentials:
         lines.append(f"{renderer.label('config_credentials')}:")
         for item in credentials:
-            state = renderer.label(
-                "config_present" if item["present"] else "config_missing"
+            files = item["files"]
+            state = (
+                renderer.label("config_missing", files=", ".join(files))
+                if item["source"] is None
+                else renderer.label(
+                    "config_hidden" if item["hidden"] else "config_present",
+                    source=item["source"],
+                    other=files[1],
+                )
             )
             lines.append(f"  {item['name']}: {state}")
     else:

@@ -12,9 +12,8 @@ log reaches standard error only as those records. What is logged before the log 
 (the caller's warnings and those of building the app) is held and written as app
 records once it has started (DEV-12.7). Behind a proxy the app itself takes the
 client's address from ``X-Forwarded-For`` only when the connection comes from a
-trusted proxy (``FORWARDED_ALLOW_IPS``, ``127.0.0.1`` by default: a proxy on the same
-machine, such as ``cloudflared``; :mod:`szkarpawa.server._app`), so uvicorn's own
-proxy headers are off; no log holds the address.
+trusted proxy (Tuga's layer, :mod:`szkarpawa.server._app`), so uvicorn's own proxy
+headers are off; no log holds the address.
 """
 
 from __future__ import annotations

@@ -394,7 +394,10 @@ def test_usage_guide_and_env_example_name_every_variable_the_settings_read() -> 
         _settings.resolve_setting(key, tool="x", environ=environment, file_data={})
     _settings.config_path(environment)
     _settings.api_key("x", environment)
-    shown = {_as_documented(name) for name in environment.read}
+    _settings.credential_source("x", "X_FRONT_KEY", environment)
+    # where a system keeps the user's configuration
+    systems = {"XDG_CONFIG_HOME", "LOCALAPPDATA"}
+    shown = {_as_documented(name) for name in environment.read - systems}
     assert {
         "<TOOL>_LANG",
         "<TOOL>_API_KEY_FILE",
