@@ -20,7 +20,8 @@ every tool on it (ECO-106):
   defaults (needs the ``mcp`` extra);
 * ``openapi.json`` and ``routes.json``: the OpenAPI document and every route of the
   server's app (needs the ``server`` extra), or of the apps the tool names (its GUI);
-* ``library.json``: the signatures of the names in its package's ``__all__``;
+* ``library.json``: the signatures of the names in its package's ``__all__`` and in
+  that of each module it names public (:attr:`Tool.public_modules`, AGI-7.1);
 * ``config.json``: ``<tool> config show --json`` without a configuration file or a
   setting in the environment, the default directories written ``<data_dir>`` and
   ``<state_dir>``, each credential ``secret`` without a value;
@@ -46,8 +47,9 @@ and to write it again after a change of an interface::
     python -m szkarpawa.testing.interface write --tool statystyk.tool:TOOL \
         --directory interface
 
-Without ``--tool`` the command writes Szkarpawa's own snapshot: its library and the
-error codes; Szkarpawa has no command line, server or configuration of its own.
+Without ``--tool`` the command writes Szkarpawa's own snapshot: its library, with the
+modules it names public (:data:`PUBLIC_MODULES`), and the error codes; Szkarpawa has no
+command line, server or configuration of its own.
 """
 
 from __future__ import annotations
@@ -72,6 +74,7 @@ if TYPE_CHECKING:
     from szkarpawa.tool import Tool
 
 __all__ = [
+    "PUBLIC_MODULES",
     "assert_fresh",
     "framework_snapshot",
     "main",
@@ -85,6 +88,22 @@ Members = tuple[dict[str, Any], dict[str, str]]
 
 NO_CALLS: Final = "the tool stores no calls of other tools"
 """The reason of an absent ``calls.json`` when the tool names no function of calls."""
+
+PUBLIC_MODULES: Final = (
+    "szkarpawa.cli",
+    "szkarpawa.guide",
+    "szkarpawa.mcp",
+    "szkarpawa.nogat_formulas",
+    "szkarpawa.nogat_logging",
+    "szkarpawa.schemas",
+    "szkarpawa.server",
+    "szkarpawa.testing.contract",
+    "szkarpawa.testing.corpus",
+    "szkarpawa.testing.formulas",
+    "szkarpawa.testing.interface",
+)
+"""The modules Szkarpawa names public beside its top level (AGI-7.1); docs/USAGE.md says
+what each is for."""
 
 _PROGRAM: Final = "python -m szkarpawa.testing.interface"
 
@@ -235,6 +254,15 @@ def _config(tool: Tool, run: Callable[[list[str]], str]) -> dict[str, Any]:
     )
 
 
+def _library(package: str, project: str, modules: Sequence[str]) -> dict[str, Any]:
+    """Return the signatures of a package's public names and its public modules'."""
+    return nogat_interface.read_library(
+        importlib.import_module(package),
+        project,
+        modules=[importlib.import_module(name) for name in modules],
+    )
+
+
 def _errors(project: str) -> dict[str, Any]:
     """Return the codes of the error registry with their exit and HTTP codes."""
     return {
@@ -298,9 +326,7 @@ def snapshot(
             "routes.json": nogat_interface.read_routes(
                 apps if apps is not None else {"api": create_app(tool)}, tool.name
             ),
-            "library.json": nogat_interface.read_library(
-                importlib.import_module(tool.package), tool.name
-            ),
+            "library.json": _library(tool.package, tool.name, tool.public_modules),
             "config.json": _config(tool, run),
             "errors.json": _errors(tool.name),
         }
@@ -319,12 +345,15 @@ def framework_snapshot() -> Members:
     -------
     tuple
         The members by file name and the absent ones with their reasons.
-    """
-    import szkarpawa
 
+    Raises
+    ------
+    MissingDependencyError
+        If the ``server`` extra, which the hooks of a GUI need, is not installed.
+    """
     library = "it is a library; each tool on it writes these of its own"
     members = {
-        "library.json": nogat_interface.read_library(szkarpawa, "szkarpawa"),
+        "library.json": _library("szkarpawa", "szkarpawa", PUBLIC_MODULES),
         "errors.json": _errors("szkarpawa"),
     }
     absent = {

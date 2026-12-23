@@ -1,0 +1,307 @@
+"""The contract suite a tool runs on itself (:mod:`szkarpawa.testing.contract`).
+
+The toy tool passes it, as a real tool does. The suite also has to find the faults it is
+for: each test below breaks one interface of the toy and expects the test about it to
+name the fault.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import sys
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+pytest.importorskip("mcp")
+pytest.importorskip("starlette")
+
+from szkarpawa import Tool  # noqa: E402
+from szkarpawa.testing import contract  # noqa: E402
+from szkarpawa.testing.contract import ToolContract  # noqa: E402
+from tests.toy import TOOL  # noqa: E402
+from tests.toy.__main__ import run  # noqa: E402
+
+SCRIPT = "tests.toy.__main__:run"
+
+
+class TestToy(ToolContract):
+    tool = TOOL
+    script = SCRIPT
+    consumer = """
+from tests.toy import run_command
+from tests.toy.samples import sample_values
+
+values: list[float] = sample_values()
+mean: str = run_command("calc mean", values=values).to_json()
+"""
+
+
+# --- command lines that break the contract of an error --------------------------------
+
+
+def exits_with_one() -> int:
+    """End with 1 whatever the registry says."""
+    return 1 if run() else 0
+
+
+def says_more_after_the_error() -> int:
+    """Write a line of its own after the error document."""
+    status = run()
+    print("done", file=sys.stderr)
+    return status
+
+
+def prints_on_stdout() -> int:
+    """Write to standard output although the call failed."""
+    print("starting")
+    return run()
+
+
+def exits_with_a_message() -> None:
+    """End as ``sys.exit("...")``: status 1 and no document."""
+    raise SystemExit("bad usage")
+
+
+class TestCommandLineFaults:
+    @pytest.mark.parametrize(
+        ("script", "fault"),
+        [
+            (exits_with_one, "exit code 1; the registry gives validation_error 2"),
+            (says_more_after_the_error, "no JSON document: 'done'"),
+            (prints_on_stdout, "standard output is not empty"),
+            (exits_with_a_message, "no JSON document"),
+        ],
+    )
+    def test_a_broken_error_is_named(self, script, fault):
+        class Broken(ToolContract):
+            tool = TOOL
+
+        Broken.script = f"{__name__}:{script.__name__}"
+
+        with pytest.raises(AssertionError, match=fault):
+            Broken().test_cli_refuses_an_unknown_option(TOOL.get_command("calc add"))
+
+    def test_a_missing_file_must_be_a_declared_error(self, tmp_path):
+        command = TOOL.get_command("files read")
+        silent = dataclasses.replace(command, errors=("validation_error",))
+
+        with pytest.raises(AssertionError, match="does not declare not_found"):
+            TestToy().test_cli_reports_a_missing_file((silent, "input_file"), tmp_path)
+
+    def test_a_package_without_its_console_script_is_named(self):
+        class Uninstalled(ToolContract):
+            tool = TOOL
+
+        with pytest.raises(AssertionError, match="no console script 'toy'"):
+            Uninstalled().test_mcp_starts_in_time()
+
+
+# --- an MCP server that is not its catalog --------------------------------------------
+
+
+def _served(monkeypatch, **changes: Any) -> None:
+    """Make the suite see the toy's MCP session with ``changes``."""
+    session = dataclasses.replace(contract._session(TOOL, SCRIPT), **changes)
+    monkeypatch.setattr(contract, "_session", lambda tool, script: session)
+
+
+def _changed(name: str, **changes: Any) -> tuple[Any, ...]:
+    """Return the toy's MCP tools, the one called ``name`` changed."""
+    return tuple(
+        tool.model_copy(update=copy.deepcopy(changes)) if tool.name == name else tool
+        for tool in contract._session(TOOL, SCRIPT).tools
+    )
+
+
+class TestMcpFaults:
+    COMMAND = TOOL.get_command("calc add")
+
+    def _schema(self) -> dict[str, Any]:
+        tools = {t.name: t for t in contract._session(TOOL, SCRIPT).tools}
+        return copy.deepcopy(tools[self.COMMAND.operation_id].input_schema)
+
+    def test_a_missing_tool_is_named(self, monkeypatch):
+        _served(monkeypatch, tools=contract._session(TOOL, SCRIPT).tools[1:])
+
+        with pytest.raises(AssertionError, match="tools/list is"):
+            TestToy().test_mcp_lists_the_agent_tools_of_the_catalog()
+
+    @pytest.mark.parametrize(
+        ("change", "fault"),
+        [
+            (lambda s: s["properties"].pop("b"), r"options \['a'\]"),
+            (lambda s: s["properties"]["a"].update(type="string"), "a: .*'string'"),
+            (lambda s: s["properties"]["a"].update(description="?"), "a: the descr"),
+            (lambda s: s.update(required=["a"]), r"required \['a'\]"),
+            (lambda s: s.pop("additionalProperties"), "no closed object"),
+        ],
+    )
+    def test_an_input_schema_beside_the_catalog_is_named(
+        self, monkeypatch, change: Callable[[dict[str, Any]], object], fault
+    ):
+        schema = self._schema()
+        change(schema)
+        name = self.COMMAND.operation_id
+        _served(monkeypatch, tools=_changed(name, input_schema=schema))
+
+        with pytest.raises(AssertionError, match=fault):
+            TestToy().test_mcp_tool_is_its_command(self.COMMAND)
+
+    def test_an_error_that_is_a_result_is_named(self, monkeypatch):
+        session = contract._session(TOOL, SCRIPT)
+        _served(monkeypatch, refusal=session.results["toy_commands_list"])
+
+        with pytest.raises(AssertionError, match="isError is not true"):
+            TestToy().test_mcp_refuses_an_unknown_option()
+
+    @pytest.mark.parametrize("length", [0, 4_097])
+    def test_instructions_beyond_the_budget_are_named(self, monkeypatch, length):
+        _served(monkeypatch, instructions="x" * length)
+
+        with pytest.raises(AssertionError, match=f"{length} characters"):
+            TestToy().test_mcp_instructions_are_within_the_budget()
+
+    def test_a_slow_start_is_named(self, monkeypatch):
+        _served(monkeypatch, start_s=5.0)
+
+        with pytest.raises(AssertionError, match=r"took 5\.0 s"):
+            TestToy().test_mcp_starts_in_time()
+
+
+# --- an OpenAPI document that is not its catalog --------------------------------------
+
+
+@pytest.fixture
+def document(monkeypatch) -> dict[str, Any]:
+    """The toy's OpenAPI document, which the suite sees as the test changes it."""
+    found = copy.deepcopy(contract._openapi(TOOL))
+    monkeypatch.setattr(contract, "_openapi", lambda tool: found)
+    return found
+
+
+class TestOpenapiFaults:
+    def test_an_invalid_document_is_named(self, document):
+        del document["info"]["title"]
+
+        with pytest.raises(AssertionError, match="title"):
+            TestToy().test_openapi_is_valid()
+
+    def test_a_reference_to_nothing_is_named(self, document):
+        """Only a request body uses this schema: the validator does not see it."""
+        del document["components"]["schemas"]["JobStart"]
+
+        with pytest.raises(AssertionError, match="JobStart names nothing"):
+            TestToy().test_openapi_is_valid()
+
+    def test_a_missing_and_an_unknown_operation_are_named(self, document):
+        item = document["paths"].pop("/calc/add")
+        item["get"]["operationId"] = "toy_calc_other"
+        document["paths"]["/calc/other"] = item
+
+        with pytest.raises(AssertionError) as caught:
+            TestToy().test_openapi_operations_are_the_catalogs()
+
+        assert "no operation toy_calc_add" in str(caught.value)
+        assert "toy_calc_other is no command" in str(caught.value)
+
+    def test_a_query_beside_the_catalog_is_named(self, document):
+        parameters = document["paths"]["/calc/add"]["get"]["parameters"]
+        parameters[0]["schema"]["type"] = "string"
+        parameters[1]["required"] = False
+
+        with pytest.raises(AssertionError) as caught:
+            TestToy().test_openapi_options_are_the_catalogs(
+                TOOL.get_command("calc add")
+            )
+
+        assert "a: {'type': 'string'" in str(caught.value)
+        assert "required ['a']" in str(caught.value)
+
+    def test_a_body_beside_the_catalog_is_named(self, document):
+        body = document["paths"]["/calc/mean"]["post"]["requestBody"]
+        schema = body["content"]["application/json"]["schema"]
+        schema["properties"]["mode"]["enum"].append("harmonic")
+
+        with pytest.raises(AssertionError, match="harmonic"):
+            TestToy().test_openapi_options_are_the_catalogs(
+                TOOL.get_command("calc mean")
+            )
+
+
+# --- a library whose names or types fail ----------------------------------------------
+
+
+def _package(tmp_path, monkeypatch, name: str, *, typed: bool, text: str) -> Tool:
+    """Install a package on the path and return a tool of it."""
+    package = tmp_path / name
+    package.mkdir()
+    (package / "__init__.py").write_text(text, encoding="utf-8")
+    (package / "extra.py").write_text("__all__: list[str] = []\n", encoding="utf-8")
+    if typed:
+        (package / "py.typed").touch()
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    return dataclasses.replace(
+        TOOL, package=name, public_modules=(f"{name}.extra",), groups=()
+    )
+
+
+class TestLibraryFaults:
+    def test_a_name_the_module_lacks_is_named(self, tmp_path, monkeypatch):
+        text = '__all__ = ["present", "absent", "present"]\npresent = 1\n'
+        _package(tmp_path, monkeypatch, "faulty_names", typed=True, text=text)
+
+        with pytest.raises(AssertionError) as caught:
+            TestToy().test_public_names_import("faulty_names")
+
+        assert "__all__ names 'absent'" in str(caught.value)
+        assert "__all__ repeats a name" in str(caught.value)
+
+    @pytest.mark.parametrize("imported", ["faulty_import.extra", "numpy"])
+    def test_an_import_that_loads_too_much_is_named(
+        self, tmp_path, monkeypatch, imported
+    ):
+        class Loaded(ToolContract):
+            pass
+
+        text = f"import {imported}\n"
+        Loaded.tool = _package(
+            tmp_path, monkeypatch, "faulty_import", typed=True, text=text
+        )
+
+        with pytest.raises(AssertionError, match=f"loads: {imported}"):
+            Loaded().test_import_loads_no_public_module_and_nothing_heavy()
+
+    def test_a_consumer_with_a_type_error_is_named(self, tmp_path):
+        class Mistyped(ToolContract):
+            tool = TOOL
+            consumer = (
+                "from tests.toy.samples import sample_values\n"
+                "values: list[str] = sample_values()\n"
+            )
+
+        with pytest.raises(AssertionError, match=r"consumer\.py:2: error"):
+            Mistyped().test_consumer_passes_mypy_strict(tmp_path)
+
+    def test_a_package_whose_types_mypy_does_not_read_is_named(
+        self, tmp_path, monkeypatch
+    ):
+        """Its functions are ``Any``: every consumer would pass."""
+        monkeypatch.setattr(contract, "_CATALOG_CONSUMER", "import {package}\n")
+
+        class Untyped(ToolContract):
+            pass
+
+        text = "from typing import Any\n\nrun_command: Any = None\n"
+        Untyped.tool = _package(
+            tmp_path, monkeypatch, "faulty_types", typed=True, text=text
+        )
+        monkeypatch.setenv("MYPYPATH", str(tmp_path))
+        work = tmp_path / "work"
+        work.mkdir()
+
+        with pytest.raises(AssertionError, match="does not read the types"):
+            Untyped().test_consumer_passes_mypy_strict(work)

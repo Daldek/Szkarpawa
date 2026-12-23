@@ -1,4 +1,4 @@
-"""A tool's GUI on its server: the ``Page`` hook of ``build_app`` (Nogat AGI §6).
+"""A tool's GUI on its server: the ``Page`` hook of ``create_app`` (Nogat AGI §6).
 
 A page of the tests (its files at ``/``, a route of its own under ``/api/``, a
 middleware, a lifespan, a state and a callback) is served beside the toy's API: its
@@ -37,7 +37,8 @@ from starlette.testclient import TestClient  # noqa: E402
 
 from szkarpawa.nogat_logging import ServerLog  # noqa: E402
 from szkarpawa.schemas import validator  # noqa: E402
-from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
+from szkarpawa.server import Page  # noqa: E402
+from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
 from tests.integration.server._started import (  # noqa: E402
     Started,
     get,
@@ -56,14 +57,13 @@ SERVE_PAGE = (
     "import json\n"
     "from starlette.responses import PlainTextResponse\n"
     "from starlette.routing import Route\n"
-    "from szkarpawa.server import serve\n"
-    "from szkarpawa.server._app import Page, build_app\n"
+    "from szkarpawa.server import Page, create_app, serve\n"
     "from tests.toy import TOOL\n"
     "async def start(request):\n"
     "    return PlainTextResponse('toy page')\n"
     "page = Page(routes=[Route('/', start)], public=True)\n"
     "def make_app(log, state_dir):\n"
-    "    return build_app(TOOL, page=page, log=log)\n"
+    "    return create_app(TOOL, page=page, log=log)\n"
     "print(json.dumps(serve(TOOL, host='127.0.0.1', port=0, make_app=make_app)))\n"
 )
 """``serve`` of the toy with a public page of its own."""

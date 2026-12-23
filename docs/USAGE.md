@@ -148,6 +148,29 @@ replaced is no group of the help or a family of `--tools`. It keeps its referenc
 corpus, in which the notice counts: a command that starts to carry it raises its
 `computation_version`.
 
+## The public modules
+
+A tool imports from `szkarpawa` itself (`szkarpawa.__all__`), which holds the
+declarations (`Tool`, `Command`, `Option`, the options `FORCE` and `CHECK`, the group
+modules `CONFIG_GROUP` and `META_GROUP`), the error classes, the notices, the settings
+(`load_config` reads `nogat.toml`) and the helpers of results and files. What most
+callers do not need is in modules named public beside it (Nogat AGI-7.1); `import
+szkarpawa` loads none of them, and each has its own `__all__`:
+
+| Module | For |
+|---|---|
+| `szkarpawa.cli` | `main`, the body of a tool's console script |
+| `szkarpawa.mcp` | the MCP server: `main` (a `<tool>-mcp` script), `create_server`, `run_stdio` (extra `mcp`) |
+| `szkarpawa.server` | the REST server: `create_app`, `serve`; the hooks of a tool's GUI: `Page` (given to `create_app`), `ServerState` (`app.state.server`; a host that mounts the app calls its `runner.start()` and `close()`), and the problem documents of the page's own routes, `error_response`, `problem`, `rest_problem`, `problem_response`, `language_of` (extra `server`) |
+| `szkarpawa.guide` | the agent guides: `agent_guide`, `block_markers` |
+| `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` | Nogat's reference modules of formula specs and of the servers' logs |
+| `szkarpawa.schemas` | Nogat's schemas and error registry: `validator`, `load`, `error_registry` |
+| `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface` | the helpers of a tool's tests (below) |
+
+Import from no other module: it may change in any release. A tool that names modules of
+its own public lists them in `Tool.public_modules`; its `library.json` and its contract
+tests read them there.
+
 ## Formula and result modules
 
 A tool's formula modules take their checks from `szkarpawa`, never from its private
@@ -209,7 +232,8 @@ machine's settings: `catalog.json` (every listed command of `commands schema
 command with its options, and the program `<tool>-mcp` where the package installs it),
 `mcp.json` (the tools of `<tool> mcp`), `openapi.json`
 and `routes.json` (the server's app), `library.json` (the signatures of the
-package's `__all__`), `config.json` (`config show` at its defaults, directories as
+package's `__all__` and of its `public_modules`), `config.json` (`config show` at its
+defaults, directories as
 `<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
 error registry's codes). `calls.json` is absent unless the tool names the function
 that returns the calls of other tools it stores; a tool with a GUI names its apps for
@@ -227,6 +251,44 @@ which fails naming the files that differ and the command that writes them again.
 Without `--tool` the command writes Szkarpawa's own snapshot, its library and error
 codes.
 
+## The contract suite
+
+`szkarpawa.testing.contract` holds the tests the standard asks of every tool, so a tool
+writes none of its own for them. A class in its tests inherits them:
+
+```python
+from szkarpawa.testing.contract import ToolContract
+
+from demo.tool import TOOL
+
+
+class TestContract(ToolContract):
+    tool = TOOL
+```
+
+pytest then runs, with a case per command:
+
+- the command line (Nogat ERR-3, AGI-3.3): each command refuses an unknown option
+  (`validation_error`) and each command that reads a file a missing one (`not_found`,
+  which its catalog entry has to declare), with and without `--json`: the last line of
+  standard error is a valid `<tool>-error/1`, the exit code is the registry's, standard
+  output is empty;
+- the MCP server (AGI-5.13): `<tool> mcp` starts as a process within 5 s, and its tools,
+  descriptions, annotations and schemas are the catalog's; one result, one error and
+  the budgets of DOC-1.7;
+- the REST server (AGI-6.6): `openapi.json` as served is valid, with every reference
+  resolved, and its operations and options are the catalog's;
+- the library (AGI-7.1): every name of `__all__` and of the public modules imports,
+  `import <package>` loads neither them nor a heavy library, and a consumer passes
+  `mypy --strict`.
+
+The suite calls the console script `<tool>` that the package installs. A tool whose
+library others import adds `consumer`, the source of a module that uses those names as
+they do; the functions of AGI-2.1 are always checked. It needs the extras `mcp` and
+`server` and, among the tool's development dependencies, `pytest`, `mypy`,
+`jsonschema` and `openapi-spec-validator`; the tests run from the repository's root,
+offline, under the tool's own fixtures, which isolate them from the machine's settings.
+
 ## Environment
 
 Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
@@ -238,10 +300,10 @@ README and `.env.example` (DEV-18.3).
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` and
-`szkarpawa.nogat_interface` are Nogat's reference modules. All are byte-for-byte
-copies (DEV-15.6), listed with their
-Nogat commits in
+`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
+Nogat's reference modules, and `szkarpawa.nogat_interface`, which is not public, the one
+behind `szkarpawa.testing.interface`. All are byte-for-byte copies (DEV-15.6), listed
+with their Nogat commit in
 [src/szkarpawa/schemas/nogat/README.md](../src/szkarpawa/schemas/nogat/README.md); a
 tool on Szkarpawa takes them from here and keeps no copy of its own (ECO-106).
 

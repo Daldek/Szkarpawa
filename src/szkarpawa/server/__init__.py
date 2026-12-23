@@ -11,13 +11,19 @@ person, and the ``long`` commands also run as jobs, ``nogat-job/1``, at ``POST
 ``rest.key`` is true need its key in ``X-API-Key`` (``<TOOL>_API_KEY`` or
 ``<TOOL>_API_KEY_FILE``). ``GET /health``, at the app's root, is the uptime check
 (AGI-6.11), without a key. A tool's GUI is the same server with its page
-(:class:`~szkarpawa.server._app.Page`).
+(:class:`Page`).
 
 * :func:`serve` -- bind ``127.0.0.1:8070`` (by default), serve until Ctrl+C or
   ``SIGTERM``, with Nogat's logs in ``<state_dir>/<tool>/logs``;
 * :func:`create_app` -- the ASGI app;
 * :func:`url_of` and :func:`loopback` -- the address of a server, and whether a host
-  is reachable from this computer only.
+  is reachable from this computer only;
+* the hooks of a tool's GUI (Nogat AGI-7.1): :class:`Page`, which ``create_app`` serves
+  beside the API; :class:`ServerState`, the ``app.state.server`` of an app, whose
+  ``runner.start()`` and ``close()`` a host that mounts the app calls; and the problem
+  documents of the page's own routes: :func:`error_response` of an exception,
+  :func:`problem` and :func:`rest_problem` (their bodies), :func:`problem_response`
+  and :func:`language_of`.
 
 The modules: ``_routes`` (the routes of the catalog), ``_problems`` (the problem
 documents), ``_jobs`` (the jobs), ``_cache`` (the provider's cache), ``_openapi`` (the
@@ -25,7 +31,8 @@ OpenAPI document and ``nogat-server/1``), ``_api_docs`` (the API page, Nogat's f
 in ``nogat/``), ``_runner`` and ``_worker`` (warm worker processes, which import the
 tool by its ``ref``), ``_app`` (the Starlette app) and
 ``_serving`` (uvicorn with Nogat's logs, :mod:`szkarpawa.nogat_logging`). Importing
-this package imports neither Starlette nor uvicorn.
+this package imports neither Starlette nor uvicorn: the hooks are imported when they
+are first used.
 """
 
 from __future__ import annotations
@@ -50,16 +57,27 @@ if TYPE_CHECKING:
     from starlette.applications import Starlette
 
     from szkarpawa.nogat_logging import ServerLog
+    from szkarpawa.server._app import Page, ServerState
+    from szkarpawa.server._app import _error_response as error_response
+    from szkarpawa.server._app import _problem_response as problem_response
+    from szkarpawa.server._problems import language_of, problem, rest_problem
     from szkarpawa.tool import Tool
 
 __all__ = [
     "DEFAULT_HOST",
     "DEFAULT_PORT",
     "INSTALL_HINT",
+    "Page",
     "REQUIREMENTS",
+    "ServerState",
     "create_app",
+    "error_response",
+    "language_of",
     "loopback",
+    "problem",
+    "problem_response",
     "require_server_extra",
+    "rest_problem",
     "serve",
     "url_of",
 ]
@@ -72,6 +90,16 @@ REQUIREMENTS: Final = ("starlette>=1.10,<2", "uvicorn>=0.54,<1")
 """Requirements of the extra ``server``; ``pyproject.toml`` says the same."""
 INSTALL_HINT: Final = 'pip install "szkarpawa[server]"'
 """Command that installs the extra, as shown in the ``missing_dependency`` error."""
+_HOOKS: Final[dict[str, tuple[str, str]]] = {
+    "Page": ("szkarpawa.server._app", "Page"),
+    "ServerState": ("szkarpawa.server._app", "ServerState"),
+    "error_response": ("szkarpawa.server._app", "_error_response"),
+    "problem_response": ("szkarpawa.server._app", "_problem_response"),
+    "language_of": ("szkarpawa.server._problems", "language_of"),
+    "problem": ("szkarpawa.server._problems", "problem"),
+    "rest_problem": ("szkarpawa.server._problems", "rest_problem"),
+}
+"""The hooks of a GUI, each with its module and its name there."""
 _MODULES: Final = ("starlette", "uvicorn")
 _FRAMEWORK_LOGGER: Final = "szkarpawa"
 """The framework's logger, beside the tool's package's, that the CLI prints."""
@@ -80,6 +108,20 @@ _IN_USE = frozenset(
     for code in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", None))
     if code is not None
 )
+
+
+def __getattr__(name: str) -> Any:
+    """Import a hook when it is first used (the module docstring)."""
+    try:
+        module, attribute = _HOOKS[name]
+    except KeyError:
+        raise AttributeError(
+            f"module 'szkarpawa.server' has no attribute {name!r}"
+        ) from None
+    require_server_extra()
+    value = getattr(importlib.import_module(module), attribute)
+    globals()[name] = value
+    return value
 
 
 def require_server_extra(extra: str = "server", hint: str = INSTALL_HINT) -> None:
@@ -120,6 +162,7 @@ def create_app(
     jobs_per_client: int = 2,
     state_dir: Path | None = None,
     trusted_proxies: str | Sequence[str] | None = None,
+    page: Page | None = None,
     log: ServerLog | None = None,
 ) -> Starlette:
     """Create the ASGI app of a tool's server.
@@ -152,6 +195,9 @@ def create_app(
         The addresses whose ``X-Forwarded-For`` and ``X-Forwarded-Proto`` are
         believed (AGI-6.9); ``None`` (default) reads ``FORWARDED_ALLOW_IPS``, else
         ``127.0.0.1``.
+    page : Page, optional
+        A GUI served beside the API: its routes, its middleware and its address and
+        regulamin in ``nogat-server/1``.
     log : ServerLog, optional
         Nogat's logs: with it the app's outermost middleware but the proxy headers is
         the access log (DEV-12.4 to DEV-12.9).
@@ -159,7 +205,7 @@ def create_app(
     Returns
     -------
     starlette.applications.Starlette
-        The app.
+        The app; ``app.state.server`` is its :class:`ServerState`.
 
     Raises
     ------
@@ -207,6 +253,7 @@ def create_app(
         if state_dir is None
         else Path(state_dir) / tool.name / "jobs.json",
         trusted_proxies=trusted_proxies,
+        page=page,
         log=log,
     )
 

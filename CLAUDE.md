@@ -19,8 +19,9 @@ documentation: [README.md](README.md). Nogat standard 1.8:
 - Run `scripts/gate.sh` before every commit and do not commit while it fails (DEV-7.6).
 - Every tool depends on this library at run time: a change of a public name, a
   document field, an error code or a default is a change of every tool's interface.
-  Keep `__all__` of `szkarpawa` the public API (AGI-7.1); start a public change with
-  a plan in Nogat or here (DEV-17.4).
+  The public API is `__all__` of `szkarpawa` and of the modules in `PUBLIC_MODULES` of
+  `src/szkarpawa/testing/interface.py` (AGI-7.1; USAGE, „The public modules”); start a
+  public change with a plan in Nogat or here (DEV-17.4).
 - Nothing of a tool's domain belongs here; a tool's specifics are fields of `Tool` or
   hooks. A published name always carries the tool's prefix, never `szkarpawa`'s.
 - Never edit Nogat's copies: `src/szkarpawa/schemas/nogat/*`,
@@ -69,7 +70,8 @@ src/szkarpawa/
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
 │                      # formulas.py: Nogat's generated tests of a formula (CMP-6);
-│                      # interface.py: a tool's interface/ snapshot (AGI-4.5)
+│                      # interface.py: a tool's interface/ snapshot (AGI-4.5);
+│                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
