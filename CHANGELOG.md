@@ -8,6 +8,10 @@ All notable changes to Szkarpawa. The format follows
 
 ### Changed
 
+- A page of `commands schema` (every interface) ends before 20,000 characters, the
+  default page of Nogat DOC-1.7, with one command at least: five commands took up to
+  47,000. `limit` stays the most commands of a page and `page.next_cursor` gives the
+  rest. Its `computation_version` is 2.
 - Nogat's files are copied again from standard 1.12: `error_registry.json` (the
   meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
   `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's

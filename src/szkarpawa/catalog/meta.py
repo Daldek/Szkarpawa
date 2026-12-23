@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BATCH_REFUSED",
+    "PAGE_MAX_CHARS",
     "BatchFailure",
     "BatchResult",
     "GuideDocument",
@@ -76,6 +77,10 @@ _CURSOR = (
 _CURSOR_PL = (
     "`page.next_cursor` poprzedniej strony, bez zmian; pominięty dla pierwszej strony."
 )
+PAGE_MAX_CHARS: Final = 20_000
+"""The longest page of ``commands schema`` in characters (DOC-1.7)."""
+_ENVELOPE_CHARS: Final = 1_000
+"""What a page leaves for the envelope around its commands."""
 _EXAMPLE_CALLS: Final = (
     {"command": "commands list", "options": {"limit": 1}},
     {"command": "config show", "options": {}},
@@ -322,8 +327,14 @@ def commands(tool: str) -> tuple[Command, ...]:
                 Option(
                     name="limit",
                     type="integer",
-                    description=_LIMIT,
-                    description_pl=_LIMIT_PL,
+                    description=(
+                        "Most commands on one page; a page also ends before "
+                        f"{PAGE_MAX_CHARS:,} characters."
+                    ),
+                    description_pl=(
+                        "Najwięcej komend na jednej stronie; strona kończy się też "
+                        f"przed {PAGE_MAX_CHARS // 1000} tys. znaków."
+                    ),
                     default=5,
                     minimum=1,
                     maximum=50,
@@ -338,6 +349,7 @@ def commands(tool: str) -> tuple[Command, ...]:
             examples=({"command": "commands list"}, {"command": "config show"}),
             result_schema=f"{tool}-commands/1",
             cardinality="bounded",
+            computation_version=2,
             rules=(
                 "Give `command` to get one command instead of a page of the catalog.",
                 "Take option names, units, bounds and enum meanings from `options`.",
@@ -534,7 +546,8 @@ def commands_schema(
         Command name (``"tc kirpich"``) or ``operation_id``; ``None`` describes a page
         of the whole catalog.
     limit : int, optional
-        Commands per page of the whole catalog, by default 5.
+        Most commands per page of the whole catalog, by default 5; a page also ends
+        before :data:`PAGE_MAX_CHARS`, with one command at least.
     cursor : str, optional
         ``page.next_cursor`` of the previous page.
 
@@ -566,8 +579,24 @@ def commands_schema(
         return OperationOutput(
             catalog_document(tool, (found,), typical_ranges=True), notices=notices
         )
-    selected, page = paginate(tool.listed_commands(), limit, cursor)
-    return OperationOutput(catalog_document(tool, selected), page=page)
+    listed = tool.listed_commands()
+    selected, page = paginate(listed, limit, cursor)
+    document = catalog_document(tool, selected)
+    fitting = _fitting(document["commands"])
+    if fitting < len(selected):
+        _, page = paginate(listed, fitting, cursor)
+        document["commands"] = document["commands"][:fitting]
+    return OperationOutput(document, page=page)
+
+
+def _fitting(entries: Sequence[Mapping[str, Any]]) -> int:
+    """Return how many of the first entries fit on a page, one at least."""
+    room = PAGE_MAX_CHARS - _ENVELOPE_CHARS
+    for number, entry in enumerate(entries):
+        room -= len(json.dumps(entry, ensure_ascii=False)) + 2  # the ", " after it
+        if room < 0:
+            return max(number, 1)
+    return len(entries)
 
 
 @dataclass
