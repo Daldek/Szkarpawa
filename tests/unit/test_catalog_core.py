@@ -509,11 +509,13 @@ class TestCommandDeclaration:
                 _command(errors=errors)
 
     def test_the_mcp_description_has_a_size_budget(self):
-        """Summary, description and rules must fit a tool description."""
-        room = MCP_DESCRIPTION_MAX_CHARS - len("Demo.")
-        _command(description="x" * room)
+        """The text an MCP client reads: the blank lines between its parts count."""
+        rules = {"rules": ("Do it.",), "rules_pl": ("Zrób to.",)}
+        room = MCP_DESCRIPTION_MAX_CHARS - len("Demo.\n\n\n\nDo it.")
+        full = _command(description="x" * room, **rules)
+        assert len(full.mcp_description) == MCP_DESCRIPTION_MAX_CHARS
         with pytest.raises(ValueError):
-            _command(description="x" * (room + 1))
+            _command(description="x" * (room + 1), **rules)
 
     def test_core_family(self):
         """A core command belongs to its group and to ``core``."""

@@ -30,6 +30,9 @@ All notable changes to Szkarpawa. The format follows
 
 ### Changed
 
+- `Command` counts the blank lines between the summary, description and rules in the 600
+  characters of an MCP tool's description, as DOC-1.7 does; a text of 601 to 604 characters
+  no longer passes. `Command.mcp_description` is that text.
 - A page of `commands schema` (every interface) ends before 20,000 characters, the
   default page of Nogat DOC-1.7, with one command at least: five commands took up to
   47,000. `limit` stays the most commands of a page and `page.next_cursor` gives the
