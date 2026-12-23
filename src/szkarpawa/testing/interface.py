@@ -14,7 +14,8 @@ every tool on it (ECO-106):
   command (a replaced one too: it still runs), ``<tool> mcp`` and ``<tool> server``,
   read from their parsers (its values are checked after parsing, so every value
   option is a ``string``; ``catalog.json`` has their types), each option with the
-  unit its catalog declares;
+  unit its catalog declares; beside it ``<tool>-mcp`` where the package installs that
+  console script (any other script of the package is an error: it has no parser here);
 * ``mcp.json``: the tool list an in-memory MCP client sees of ``<tool> mcp`` with its
   defaults (needs the ``mcp`` extra);
 * ``openapi.json`` and ``routes.json``: the OpenAPI document and every route of the
@@ -55,6 +56,7 @@ import argparse
 import contextlib
 import filecmp
 import importlib
+import importlib.metadata
 import io
 import os
 import sys
@@ -124,8 +126,17 @@ def _runner(tool: Tool) -> Callable[[list[str]], str]:
     return run
 
 
+def _console_scripts(tool: Tool) -> set[str]:
+    """Return the console scripts that the tool's package installs."""
+    return {
+        entry.name
+        for entry in importlib.metadata.entry_points(group="console_scripts")
+        if entry.module.partition(".")[0] == tool.package
+    }
+
+
 def _cli(tool: Tool) -> dict[str, Any]:
-    """Read the tool's command line from the parsers it is parsed with."""
+    """Read the tool's command lines from the parsers they are parsed with."""
     from szkarpawa.cli.parser import (
         build_command_parser,
         build_mcp_parser,
@@ -164,15 +175,24 @@ def _cli(tool: Tool) -> dict[str, Any]:
             if entry["name"] in units:
                 entry["unit"] = units[entry["name"]]
         commands.append({"name": command.name, "options": read})
-    return {
-        "schema": f"{tool.name}-cli/1",
-        "programs": [
-            {
-                "name": tool.name,
-                "commands": sorted(commands, key=lambda c: str(c["name"])),
-            }
-        ],
-    }
+    programs: list[dict[str, Any]] = [
+        {
+            "name": tool.name,
+            "commands": sorted(commands, key=lambda c: str(c["name"])),
+        }
+    ]
+    mcp = f"{tool.name}-mcp"
+    scripts = _console_scripts(tool)
+    if unknown := scripts - {tool.name, mcp}:
+        raise _Failed(f"no parser of the console scripts {', '.join(sorted(unknown))}")
+    if mcp in scripts:
+        from szkarpawa.mcp.server import _parser
+
+        script = nogat_interface.read_argparse(
+            _parser(tool, mcp), tool.name, program=mcp
+        )
+        programs += script["programs"]
+    return {"schema": f"{tool.name}-cli/1", "programs": programs}
 
 
 def _mcp_tools(tool: Tool) -> list[Any]:
@@ -256,7 +276,8 @@ def snapshot(
     MissingDependencyError
         If the ``mcp`` or the ``server`` extra is not installed.
     RuntimeError
-        If ``commands list``, ``commands schema`` or ``config show`` fails.
+        If ``commands list``, ``commands schema`` or ``config show`` fails, or the
+        package installs a console script other than ``<tool>`` and ``<tool>-mcp``.
     """
     from szkarpawa.mcp.server import _require_sdk
     from szkarpawa.server import create_app, require_server_extra

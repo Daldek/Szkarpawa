@@ -66,6 +66,27 @@ class TestToolSnapshot:
         divide = next(c for c in catalog["commands"] if c["name"] == "calc divide")
         assert divide == TOOL.command_schema("calc divide").to_dict()["commands"][0]
 
+    def test_an_installed_mcp_script_is_a_program_of_its_own(
+        self, tmp_path, monkeypatch
+    ):
+        scripts = {"toy", "toy-mcp"}
+        monkeypatch.setattr(interface, "_console_scripts", lambda tool: scripts)
+        interface.write(tmp_path, TOOL)
+
+        programs = _read(tmp_path, "cli.json")["programs"]
+        assert [p["name"] for p in programs] == ["toy", "toy-mcp"]
+        (command,) = programs[1]["commands"]
+        assert command["name"] == "toy-mcp"
+        names = [o["name"] for o in command["options"]]
+        assert names == ["--allow-dir", "--allow-writes", "--tools"]
+
+    def test_a_console_script_without_a_parser_is_an_error(self, tmp_path, monkeypatch):
+        scripts = {"toy", "toy-worker"}
+        monkeypatch.setattr(interface, "_console_scripts", lambda tool: scripts)
+
+        with pytest.raises(RuntimeError, match="toy-worker"):
+            interface.write(tmp_path, TOOL)
+
     def test_the_command_line_has_every_command_mcp_and_server(self, written):
         commands = {
             c["name"]: {o["name"] for o in c["options"]}

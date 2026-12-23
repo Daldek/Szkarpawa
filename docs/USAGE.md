@@ -206,7 +206,8 @@ Every Nogat project commits `interface/`, the snapshot of its public interfaces
 `szkarpawa.testing.interface` writes it for a tool, in this process and without the
 machine's settings: `catalog.json` (every listed command of `commands schema
 --command`, unchanged), `cli.json` (the tool, `mcp`, `server` and every catalog
-command with its options), `mcp.json` (the tools of `<tool> mcp`), `openapi.json`
+command with its options, and the program `<tool>-mcp` where the package installs it),
+`mcp.json` (the tools of `<tool> mcp`), `openapi.json`
 and `routes.json` (the server's app), `library.json` (the signatures of the
 package's `__all__`), `config.json` (`config show` at its defaults, directories as
 `<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
