@@ -27,10 +27,21 @@ import enum
 import inspect
 import json
 import subprocess
+import types
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from types import NoneType
-from typing import Annotated, Any, get_args, get_origin, get_type_hints
+from typing import (
+    Annotated,
+    Any,
+    ForwardRef,
+    Literal,
+    TypeAliasType,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 __all__ = [
     "FORMAT",
@@ -71,7 +82,7 @@ def _json_default(value: Any) -> Any:
     if isinstance(value, enum.Enum):
         return _json_default(value.value)
     if isinstance(value, Path):
-        return str(value)
+        return value.as_posix()
     if value is None or type(value) in (str, int, float, bool):
         return value
     if isinstance(value, (tuple, list)):
@@ -362,8 +373,59 @@ class _StableDefault:
         return f"<{kind.__module__}.{kind.__qualname__}>"
 
 
+def _annotation(value: Any) -> str:
+    """Write an annotation in one form on every Python version.
+
+    ``str(inspect.Signature)`` follows ``repr`` of the annotations, which changes
+    between versions (``Optional[X]`` in 3.12, ``X | None`` since 3.14). Here a
+    union is always ``X | Y``, at any depth, and ``typing.`` is never written.
+    """
+    if value is None or value is NoneType:
+        return "None"
+    if value is Ellipsis:
+        return "..."
+    if isinstance(value, str):
+        return repr(value)
+    if isinstance(value, ForwardRef):
+        return repr(value.__forward_arg__)
+    if isinstance(value, TypeAliasType):  # `type X = ...`; its repr has no fixed form
+        return value.__name__
+    if isinstance(value, list):  # the parameters of a Callable
+        return "[" + ", ".join(_annotation(item) for item in value) + "]"
+    origin, args = get_origin(value), get_args(value)
+    if origin in (Union, types.UnionType):
+        return " | ".join(_annotation(item) for item in args)
+    if origin is Literal:
+        return "Literal[" + ", ".join(repr(_StableDefault(a)) for a in args) + "]"
+    if origin is Annotated:
+        items = [_annotation(args[0]), *(repr(_StableDefault(a)) for a in args[1:])]
+        return "Annotated[" + ", ".join(items) + "]"
+    if origin is not None and args:
+        name = (
+            origin.__name__
+            if isinstance(origin, TypeAliasType)
+            else repr(value).partition("[")[0].removeprefix("typing.")
+        )
+        return f"{name}[{', '.join(_annotation(item) for item in args)}]"
+    if isinstance(value, type) and origin is None:
+        module = value.__module__
+        prefix = "" if module in ("builtins", "typing") else f"{module}."
+        return prefix + value.__qualname__
+    return repr(value).removeprefix("typing.")
+
+
+class _StableAnnotation:
+    """An annotation that ``str(inspect.Signature)`` writes by `_annotation`."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __repr__(self) -> str:
+        return _annotation(self.value)
+
+
 def _signature(value: Any) -> str:
-    """Render a stable signature without repr(object) process addresses."""
+    """Render a signature without process addresses or the Python version's forms."""
     try:
         signature = inspect.signature(value, eval_str=True)
     except (NameError, ValueError, TypeError):
@@ -371,15 +433,22 @@ def _signature(value: Any) -> str:
             signature = inspect.signature(value)
         except (ValueError, TypeError):
             return "class" if inspect.isclass(value) else "callable"
+    empty = inspect.Signature.empty
     parameters = [
-        param.replace(default=_StableDefault(param.default))
-        if param.default is not param.empty
-        else param
+        param.replace(
+            default=param.default
+            if param.default is empty
+            else _StableDefault(param.default),
+            annotation=param.annotation
+            if param.annotation is empty
+            else _StableAnnotation(param.annotation),
+        )
         for param in signature.parameters.values()
     ]
-    if inspect.isclass(value):
-        signature = signature.replace(return_annotation=inspect.Signature.empty)
-    rendered = str(signature.replace(parameters=parameters))
+    returns = empty if inspect.isclass(value) else signature.return_annotation
+    if returns is not empty:
+        returns = _StableAnnotation(returns)
+    rendered = str(signature.replace(parameters=parameters, return_annotation=returns))
     return f"class {rendered}" if inspect.isclass(value) else rendered
 
 
@@ -396,7 +465,9 @@ def read_library(package: Any, project: str) -> dict[str, Any]:
     exports = []
     for name in sorted(names):
         value = getattr(package, name)
-        if callable(value):
+        if get_origin(value) in (Union, types.UnionType):
+            signature = "constant: typing.Union"  # one class since Python 3.14
+        elif callable(value):
             signature = _signature(value)
         else:
             kind = type(value)
@@ -595,9 +666,12 @@ def read_config(
     Run the tool with an empty, isolated configuration so every key is at its
     default; a key from any other source is refused. Each key keeps its default;
     each credential is ``{"secret": true}`` with no value, whatever its state.
-    ``placeholders`` replaces machine-specific prefixes of string defaults
-    (``{"/tmp/x/data": "<data_dir>"}``), longest first, so the snapshot is the
-    same on every machine.
+    ``placeholders`` names the machine's directories
+    (``{"<data_dir>": "/tmp/x/data"}``) that string defaults are written with, the
+    longest directory first and ``/`` between the parts, so the snapshot is the
+    same on every machine. Where a system has one directory for two of them (macOS:
+    data and state), the key's own name decides (``state_dir``: ``<state_dir>``),
+    else the order given.
     """
     data = json.loads(document) if isinstance(document, str) else dict(document)
     if str(data.get("schema", "")).endswith("-result/1") and isinstance(
@@ -606,24 +680,40 @@ def read_config(
         data = dict(data["result"])
     if not isinstance(data.get("keys"), Mapping):
         raise ValueError("Expected a config show document with keys")
-    replace = sorted((placeholders or {}).items(), key=lambda item: -len(item[0]))
+    directories = sorted(
+        (
+            (text, str(path).rstrip("/\\"))
+            for text, path in (placeholders or {}).items()
+        ),
+        key=lambda item: -len(item[1]),
+    )
 
-    def portable(value: Any) -> Any:
-        if isinstance(value, str):
-            for prefix, placeholder in replace:
-                base = prefix.rstrip("/")
-                if value == base or value.startswith(base + "/"):
-                    return placeholder + value[len(base) :]
+    def portable(value: Any, key: str) -> Any:
         if isinstance(value, list):
-            return [portable(item) for item in value]
-        return value
+            return [portable(item, key) for item in value]
+        if not isinstance(value, str):
+            return value
+        inside = [
+            (text, value[len(path) :])
+            for text, path in directories
+            if value.startswith(path) and value[len(path) :][:1] in ("", "/", "\\")
+        ]
+        if not inside:
+            return value
+        rest = inside[0][1]
+        same = [text for text, other in inside if other == rest]
+        text = f"<{key}>" if f"<{key}>" in same else same[0]
+        return text + rest.replace("\\", "/")
 
     keys: dict[str, Any] = {}
     for name, entry in data["keys"].items():
         source = entry.get("source") if isinstance(entry, Mapping) else None
         if source != "default":
             raise ValueError(f"Key {name} comes from {source!r}, not its default")
-        keys[name] = {"secret": False, "default": _plain(portable(entry.get("value")))}
+        keys[name] = {
+            "secret": False,
+            "default": _plain(portable(entry.get("value"), name)),
+        }
     for name in data.get("credentials") or {}:
         keys[name] = {"secret": True}
     return {"schema": f"{project}-config/1", "keys": dict(sorted(keys.items()))}
@@ -670,7 +760,7 @@ def write_interface(
 
     Available members are JSON, unavailable ones are absent files documented
     with nonempty reasons. Never commit JSON absence markers. Repeated writes
-    produce byte-identical UTF-8 files with sorted keys and final newlines;
+    produce byte-identical UTF-8 files with sorted keys, LF and final newlines;
     native catalog operation objects are not modified by the writer.
     """
     if set(members) | set(absent) != _MEMBERS or set(members) & set(absent):
@@ -693,6 +783,7 @@ def write_interface(
                 )
                 + "\n",
                 encoding="utf-8",
+                newline="\n",
             )
     lines = [
         "# Interface snapshot",
@@ -705,4 +796,6 @@ def write_interface(
         lines += [f"- `{name}`: {absent[name]}" for name in sorted(absent)]
     else:
         lines.append("All members are available.")
-    (directory / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (directory / "README.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+    )

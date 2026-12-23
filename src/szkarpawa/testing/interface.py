@@ -209,8 +209,8 @@ def _config(tool: Tool, run: Callable[[list[str]], str]) -> dict[str, Any]:
         document,
         tool.name,
         placeholders={
-            default_data_dir(): "<data_dir>",
-            default_state_dir(): "<state_dir>",
+            "<data_dir>": default_data_dir(),
+            "<state_dir>": default_state_dir(),
         },
     )
 
