@@ -77,9 +77,10 @@ STORE_MARKERS: Final = (
     "kartograf-store.json",
     "obserwator-store.json",
     "obserwator-data.json",
+    "koga-store.json",
 )
-"""Marker files of the versioned stores of the other Nogat tools (DEV-19.12):
-Kartograf's store, Obserwator's raw root and its data root (Obserwator's ADR-017); a
+"""Marker files of the versioned stores of the Nogat tools (DEV-19.12): Kartograf's
+store, Obserwator's raw root and its data root (Obserwator's ADR-017), Koga's store; a
 store is recognised by the name of this file alone, nothing is imported from those
 tools."""
 

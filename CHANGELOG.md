@@ -46,6 +46,8 @@ All notable changes to Szkarpawa. The format follows
 - The reference corpus writes a path in the directory of its case with `/` on every
   platform, so a corpus recorded on Linux or macOS holds on Windows. No recorded case
   changes.
+- An output directory in a store of Koga (`koga-store.json`) is refused like one in
+  Kartograf's or Obserwator's: `conflict`, `output_in_store` (Nogat DEV-19.11).
 - Nogat's files are copied again from standard 1.12: `error_registry.json` (the
   meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
   `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
