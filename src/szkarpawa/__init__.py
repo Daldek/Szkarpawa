@@ -23,7 +23,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
@@ -91,10 +91,12 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "RangeTable": ("szkarpawa._ranges", "RangeTable"),
     "TypicalRange": ("szkarpawa._ranges", "TypicalRange"),
     "ConstraintRange": ("szkarpawa._formulas", "ConstraintRange"),
+    "FORMULA_ERRORS": ("szkarpawa._formulas", "ERRORS"),
     "checked_inputs": ("szkarpawa._formulas", "checked_inputs"),
     "checked_outputs": ("szkarpawa._formulas", "checked_outputs"),
     "constraint_option": ("szkarpawa._formulas", "constraint_option"),
     "constraint_range": ("szkarpawa._formulas", "constraint_range"),
+    "constraint_ranges": ("szkarpawa._formulas", "constraint_ranges"),
     "record_formula": ("szkarpawa._formula_versions", "record"),
     "recording_formulas": ("szkarpawa._formula_versions", "recording"),
     # attribution
@@ -150,6 +152,7 @@ __all__ = [
     "ERROR_CODES",
     "Effects",
     "ErrorSpec",
+    "FORMULA_ERRORS",
     "FRAMEWORK_NOTICES",
     "FileRecord",
     "Flow",
@@ -196,6 +199,7 @@ __all__ = [
     "conflict_error",
     "constraint_option",
     "constraint_range",
+    "constraint_ranges",
     "current_attribution",
     "current_tool",
     "error_document",
@@ -253,12 +257,14 @@ if TYPE_CHECKING:
     from szkarpawa._attribution import current as current_attribution
     from szkarpawa._formula_versions import record as record_formula
     from szkarpawa._formula_versions import recording as recording_formulas
+    from szkarpawa._formulas import ERRORS as FORMULA_ERRORS
     from szkarpawa._formulas import (
         ConstraintRange,
         checked_inputs,
         checked_outputs,
         constraint_option,
         constraint_range,
+        constraint_ranges,
     )
     from szkarpawa._inputs import read_json, read_json_lines
     from szkarpawa._outputs import (

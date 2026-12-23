@@ -4,6 +4,30 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [0.6.0] - 2026-12-23
+
+### Added
+
+- `FORMULA_ERRORS` and `constraint_ranges` in `szkarpawa.__all__`, beside
+  `checked_inputs`, `checked_outputs` and `JsonResultMixin`: the library API a tool's
+  formula and result modules import (Nogat AGI-7.1), so that Statystyk no longer takes
+  them from the private `szkarpawa._formulas` and `szkarpawa._serialization`. The
+  contract tests in `tests/contract/test_library_api.py` keep their behaviour;
+  `docs/USAGE.md` describes them.
+- `szkarpawa.testing.interface`: the `interface/` snapshot of a tool (Nogat AGI-4.5,
+  `nogat-interface/1`), written and checked with `python -m szkarpawa.testing.interface
+  write|check --tool <module>:<attribute> --directory interface` or, in a tool's gate,
+  `interface.assert_fresh(directory, TOOL)`: its catalog (every command, unchanged),
+  command line, MCP tools, OpenAPI and routes, library, configuration defaults and
+  error codes, read in this process without the machine's settings; a tool names its
+  GUI's apps and its stored calls of other tools. It wraps
+  `szkarpawa.nogat_interface`, a byte-for-byte copy of Nogat's reference module that
+  every tool on Szkarpawa takes from here (ECO-106).
+  `cli.json` also has the program `<tool>-mcp` where the package installs that script;
+  any other console script of the package is an error.
+- `interface/`: Szkarpawa's own snapshot, its library and error codes; the gate fails
+  while it is stale (`tests/contract/test_interface_snapshot.py`).
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

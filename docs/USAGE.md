@@ -148,6 +148,21 @@ replaced is no group of the help or a family of `--tools`. It keeps its referenc
 corpus, in which the notice counts: a command that starts to carry it raises its
 `computation_version`.
 
+## Formula and result modules
+
+A tool's formula modules take their checks from `szkarpawa`, never from its private
+modules (Nogat AGI-7.1): `checked_inputs(spec, **inputs)` refuses an input with
+`InvalidParameterError` (its `option` the input) and warns `OutsideApplicability`;
+`checked_outputs(spec, outputs, inputs)` refuses a result that is not finite or lies
+beyond its physical range with `CalculationError` and records the formula's version;
+`FORMULA_ERRORS.calculation(message, details)` gives the `CalculationError` of a
+result the formula itself cannot reach (a fit that does not converge), and
+`FORMULA_ERRORS.validation` the refusal of an input. `constraint_range` declares the
+range an applicability constraint puts on a quantity, `constraint_ranges()` returns
+every declaration, for a test that each applicability constraint has one. A result
+dataclass inherits `JsonResultMixin` for `to_dict()` and `to_json()` (NumPy arrays
+and scalars, enums, `NaN` as `null`).
+
 ## Computation versions and the reference corpus
 
 Each command has an integer `computation_version`, 1 at first, raised whenever its
@@ -184,6 +199,34 @@ python -m szkarpawa.testing.corpus record --tool demo.tool:TOOL --directory test
 python -m szkarpawa.testing.corpus check --tool demo.tool:TOOL --directory tests/reference
 ```
 
+## The interface snapshot
+
+Every Nogat project commits `interface/`, the snapshot of its public interfaces
+(Nogat AGI-4.5), which Nogat's conformance checker reads at a candidate's commits.
+`szkarpawa.testing.interface` writes it for a tool, in this process and without the
+machine's settings: `catalog.json` (every listed command of `commands schema
+--command`, unchanged), `cli.json` (the tool, `mcp`, `server` and every catalog
+command with its options, and the program `<tool>-mcp` where the package installs it),
+`mcp.json` (the tools of `<tool> mcp`), `openapi.json`
+and `routes.json` (the server's app), `library.json` (the signatures of the
+package's `__all__`), `config.json` (`config show` at its defaults, directories as
+`<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
+error registry's codes). `calls.json` is absent unless the tool names the function
+that returns the calls of other tools it stores; a tool with a GUI names its apps for
+`routes.json`. It needs the `mcp` and `server` extras.
+
+```sh
+python -m szkarpawa.testing.interface write --tool demo.tool:TOOL --directory interface
+python -m szkarpawa.testing.interface check --tool demo.tool:TOOL --directory interface
+# a GUI's app and stored calls: --app gui=demo.gui:create_app --calls demo.store:calls
+```
+
+The tool's gate keeps it fresh with a test,
+`interface.assert_fresh(ROOT / "interface", TOOL)` (the same `apps` and `calls`),
+which fails naming the files that differ and the command that writes them again.
+Without `--tool` the command writes Szkarpawa's own snapshot, its library and error
+codes.
+
 ## Environment
 
 Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
@@ -195,8 +238,9 @@ README and `.env.example` (DEV-18.3).
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
-Nogat's reference modules. All are byte-for-byte copies (DEV-15.6), listed with their
+`error_registry.json`; `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` and
+`szkarpawa.nogat_interface` are Nogat's reference modules. All are byte-for-byte
+copies (DEV-15.6), listed with their
 Nogat commits in
 [src/szkarpawa/schemas/nogat/README.md](../src/szkarpawa/schemas/nogat/README.md); a
 tool on Szkarpawa takes them from here and keeps no copy of its own (ECO-106).
