@@ -35,6 +35,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "Rendered": ("szkarpawa.tool", "Rendered"),
     "Renderer": ("szkarpawa.tool", "Renderer"),
     "ResultView": ("szkarpawa.tool", "ResultView"),
+    "Store": ("szkarpawa.tool", "Store"),
     "current_tool": ("szkarpawa.tool", "current_tool"),
     "load_tool": ("szkarpawa.tool", "load_tool"),
     # declarations
@@ -207,6 +208,7 @@ __all__ = [
     "ResultView",
     "Setting",
     "Step",
+    "Store",
     "Tool",
     "TypicalRange",
     "UnreferencedFormula",
@@ -385,6 +387,7 @@ if TYPE_CHECKING:
         Rendered,
         Renderer,
         ResultView,
+        Store,
         Tool,
         current_tool,
         load_tool,

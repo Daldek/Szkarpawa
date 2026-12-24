@@ -44,6 +44,7 @@ import textwrap
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, NoReturn
 
 from szkarpawa.catalog.lines import option_arguments
@@ -66,6 +67,7 @@ __all__ = [
     "build_root_parser",
     "build_server_parser",
     "by_group",
+    "general_flags",
     "join_negative_values",
     "missing_value",
     "option_name",
@@ -110,6 +112,8 @@ _METAVARS: Final = {
     "object_list": "JSON",
 }
 _NUMERIC: Final = ("number", "integer", "number_list", "number_or_list")
+_HELP_EXAMPLES: Final = 3
+"""Commands with an example at the end of the help of the program and of a group."""
 _VALUE_INDENT: Final = 4
 _USAGE_HANG: Final = 4
 
@@ -373,9 +377,18 @@ def _wrap_usage(words: Sequence[str], lang: Lang) -> str:
 
 
 def _example_line(command: Command, example: Mapping[str, object]) -> str:
-    """Return the canonical line of an example of ``command`` (``format_command``)."""
-    words = [command.tool, *command.name.split(), *option_arguments(command, example)]
-    return shlex.join(words)
+    """Return the canonical line of an example of ``command`` for its help.
+
+    The catalog's examples run in the tool's repository; a reader has files of their
+    own, so an input file is written by its name alone.
+    """
+    shown = {
+        option.name: Path(str(example[option.name])).name
+        for option in command.options
+        if option.path_role == "input" and example.get(option.name) is not None
+    }
+    words = option_arguments(command, {**example, **shown})
+    return shlex.join([command.tool, *command.name.split(), *words])
 
 
 # --- general flags --------------------------------------------------------------------
@@ -449,9 +462,11 @@ class _BooleanAction(argparse.BooleanOptionalAction):
 
 
 def _add_general_arguments(
-    group: argparse._ArgumentGroup, tool: str, lang: Lang
+    group: argparse._ArgumentGroup, tool: str, lang: Lang, *, schema: bool = True
 ) -> None:
     """Add ``-h``, ``-V``, ``--json``, ``--schema``, ``--lang``, ``-v`` and ``-q``.
+
+    ``mcp`` and ``server`` are in no catalog, so they have no ``--schema``.
 
     ``-V`` is a switch: the entry point prints the version of the tool ``tool``.
     """
@@ -471,13 +486,14 @@ def _add_general_arguments(
         default=argparse.SUPPRESS,
         help=text("help_json", lang, tool=tool),
     )
-    group.add_argument(
-        "--schema",
-        dest=DEST_SCHEMA,
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help=text("help_schema", lang, tool=tool),
-    )
+    if schema:
+        group.add_argument(
+            "--schema",
+            dest=DEST_SCHEMA,
+            action="store_true",
+            default=argparse.SUPPRESS,
+            help=text("help_schema", lang, tool=tool),
+        )
     group.add_argument(
         "--lang",
         dest=DEST_LANG,
@@ -501,6 +517,17 @@ def _add_general_arguments(
         default=argparse.SUPPRESS,
         help=text("help_quiet", lang),
     )
+
+
+def general_flags(given: Mapping[str, Any]) -> dict[str, bool]:
+    """Return which general switches a parsed line gives, by name."""
+    return {
+        "json": bool(given.get(DEST_JSON, False)),
+        "schema": bool(given.get(DEST_SCHEMA, False)),
+        "verbose": bool(given.get(DEST_VERBOSE, False)),
+        "quiet": bool(given.get(DEST_QUIET, False)),
+        "version": bool(given.get(DEST_VERSION, False)),
+    }
 
 
 # --- command parser -------------------------------------------------------------------
@@ -890,14 +917,9 @@ def parse_command_line(
         join_negative_values(arguments, command)
     )
     given = vars(namespace)
-    flags = {
-        "json": bool(given.get(DEST_JSON, False)),
-        "schema": bool(given.get(DEST_SCHEMA, False)),
-        "verbose": bool(given.get(DEST_VERBOSE, False)),
-        "quiet": bool(given.get(DEST_QUIET, False)),
-    }
-    if given.get(DEST_VERSION, False):
-        return CommandLine(options={}, version=True, flags={}, **flags)
+    flags = general_flags(given)
+    if flags["version"]:
+        return CommandLine(options={}, flags={}, **flags)
     if extras:
         raise _unrecognized(parser, command, extras)
     options: dict[str, Any] = {}
@@ -958,20 +980,19 @@ def _help_parser(
     )
 
 
+def _lines_block(lines: Iterable[str], lang: Lang) -> str:
+    """Return the block of examples that ends a help (AGI-3.7)."""
+    return "\n".join((text("examples", lang), *(f"  {line}" for line in lines)))
+
+
 def _examples_block(commands: Sequence[Command], lang: Lang) -> str:
-    """Examples built from the first catalog command that has one."""
-    for command in commands:
-        if command.examples:
-            line = _example_line(command, command.examples[0])
-            return "\n".join(
-                (
-                    text("examples", lang),
-                    f"  {line}",
-                    f"  {line} --json",
-                    f"  {command.tool} {command.name} --schema",
-                )
-            )
-    return ""
+    """Examples of a few commands: a call each, one that needs no file where it can."""
+    lines = []
+    for command in commands[:_HELP_EXAMPLES]:
+        reads = {o.name for o in command.options if o.path_role == "input"}
+        example = min(command.examples, key=lambda item: len(reads & item.keys()))
+        lines.append(_example_line(command, example))
+    return _lines_block(lines, lang) if lines else ""
 
 
 def by_group(commands: Sequence[Command]) -> dict[str, list[Command]]:
@@ -1019,14 +1040,8 @@ def build_root_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
         f"{lead}{name} {_MCP_USAGE}\n"
         f"{lead}{name} {_SERVER_USAGE}"
     )
-    epilog = "\n\n".join(
-        block
-        for block in (
-            text("root_footer", lang, tool=name),
-            _examples_block(commands, lang),
-        )
-        if block
-    )
+    first = [members[0] for members in by_group(commands).values()]
+    epilog = _joined(text("root_footer", lang, tool=name), _examples_block(first, lang))
     summary = tool.summary_pl if lang == "pl" else tool.summary
     parser = _help_parser(
         name,
@@ -1074,6 +1089,7 @@ def build_group_parser(tool: Tool, group: str, lang: Lang = "pl") -> CatalogPars
         replaces, each with the name to use (AGI-3.20).
     """
     name = tool.name
+    listed = [c for c in tool.listed_commands() if c.group == group]
     former = _former_commands(c for c in tool.commands() if c.group == group)
     parser = _help_parser(
         f"{name} {group}",
@@ -1082,18 +1098,18 @@ def build_group_parser(tool: Tool, group: str, lang: Lang = "pl") -> CatalogPars
         _joined(
             text("group_footer", lang, tool=name, group=group),
             _former_block(former, lang, tool.removed_in),
+            _examples_block(listed, lang),
         ),
         lang,
         headline=text("group_description", lang, group=group, title=tool.title),
     )
     listing = parser.add_argument_group(text("group_title", lang, group=group))
-    for command in tool.listed_commands():
-        if command.group == group:
-            listing.add_argument(
-                command.subcommand,
-                metavar=command.subcommand,
-                help=_escape(command.summarize(lang)),
-            )
+    for command in listed:
+        listing.add_argument(
+            command.subcommand,
+            metavar=command.subcommand,
+            help=_escape(command.summarize(lang)),
+        )
     general = parser.add_argument_group(text("general_options", lang))
     _add_general_arguments(general, name, lang)
     return parser
@@ -1114,9 +1130,8 @@ def build_mcp_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     CatalogParser
         Parser of the server options (:func:`szkarpawa.mcp.server.add_arguments`:
         ``--allow-dir DIR`` (repeatable), ``--allow-writes``, ``--tools FAMILIES``)
-        and ``-h``. It has no ``--lang``: the MCP output is always English, so the
-        option is refused when the server starts (:mod:`szkarpawa.cli.main`); it
-        still selects the language of this help.
+        and the general flags; ``--lang`` is the language of this help and of an error
+        on stderr, never of the protocol, which is English.
     """
     from szkarpawa.mcp.server import add_arguments
 
@@ -1124,11 +1139,17 @@ def build_mcp_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
         f"{tool.name} mcp",
         f"{tool.name} {_MCP_USAGE}",
         text("mcp_description", lang),
-        "",
+        _lines_block(
+            (
+                f"{tool.name} mcp",
+                f"{tool.name} mcp --tools core",
+                f"{tool.name} mcp --allow-dir . --allow-writes",
+            ),
+            lang,
+        ),
         lang,
     )
     group = parser.add_argument_group(text("options", lang))
-    group.add_argument("-h", "--help", action="help", help=text("help_help", lang))
     add_arguments(
         group,
         {
@@ -1137,6 +1158,8 @@ def build_mcp_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
             "tools": text("mcp_tools", lang),
         },
     )
+    general = parser.add_argument_group(text("general_options", lang))
+    _add_general_arguments(general, tool.name, lang, schema=False)
     return parser
 
 
@@ -1177,10 +1200,9 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     -------
     CatalogParser
         Parser of ``--host`` (``szkarpawa.server.DEFAULT_HOST``), ``--port`` (the
-        setting ``port``, ``None`` where the tool has none) and ``-h``. Like ``<tool>
-        mcp`` it has no ``--lang``: the server's documents are English and its problem
-        titles follow ``Accept-Language``, so the option is refused when the server
-        starts (:mod:`szkarpawa.cli.main`); it still selects the language of this help.
+        setting ``port``, ``None`` where the tool has none) and the general flags;
+        ``--lang`` is the language of this help and of an error on stderr, never of the
+        server's documents, whose titles follow ``Accept-Language``.
     """
     from szkarpawa._settings import resolve_setting, server_credentials
     from szkarpawa.server import DEFAULT_HOST
@@ -1191,11 +1213,16 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
         f"{tool.name} server",
         f"{tool.name} {_SERVER_USAGE}",
         text("server_description", lang, tool=tool.name, variable=variable),
-        "",
+        _lines_block(
+            (
+                f"{tool.name} server --port {port or 8080}",
+                f"{tool.name} server --port 0",
+            ),
+            lang,
+        ),
         lang,
     )
     group = parser.add_argument_group(text("options", lang))
-    group.add_argument("-h", "--help", action="help", help=text("help_help", lang))
     group.add_argument(
         "--host",
         default=DEFAULT_HOST,
@@ -1206,4 +1233,6 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
         default=port or None,
         help=text("server_port" if port else "server_port_none", lang, port=port),
     )
+    general = parser.add_argument_group(text("general_options", lang))
+    _add_general_arguments(general, tool.name, lang, schema=False)
     return parser

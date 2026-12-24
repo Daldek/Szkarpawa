@@ -22,7 +22,7 @@ Options
 (every path option of a call is checked); ``--allow-writes`` lets the writing tools
 write, without it they only plan (``check``); ``--tools FAMILIES`` limits the tools to
 the given families (the command groups and ``core``). They are shared by the word
-``mcp`` of a tool's command line (:func:`run_arguments`) and its console script
+``mcp`` of a tool's command line (:func:`run_values`) and its console script
 ``<tool>-mcp`` (:func:`main`), and by :func:`create_server` and :func:`run_stdio` as
 keyword arguments.
 
@@ -68,8 +68,8 @@ __all__ = [
     "add_arguments",
     "create_server",
     "main",
-    "run_arguments",
     "run_stdio",
+    "run_values",
 ]
 
 SDK_REQUIREMENT: Final = "mcp>=2.3,<3"
@@ -403,7 +403,7 @@ def add_arguments(
     parser.add_argument(
         "--allow-writes",
         dest=_DEST_ALLOW_WRITES,
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
         default=argparse.SUPPRESS,
         help=texts[_DEST_ALLOW_WRITES],
     )
@@ -455,6 +455,33 @@ def _serve(tool: Tool, prog: str, arguments: Sequence[str]) -> int:
         values = vars(parser.parse_args(list(arguments)))
     except SystemExit as exc:  # argparse prints the help after --help and exits with 0
         return exc.code if isinstance(exc.code, int) else 0
+    return run_values(tool, values)
+
+
+def run_values(tool: Tool, values: Mapping[str, Any]) -> int:
+    """Serve a tool's MCP server over stdio with the parsed :func:`add_arguments`.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool whose catalog the server serves.
+    values : Mapping
+        The namespace of a parser that has the options; other names are ignored.
+
+    Returns
+    -------
+    int
+        ``0`` when the client closed the connection.
+
+    Raises
+    ------
+    InvalidParameterError
+        If a directory or the list of families is invalid.
+    NotFoundError
+        If an allowed directory does not exist.
+    MissingDependencyError
+        If the ``mcp`` package (2.x) is not installed.
+    """
     tools = values.get(_DEST_TOOLS)
     run_stdio(
         tool,
@@ -463,39 +490,6 @@ def _serve(tool: Tool, prog: str, arguments: Sequence[str]) -> int:
         families=None if tools is None else parse_families(tools),
     )
     return 0
-
-
-def run_arguments(tool: Tool, arguments: Sequence[str]) -> int:
-    """Serve a tool's MCP server over stdio with the options of the word ``mcp``.
-
-    The command line of a tool (``<tool> mcp [--allow-dir DIR]... [--allow-writes]
-    [--tools FAMILIES]``) passes the words after ``mcp``; it prints its own,
-    translated help and reports the errors this function raises.
-
-    Parameters
-    ----------
-    tool : Tool
-        The tool whose catalog the server serves.
-    arguments : sequence of str
-        The words after ``mcp``: the options of :func:`add_arguments` (``--help``
-        prints the English help).
-
-    Returns
-    -------
-    int
-        ``0`` when the client closed the connection (or after ``--help``).
-
-    Raises
-    ------
-    InvalidParameterError
-        If a word is not a server option (``details.reason`` ``usage``), or a
-        directory or the list of families is invalid.
-    NotFoundError
-        If an allowed directory does not exist.
-    MissingDependencyError
-        If the ``mcp`` package (2.x) is not installed.
-    """
-    return _serve(tool, f"{tool.name} mcp", arguments)
 
 
 def main(tool: Tool, argv: Sequence[str] | None = None) -> int:

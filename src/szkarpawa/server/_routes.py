@@ -203,7 +203,7 @@ def refuse_paths(served: Served, options: Mapping[str, object]) -> None:
             "option": given,
             "path_role": option.path_role,
         }
-        if option.path_role == "output":
+        if option.writes:
             hint = (
                 "Leave the option out: the server writes no file and answers the "
                 "result inline."

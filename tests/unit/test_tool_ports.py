@@ -51,7 +51,7 @@ def test_a_setting_of_the_tool_comes_before_its_declared_port(ports, monkeypatch
     assert [cli.main(tool, ["server"]) for tool in (TOOL, OTHER)] == [0, 0]
     assert ports == [8079, 9001]
     setting = resolve_setting("port", tool=OTHER)
-    assert (setting.source, setting.detail) == ("environment", "OTHER_PORT")
+    assert (setting.source, setting.name) == ("env", "OTHER_PORT")
 
 
 class TestNoDeclaredPort:

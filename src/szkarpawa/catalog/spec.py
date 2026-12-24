@@ -108,7 +108,7 @@ OptionType = Literal[
     "path",
     "object",
 ]
-PathRole = Literal["input", "output"]
+PathRole = Literal["input", "output", "root"]
 Cardinality = Literal["single", "bounded", "unbounded"]
 Lang = Literal["pl", "en"]
 
@@ -137,6 +137,8 @@ SCALAR_TYPES: Final[tuple[str, ...]] = (
 """Option types a URL query carries: a command with no other option is a ``GET``."""
 SWITCHES: Final = frozenset({"check", "force", "yes"})
 """Boolean options that are given or not, so without a ``--no-`` flag (AGI-3.11)."""
+TARGETS: Final = frozenset({"root", "output_dir"})
+"""The two targets of a command that writes files, never both (DEV-19.1)."""
 ERROR_CODE_NAMES: Final[tuple[str, ...]] = COMMAND_ERRORS
 """Registry codes a command can declare in :attr:`Command.errors`."""
 
@@ -583,9 +585,11 @@ class Option:
     unit : str, optional
         Unit of the value (``"km"``, ``"m/m"``, ``"mm"``, ``"min"``, ``"km2"``,
         ``"m3/s"``...).
-    path_role : {"input", "output"}, optional
+    path_role : {"input", "output", "root"}, optional
         Role of a ``path`` option, required for it and forbidden for other types:
-        ``"input"`` is read, ``"output"`` is a file the command writes.
+        ``"input"`` is read, ``"output"`` is a file or a directory of plain files the
+        command writes, ``"root"`` the root of the tool's store it writes into
+        (DEV-19.1). A store that a command only reads is an ``"input"``.
     meanings, meanings_pl : Mapping of str to str, optional
         One-line meaning of every allowed value of a ``choice`` option (English,
         Polish); the keys are exactly ``choices``.
@@ -713,7 +717,7 @@ class Option:
             raise bad("the lower bound must be below exclusive_maximum")
         if self.type == "path":
             if self.path_role not in get_args(PathRole):
-                raise bad("a path option needs path_role 'input' or 'output'")
+                raise bad("a path option needs path_role 'input', 'output' or 'root'")
         elif self.path_role is not None:
             raise bad("path_role is allowed only for type 'path'")
         if self.unit is not None and (not isinstance(self.unit, str) or not self.unit):
@@ -784,8 +788,8 @@ class Option:
 
     @property
     def writes(self) -> bool:
-        """bool: the option is an output path (``path_role == "output"``)."""
-        return self.path_role == "output"
+        """bool: the command writes there (``path_role`` ``output`` or ``root``)."""
+        return self.path_role in ("output", "root")
 
     def describe(self, lang: Lang = "en") -> str:
         """Return the description in ``lang``.
@@ -988,6 +992,9 @@ class Command:
         Options in catalog order; names are unique.
     one_of : tuple of tuple of str, optional
         Alternative option groups; exactly one group must be given completely.
+    at_most_one : tuple of tuple of str, optional
+        Groups of options of which at most one is given. ``root`` and ``output_dir``
+        of one command always are such a group (DEV-19.1), declared or not.
     result_schema : str
         Id of the domain document in the ``result`` of the envelope
         (``"<tool>-<group>-<command>/1"``), with the prefix of :attr:`operation_id`.
@@ -1084,6 +1091,7 @@ class Command:
     deprecated_result_fields: tuple[tuple[str, str], ...] = ()
     computation_version: int = 1
     replaced_by: str | None = None
+    at_most_one: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the field values."""
@@ -1177,6 +1185,7 @@ class Command:
             raise bad("the deprecated names of the options must be unique names")
         self._check_deprecated(bad)
         self._check_one_of(names, bad)
+        self._check_at_most_one(names, bad)
         check = next((o for o in self.options if o.name == "check"), None)
         if check is not None and check.type != "boolean":
             raise bad("the option 'check' must be a boolean (it asks for the plan)")
@@ -1262,6 +1271,29 @@ class Command:
             if overlap:
                 raise bad(f"required options cannot be part of one_of: {overlap}")
 
+    def _check_at_most_one(
+        self, names: list[str], bad: Callable[[str], ValueError]
+    ) -> None:
+        groups = self.at_most_one
+        if not isinstance(groups, tuple) or not all(
+            isinstance(group, tuple) and len(group) > 1 and set(group) <= set(names)
+            for group in groups
+        ):
+            raise bad("at_most_one holds groups of two options of the command or more")
+        if len({name for group in groups for name in group}) != sum(map(len, groups)):
+            raise bad("an option belongs to one group of at_most_one")
+
+    @property
+    def exclusive(self) -> tuple[tuple[str, ...], ...]:
+        """Tuple of tuple of str: :attr:`at_most_one` with the group of the targets."""
+        names = {option.name for option in self.options}
+        grouped = {
+            name for group in (*self.at_most_one, *self.one_of) for name in group
+        }
+        if names >= TARGETS and not TARGETS & grouped:
+            return (*self.at_most_one, tuple(sorted(TARGETS, reverse=True)))
+        return self.at_most_one
+
     @property
     def mcp_description(self) -> str:
         """str: the description of its MCP tool: summary, description and rules.
@@ -1275,18 +1307,22 @@ class Command:
 
     @property
     def writes(self) -> bool:
-        """bool: the command writes a file (an option has ``path_role="output"``)."""
+        """bool: the command writes (an option has ``path_role`` output or root)."""
         return any(option.writes for option in self.options)
 
     @property
     def effects(self) -> Effects:
-        """Effects: what the command does to the outside world (AGI-2.2)."""
+        """Effects: what the command does to the outside world (AGI-2.2).
+
+        A plain file can be replaced (``force``); a store only grows (DEV-19.9).
+        """
+        plain = any(option.path_role == "output" for option in self.options)
         return Effects(
             read_only=not self.writes,
-            writes="replace" if self.writes else "none",
+            writes="replace" if plain else "add" if self.writes else "none",
             idempotent=True,
             network=self.network,
-            destructive=self.writes,
+            destructive=plain,
         )
 
     @property

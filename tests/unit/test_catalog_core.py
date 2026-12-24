@@ -1660,6 +1660,32 @@ class TestValidateCommand:
         assert error.details == {"option": "b", "reason": "missing_option"}
 
 
+class TestAtMostOne:
+    """Options that exclude each other, the two places of a store among them."""
+
+    def test_two_of_a_group_are_refused_and_one_or_none_passes(self):
+        command = _command(
+            options=(_opt("a", "integer"), _opt("b", "integer")),
+            at_most_one=(("a", "b"),),
+        )
+        for options in ({}, {"a": 1}, {"b": 1}):
+            TOOL.validate_command(command, options)
+        assert _invalid(command, {"a": 1, "b": 2}).details["reason"] == "one_of"
+
+    def test_a_store_and_an_output_directory_exclude_each_other(self):
+        command = _command(
+            options=(
+                _opt("root", "path", path_role="root"),
+                _opt("output_dir", "path", path_role="output"),
+                _opt("force", "boolean", default=False),
+                _opt("check", "boolean", default=False),
+            )
+        )
+        error = _invalid(command, {"root": "a", "output_dir": "b"})
+        assert error.details["reason"] == "one_of"
+        assert command.exclusive == (("root", "output_dir"),)
+
+
 class TestNumberOrList:
     """``number_or_list``: one number or a list, each form kept as given."""
 

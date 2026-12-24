@@ -46,6 +46,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, Final
 
 from szkarpawa._attribution import Attribution, AttributionFactory, AttributionLike
+from szkarpawa._polish import ErrorTexts
 from szkarpawa._ranges import RangeTable, TypicalRange
 from szkarpawa.catalog.notices import FRAMEWORK_NOTICES, NoticeRegistry
 from szkarpawa.catalog.spec import TOOL_NAME, Command
@@ -65,6 +66,7 @@ __all__ = [
     "Rendered",
     "Renderer",
     "ResultView",
+    "Store",
     "Tool",
     "current_tool",
 ]
@@ -111,6 +113,27 @@ Called with the ``result`` of the envelope without its ``schema`` and ``files`` 
 language; the generic layout walks its return instead (:attr:`Tool.result_view`). The
 JSON output is not affected.
 """
+
+
+@dataclass(frozen=True, kw_only=True)
+class Store:
+    """The versioned store of a tool (Nogat DEV §19).
+
+    Its root is the setting ``root``: the option ``--root``, ``<TOOL>_ROOT``,
+    ``[<tool>] root`` of ``nogat.toml``, then ``<data_dir>/<directory>`` (DEV-19.2);
+    :func:`~szkarpawa.resolve_setting` gives it with its source, and ``config show``
+    reports it (DEV-18.6).
+
+    Parameters
+    ----------
+    directory : str
+        The store's fixed name under ``data_dir`` (``"koga"``).
+    marker : str
+        The file that marks a store's root (``"koga-store.json"``, DEV-19.12).
+    """
+
+    directory: str
+    marker: str
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -166,6 +189,14 @@ class Tool:
         The default port of the tool's server, the one Nogat's registry gives it
         (HUB-2.10): the default of its setting ``port``. A tool without one has no
         default: ``<tool> server`` then needs ``--port`` or the setting.
+    store : Store or None, optional
+        The tool's versioned store; ``None``, the default, for a tool that keeps none.
+    error_texts_pl : Mapping, optional
+        Polish wordings of the tool's own errors for a person at the command line, by
+        ``details.reason``: a sequence of ``(message, hint)`` whose ``{fields}`` are
+        the keys of ``details``, the first that finds them all taken. The framework
+        words its own reasons (:mod:`szkarpawa._polish`); an error without a wording
+        keeps its English text.
     guide : Guide or None, optional
         The templates and texts of the agent guides (``commands guide``).
     renderers : Mapping of str to Renderer, optional
@@ -224,6 +255,8 @@ class Tool:
     removed_in: str | None = None
     credentials: tuple[str, ...] = ()
     port: int | None = None
+    store: Store | None = None
+    error_texts_pl: ErrorTexts = field(default_factory=dict)
     guide: Guide | None = None
     renderers: Mapping[str, Renderer] = field(default_factory=dict)
     interval_estimates: tuple[str, ...] = ()

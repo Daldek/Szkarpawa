@@ -17,7 +17,12 @@ import pytest
 
 from szkarpawa import Command, Option, Rendered
 from szkarpawa.cli import render
-from szkarpawa.cli.render import format_number, render_error, render_result
+from szkarpawa.cli.render import (
+    format_number,
+    render_error,
+    render_notices,
+    render_result,
+)
 from szkarpawa.cli.texts import text
 from tests.toy import TOOL
 
@@ -440,8 +445,8 @@ class TestToolRenderers:
         lines = render_result(TOOL, data, command, "en").splitlines()
 
         assert lines[1 : 1 + len(own)] == own
-        assert lines[1 + len(own)] == f"{_label('notices', 'en')}:"
-        assert lines[-1].startswith(f"  [{_label('level_warning', 'en')}] deprecated: ")
+        assert len(lines) == 1 + len(own), "the notices go to standard error"
+        assert render_notices(TOOL, data, "en").startswith("Warning (deprecated): ")
 
     def test_without_a_renderer_the_result_has_the_generic_layout(self):
         plain = dataclasses.replace(TOOL, renderers={})
@@ -472,11 +477,9 @@ class TestRenderedWithoutTitle:
                 )
             },
         )
-        notice = {"level": "info", "code": "note", "message": "FYI"}
-
         summary = _render(
             {"schema": "toy-demo-run/1", "markdown": "# A\nb"},
-            notices=[notice],
+            attribution=["Source: x"],
             lang="en",
             tool=tool,
         )
@@ -484,8 +487,8 @@ class TestRenderedWithoutTitle:
         assert summary.splitlines() == [
             "# A",
             "b",
-            f"{_label('notices', 'en')}:",
-            f"  [{_label('level_info', 'en')}] note: FYI",
+            f"{_label('sources', 'en')}:",
+            "  Source: x",
         ]
 
     def test_rendered_with_a_title_is_a_plain_list(self):
@@ -772,7 +775,7 @@ class TestConfigShow:
         "schema": "toy-config/1",
         "settings": [
             {"key": "lang", "value": "pl", "source": "default"},
-            {"key": "log_level", "value": "debug", "source": "file", "detail": "[x]"},
+            {"key": "log_level", "value": "debug", "source": "file", "name": "[x]"},
         ],
         "config_file": {"path": "/x/nogat.toml", "exists": True},
         "credentials": [
@@ -813,7 +816,13 @@ class TestConfigShow:
             **self.DOCUMENT,
             "credentials": [],
             "config_file": {"path": "/x/nogat.toml", "exists": False},
-            "store": {"root": "/data"},
+            "store": {
+                "root": "/data",
+                "source": "env",
+                "name": "TOY_ROOT",
+                "exists": True,
+                "size_bytes": 102,
+            },
         }
         assert _render(document).splitlines()[-3:] == [
             _label(
@@ -822,7 +831,7 @@ class TestConfigShow:
                 state=_label("config_file_absent"),
             ),
             f"{_label('config_credentials')}: {_label('none')}",
-            _label("config_store") + ': {"root":"/data"}',
+            f"{_label('config_store')}: /data ({_label('source_env')}; 102 B)",
         ]
 
 
@@ -849,7 +858,7 @@ class TestGuide:
 
 
 class TestSectionsAfterTheResult:
-    """The providers' lines, the notices and the written files, in this order."""
+    """The providers' lines and the written files; the notices go to standard error."""
 
     RECORD = {
         "path": "/tmp/a.tif",
@@ -858,42 +867,60 @@ class TestSectionsAfterTheResult:
         "status": "written",
     }
 
-    def test_notices_and_files(self):
+    def test_files(self):
         summary = _render(
             {"x": 1},
-            notices=[
-                {"level": "warning", "code": "short_list", "message": "Only 3"},
-                {"level": "info", "code": "note", "message": "FYI"},
-            ],
             files=[
                 self.RECORD,
                 {**self.RECORD, "path": "/tmp/b.tif", "status": "replaced"},
             ],
         )
-        assert summary.splitlines()[-6:] == [
-            f"{_label('notices')}:",
-            f"  [{_label('level_warning')}] short_list: Only 3",
-            f"  [{_label('level_info')}] note: FYI",
+        assert summary.splitlines()[-3:] == [
             f"{_label('files')}:",
             _file_line("/tmp/a.tif", "written", 12),
             _file_line("/tmp/b.tif", "replaced", 12),
         ]
 
+    def test_notices_are_worded_by_their_code_in_the_language(self):
+        details = {"count": 1, "minimum": 3}
+        english = TOOL.notices["short_list"].message(details)
+        data = {
+            "notices": [
+                {
+                    "level": "warning",
+                    "code": "short_list",
+                    "message": english,
+                    "details": details,
+                },
+                {"level": "warning", "code": "short_list", "message": "Its text"},
+                {"level": "info", "code": "model_note", "message": "FYI"},
+                {"level": "info", "code": "unknown", "message": "FYI"},
+            ]
+        }
+        polish = TOOL.notices["short_list"].message_pl(details)
+        assert polish != english
+        assert render_notices(TOOL, data, "pl").splitlines() == [
+            f"Ostrzeżenie (short_list): {polish}",
+            "Ostrzeżenie (short_list): Its text",
+            "Informacja (model_note): FYI",
+            "Informacja (unknown): FYI",
+        ]
+        assert render_notices(TOOL, data, "en").splitlines()[0] == (
+            f"Warning (short_list): {english}"
+        )
+
     @pytest.mark.parametrize("lang", ["pl", "en"])
-    def test_providers_lines_come_verbatim_before_the_notices(self, lang):
+    def test_providers_lines_come_verbatim(self, lang):
         summary = _render(
             {"x": 1},
-            notices=[{"level": "warning", "code": "c", "message": "t"}],
             lang=lang,
             attribution=["Źródło danych: dostawca"],
             terms_notice=["Regulamin: https://example.org/terms"],
         )
-        assert summary.splitlines()[-5:] == [
+        assert summary.splitlines()[-3:] == [
             f"{_label('sources', lang)}:",
             "  Źródło danych: dostawca",
             "  Regulamin: https://example.org/terms",
-            f"{_label('notices', lang)}:",
-            f"  [{_label('level_warning', lang)}] c: t",
         ]
 
     def test_files_are_listed_once_not_among_the_result_fields(self):
@@ -920,7 +947,7 @@ class TestErrors:
             "message": "Line 1\nLine 2",
             "hint": "Do this.",
         }
-        assert render_error(document).splitlines() == [
+        assert render_error(document, "pl", TOOL).splitlines() == [
             f"{_label('error')} (validation_error): Nieprawidłowe dane wejściowe",
             "  Line 1",
             "  Line 2",
@@ -934,9 +961,29 @@ class TestErrors:
             "message": "",
             "hint": None,
         }
-        assert render_error(document, "en") == (
+        assert render_error(document, "en", TOOL) == (
             f"{_label('error', 'en')} (not_found): Not found"
         )
+
+    def test_polish_words_the_reason_and_the_tools_own_wording_comes_first(self):
+        document = {
+            "code": "validation_error",
+            "title": "T",
+            "message": "Option 'a' is required",
+            "hint": "Give 'a'.",
+            "details": {"option": "a", "reason": "missing_option", "why": "x"},
+        }
+        assert render_error(document, "pl", TOOL).splitlines()[1:] == [
+            "  Brak wymaganej opcji --a",
+            f"{_label('hint')}: Podaj --a; wszystkie opcje: --help",
+        ]
+        own = dataclasses.replace(
+            TOOL,
+            error_texts_pl={
+                "missing_option": (("Nie ma {absent}", ""), ("Brak {flag}: {why}", ""))
+            },
+        )
+        assert render_error(document, "pl", own).splitlines()[1:] == ["  Brak --a: x"]
 
     @pytest.mark.parametrize("lang", ["pl", "en"])
     @pytest.mark.parametrize(
@@ -950,7 +997,7 @@ class TestErrors:
             "hint": "An English hint.",
             "details": {"reason": reason, "paths": ["/a", "/b"]},
         }
-        assert render_error(document, lang).splitlines() == [
+        assert render_error(document, lang, TOOL).splitlines() == [
             f"{_label('error', lang)} (conflict): State conflict",
             "  " + _label(f"conflict_{reason}", lang),
             "    /a",
@@ -966,7 +1013,7 @@ class TestErrors:
             "hint": "Choose another with --port.",
             "details": {"reason": "port_in_use", "host": "127.0.0.1", "port": 8070},
         }
-        assert render_error(document, "en").splitlines()[1:] == [
+        assert render_error(document, "en", TOOL).splitlines()[1:] == [
             "  Port 8070 of 127.0.0.1 is in use",
             f"{_label('hint', 'en')}: Choose another with --port.",
         ]

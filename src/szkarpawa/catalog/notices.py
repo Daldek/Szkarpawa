@@ -70,6 +70,9 @@ class NoticeSpec:
     warning : type of SzkarpawaWarning or None, optional
         The warning whose notices these are, which words them (:meth:`message`);
         ``None`` for a code of an operation, by default.
+    template_pl : str, optional
+        The template in Polish, for a person at the command line (AGI-9.2); without
+        one the English message is shown.
     """
 
     code: str
@@ -78,6 +81,15 @@ class NoticeSpec:
     details: tuple[str, ...] = ()
     own_text: bool = False
     warning: type[SzkarpawaWarning] | None = None
+    template_pl: str = ""
+
+    def message_pl(self, details: Mapping[str, Any]) -> str:
+        """Return the message in Polish, or the English one without a Polish wording."""
+        if self.warning is not None:
+            return self.warning.message_pl_of(details)
+        if self.template_pl:
+            return render(self.template_pl, details)
+        return self.message(details)
 
     def message(self, details: Mapping[str, Any]) -> str:
         """Return the English message of a notice of the code with these details.
@@ -289,22 +301,30 @@ FRAMEWORK_NOTICES: Final = NoticeRegistry(
             "anyone who reaches {url} can use it. Expose it only behind an "
             "authenticating proxy.",
             ("host", "url"),
+            template_pl=(
+                "Serwer nasłuchuje na {host}, poza tym komputerem, i nie ma logowania: "
+                "użyje go każdy, kto dotrze do {url}. Wystawiaj go tylko za serwerem "
+                "pośredniczącym z logowaniem."
+            ),
         ),
         NoticeSpec(
             "superseded",
             "info",
             "A newer run of the same channel replaced this one.",
+            template_pl="Zastąpiło je nowsze uruchomienie tego samego kanału.",
         ),
         NoticeSpec(
             "timeout",
             "warning",
             "The run took longer than {timeout_s:g} s and was stopped.",
             ("timeout_s",),
+            template_pl="Uruchomienie trwało ponad {timeout_s:g} s i je przerwano.",
         ),
         NoticeSpec(
             "job_cancelled",
             "info",
             "The job was cancelled at its client's request.",
+            template_pl="Zadanie anulowano na żądanie klienta.",
         ),
         own_text_spec(
             "user_warning",

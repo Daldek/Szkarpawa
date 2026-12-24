@@ -30,7 +30,7 @@
     },
     {
       "name": "Command",
-      "signature": "class (name: str, operation_id: str, summary: str, summary_pl: str, description: str, description_pl: str, function: str, options: tuple[szkarpawa.catalog.spec.Option, ...], one_of: tuple[tuple[str, ...], ...] = (), examples: tuple[collections.abc.Mapping[str, object], ...] = (), result_schema: str = '', cardinality: Literal['single', 'bounded', 'unbounded'] = 'single', rules: tuple[str, ...] = (), rules_pl: tuple[str, ...] = (), errors: tuple[str, ...] = (), core: bool = False, agent_tool: bool = True, example_results: tuple[collections.abc.Mapping[str, object], ...] = (), typical_ranges: tuple[szkarpawa.catalog.spec.RangeCheck, ...] = (), network: bool = False, long: bool = False, rest_key: bool | None = None, served: bool = True, deprecated_names: tuple[str, ...] = (), deprecated_result_fields: tuple[tuple[str, str], ...] = (), computation_version: int = 1, replaced_by: str | None = None)"
+      "signature": "class (name: str, operation_id: str, summary: str, summary_pl: str, description: str, description_pl: str, function: str, options: tuple[szkarpawa.catalog.spec.Option, ...], one_of: tuple[tuple[str, ...], ...] = (), examples: tuple[collections.abc.Mapping[str, object], ...] = (), result_schema: str = '', cardinality: Literal['single', 'bounded', 'unbounded'] = 'single', rules: tuple[str, ...] = (), rules_pl: tuple[str, ...] = (), errors: tuple[str, ...] = (), core: bool = False, agent_tool: bool = True, example_results: tuple[collections.abc.Mapping[str, object], ...] = (), typical_ranges: tuple[szkarpawa.catalog.spec.RangeCheck, ...] = (), network: bool = False, long: bool = False, rest_key: bool | None = None, served: bool = True, deprecated_names: tuple[str, ...] = (), deprecated_result_fields: tuple[tuple[str, str], ...] = (), computation_version: int = 1, replaced_by: str | None = None, at_most_one: tuple[tuple[str, ...], ...] = ())"
     },
     {
       "name": "CommandResult",
@@ -142,7 +142,7 @@
     },
     {
       "name": "NoticeSpec",
-      "signature": "class (code: str, level: Literal['info', 'warning'], template: str, details: tuple[str, ...] = (), own_text: bool = False, warning: type[szkarpawa._warnings.SzkarpawaWarning] | None = None)"
+      "signature": "class (code: str, level: Literal['info', 'warning'], template: str, details: tuple[str, ...] = (), own_text: bool = False, warning: type[szkarpawa._warnings.SzkarpawaWarning] | None = None, template_pl: str = '')"
     },
     {
       "name": "OperationOutput",
@@ -150,7 +150,7 @@
     },
     {
       "name": "Option",
-      "signature": "class (name: str, type: Literal['number', 'integer', 'string', 'boolean', 'choice', 'number_list', 'number_or_list', 'string_list', 'object_list', 'years', 'path', 'object'], description: str, description_pl: str, required: bool = False, default: object = None, choices: tuple[str, ...] = (), minimum: float | None = None, maximum: float | None = None, exclusive_minimum: float | None = None, exclusive_maximum: float | None = None, unit: str | None = None, path_role: Literal['input', 'output'] | None = None, meanings: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, meanings_pl: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_names: tuple[str, ...] = (), merges: szkarpawa.catalog.spec.MergedOptions | None = None, split: bool = True, format: Literal['date', 'date-time'] | None = None)"
+      "signature": "class (name: str, type: Literal['number', 'integer', 'string', 'boolean', 'choice', 'number_list', 'number_or_list', 'string_list', 'object_list', 'years', 'path', 'object'], description: str, description_pl: str, required: bool = False, default: object = None, choices: tuple[str, ...] = (), minimum: float | None = None, maximum: float | None = None, exclusive_minimum: float | None = None, exclusive_maximum: float | None = None, unit: str | None = None, path_role: Literal['input', 'output', 'root'] | None = None, meanings: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, meanings_pl: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_names: tuple[str, ...] = (), merges: szkarpawa.catalog.spec.MergedOptions | None = None, split: bool = True, format: Literal['date', 'date-time'] | None = None)"
     },
     {
       "name": "OutputError",
@@ -202,11 +202,15 @@
     },
     {
       "name": "Setting",
-      "signature": "class (key: str, value: str, source: Literal['option', 'environment', 'file', 'default'], detail: str | None = None)"
+      "signature": "class (key: str, value: str, source: Literal['option', 'env', 'file', 'default'], name: str | None = None)"
     },
     {
       "name": "Step",
       "signature": "class (note: str, command: str | None = None, options: collections.abc.Mapping[str, object] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, external: str | None = None)"
+    },
+    {
+      "name": "Store",
+      "signature": "class (*, directory: str, marker: str)"
     },
     {
       "name": "SzkarpawaError",
@@ -218,7 +222,7 @@
     },
     {
       "name": "Tool",
-      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), port: 'int | None' = None, guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = (), public_modules: 'tuple[str, ...]' = ())"
+      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), port: 'int | None' = None, store: 'Store | None' = None, error_texts_pl: 'ErrorTexts' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = (), public_modules: 'tuple[str, ...]' = ())"
     },
     {
       "name": "TypicalRange",
@@ -386,7 +390,7 @@
     },
     {
       "name": "report_progress",
-      "signature": "(done: int, total: int | None = None) -> None"
+      "signature": "(done: int, total: int | None = None, unit: str | None = None) -> None"
     },
     {
       "name": "resolve_setting",
