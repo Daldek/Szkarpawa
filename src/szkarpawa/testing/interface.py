@@ -172,10 +172,13 @@ def _cli(tool: Tool) -> dict[str, Any]:
     )
 
     def options(parser: argparse.ArgumentParser) -> list[dict[str, Any]]:
-        read = nogat_interface.read_argparse(parser, tool.name, program=tool.name)
+        read = nogat_interface.read_argparse(
+            parser, tool.name, program=tool.name, removed_in=tool.removed_in
+        )
         found: list[dict[str, Any]] = read["programs"][0]["commands"][0]["options"]
         return found
 
+    ends = {} if tool.removed_in is None else {"removed_in": tool.removed_in}
     # The root parser is the help of the groups too: its positionals are the groups.
     general = [o for o in options(build_root_parser(tool, "en")) if o["name"][0] == "-"]
     commands: list[dict[str, Any]] = [{"name": tool.name, "options": general}]
@@ -203,7 +206,7 @@ def _cli(tool: Tool) -> dict[str, Any]:
                 entry["unit"] = units[entry["name"]]
         entry = {"name": command.name, "options": read}
         if command.replaced_by is not None:
-            entry |= {"deprecated": True, "replaced_by": command.replaced_by}
+            entry |= {"deprecated": True, "replaced_by": command.replaced_by, **ends}
         commands.append(entry)
         commands.extend(
             {
@@ -211,6 +214,7 @@ def _cli(tool: Tool) -> dict[str, Any]:
                 "options": [],
                 "deprecated": True,
                 "replaced_by": command.name,
+                **ends,
             }
             for old in command.deprecated_names
         )

@@ -92,6 +92,15 @@ class TestToolSnapshot:
         read = _read(written, "cli.json")["programs"][0]["commands"]
         commands = {c["name"]: {o["name"] for o in c["options"]} for c in read}
         replaced = {c["name"]: c["replaced_by"] for c in read if c.get("deprecated")}
+        old = [
+            entry
+            for command in read
+            for entry in (command, *command["options"])
+            if entry.get("deprecated")
+        ]
+
+        assert len(old) > len(replaced)
+        assert {entry["removed_in"] for entry in old} == {TOOL.removed_in}
 
         assert {c.name for c in TOOL.listed_commands()} | {"toy", "mcp", "server"} == (
             set(commands) - set(replaced)

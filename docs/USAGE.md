@@ -181,11 +181,18 @@ PROGRAM = Program(
     tool="demo",
     call=("series", "mean", "--values", "1,2,4.5"),
     single=("--values", "1,2,4.5"),
+    write=("commands", "guide", "--output", "guide.md"),
+    waits={
+        "missing_file": "no command reads a file",
+        "box": "no command takes a box",
+    },
 )
 
 
 @pytest.mark.parametrize("check", CHECKS)
 def test_the_program_keeps_the_convention(check: str) -> None:
+    if check in PROGRAM.waits:
+        pytest.skip(PROGRAM.waits[check])
     assert problems(PROGRAM, check) == []
 ```
 
