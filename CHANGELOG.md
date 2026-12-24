@@ -46,14 +46,15 @@ All notable changes to Szkarpawa. The format follows
 - Old names warn everywhere (Nogat AGI-3.20): in `notices` as before, in the help of the
   command and of its group, and on stderr of a failed run, before the error document. The
   group of a command another program replaces has a help too. `cli.json` marks them
-  `deprecated` with `replaced_by`. An option that names a path may have old names.
+  `deprecated` with `replaced_by`, and `removed_in` where the tool has it. An option that names a path may have old names.
 - `MergedOptions` (`Option.merges`): several old options that together are one new one,
   each with its own check and warning: `first_year` and `last_year`, now `years`.
 - The option type `years` (`2024`, `1991-2020`, `1991-`, `2001,2010-2012`), with
   `year_bounds` for a command of one period, `year_range`, `parse_years` and `YearRange`.
 - `Option.format` (`date`, `date-time`), published in the catalog.
 - `szkarpawa.nogat_cli`, Nogat's checks of a program against the convention, for a tool's
-  `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again.
+  `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again. A
+  tool without a call that writes, reads a file or takes a box says why in `waits`.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
 ## [0.7.0] - 2026-12-24
