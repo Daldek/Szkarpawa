@@ -6,8 +6,8 @@ order (deterministic):
 
 * ``name`` -- the ``operation_id`` (``<tool>_<group>_<verb>``), at most 48
   characters;
-* ``description`` -- the catalog ``summary``, ``description`` and ``rules``, English,
-  at most 600 characters together (the catalog enforces it); nothing is appended;
+* ``description`` -- the catalog ``summary``, ``description`` and ``rules``, English
+  (:attr:`Command.mcp_description`), at most 600 characters (the catalog enforces it);
 * ``inputSchema`` -- :func:`szkarpawa.catalog.input_schema` in English (2020-12,
   ``additionalProperties: false``, a ``description`` on every property) without the
   top-level ``oneOf`` of the ``one_of`` groups, which clients that pass the schema on
@@ -129,14 +129,6 @@ def _input_schema(command: Command, *, plan_only: bool) -> dict[str, Any]:
     return schema
 
 
-def _description(command: Command) -> str:
-    """Return ``summary``, ``description`` and ``rules`` of the command as one text."""
-    parts = [command.summary, command.description]
-    if command.rules:
-        parts.append(" ".join(command.rules))
-    return "\n\n".join(parts)
-
-
 def _catalog_tool(
     command: Command, *, allow_writes: bool, envelope: dict[str, Any]
 ) -> CatalogTool:
@@ -147,7 +139,7 @@ def _catalog_tool(
     definition = types.Tool(
         name=command.operation_id,
         title=command.summary,
-        description=_description(command),
+        description=command.mcp_description,
         input_schema=_input_schema(command, plan_only=plan_only),
         output_schema=envelope,
         annotations=types.ToolAnnotations(

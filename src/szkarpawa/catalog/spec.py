@@ -114,7 +114,7 @@ TOOL_NAME: Final = re.compile(r"[a-z][a-z0-9]*")
 SUMMARY_MAX_CHARS: Final = 100
 """Maximum length of :attr:`Command.summary` and its Polish copy (DOC-1.7)."""
 MCP_DESCRIPTION_MAX_CHARS: Final = 600
-"""Maximum length of summary, description and rules together (DOC-1.7, AGI-5.3)."""
+"""Maximum length of :attr:`Command.mcp_description` (DOC-1.7, AGI-5.3)."""
 TOOL_NAME_MAX_CHARS: Final = 48
 """Maximum length of an ``operation_id``, the MCP tool name (AGI-5.2)."""
 API_BASE: Final = "/api/v1"
@@ -1051,11 +1051,11 @@ class Command:
             raise bad("rest_key must be a boolean or None")
         if not self.served and (self.long or self.rest_key is not None):
             raise bad("a command the server does not serve has no long or rest_key")
-        budget = len(self.summary) + len(self.description) + len(" ".join(self.rules))
+        budget = len(self.mcp_description)
         if budget > MCP_DESCRIPTION_MAX_CHARS:
             raise bad(
-                f"summary, description and rules take {budget} characters; the "
-                f"MCP description allows {MCP_DESCRIPTION_MAX_CHARS}"
+                f"summary, description and rules take {budget} characters as an MCP "
+                f"tool's description, which allows {MCP_DESCRIPTION_MAX_CHARS}"
             )
         if not all(isinstance(option, Option) for option in self.options):
             raise bad("options must hold Option instances")
@@ -1153,6 +1153,17 @@ class Command:
             overlap = sorted(required.intersection(group))
             if overlap:
                 raise bad(f"required options cannot be part of one_of: {overlap}")
+
+    @property
+    def mcp_description(self) -> str:
+        """str: the description of its MCP tool: summary, description and rules.
+
+        English, the parts a blank line apart (AGI-5.3).
+        """
+        parts = [self.summary, self.description]
+        if self.rules:
+            parts.append(" ".join(self.rules))
+        return "\n\n".join(parts)
 
     @property
     def writes(self) -> bool:

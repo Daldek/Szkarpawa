@@ -46,6 +46,11 @@
           "agent": {
             "description": "The class of the User-Agent: `bot` when it names a robot, `browser` when it starts with `Mozilla/`, `script` for any other value, `none` without one",
             "enum": ["browser", "bot", "script", "none"]
+          },
+          "site": {
+            "description": "Written by a front only (ECO-120): the GUI it served the request for, the GUI's tool in lower case; absent for its own address and in any other server's record",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
           }
         }
       }

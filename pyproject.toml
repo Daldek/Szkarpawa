@@ -38,6 +38,11 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "platformdirs>=4.0",
+    # The layer of a tool's server and the reader of its key files; it imports the
+    # standard library only. Pinned at its commit in Nogat's release set candidate-29
+    # while its release is pending (REL-5.3); the release pull request puts the tag
+    # (REL-2.1).
+    "tuga @ git+https://github.com/Daldek/Tuga.git@a79cb409e767606b1e65252dd1103fbc8c8a3433",
 ]
 
 [project.optional-dependencies]
@@ -88,12 +93,20 @@ dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "jsonschema>=4.18",
+    # The whole OpenAPI document of a tool (szkarpawa.testing.contract, AGI-6.6).
+    "openapi-spec-validator>=0.7",
     # Starlette's TestClient (tests/integration/server), which uses httpx2.
     "httpx2>=2.16,<3",
     # The property tests that nogat_formulas.py generates from a formula's spec
     # (Nogat CMP-6.5, CMP-6.9), as in the tools.
     "hypothesis>=6.170.15",
+    # The conformance suite of a server (Nogat AGI-6.13).
+    "tuga[testing] @ git+https://github.com/Daldek/Tuga.git@a79cb409e767606b1e65252dd1103fbc8c8a3433",
 ]
+
+[tool.uv]
+# The build backends' versions of Nogat's current release set candidate (DEV-6.3).
+build-constraint-dependencies = ["hatchling==1.33.0", "setuptools==84.2.1"]
 
 [tool.ruff]
 target-version = "py312"

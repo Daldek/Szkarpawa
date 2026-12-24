@@ -13,8 +13,16 @@
       "signature": "class (*args, **kwargs)"
     },
     {
+      "name": "CHECK",
+      "signature": "constant: szkarpawa.catalog.spec.Option"
+    },
+    {
       "name": "COMMAND_ERRORS",
       "signature": "constant: builtins.tuple"
+    },
+    {
+      "name": "CONFIG_GROUP",
+      "signature": "constant: builtins.str"
     },
     {
       "name": "CalculationError",
@@ -53,8 +61,16 @@
       "signature": "class (read_only: bool, writes: Literal['none', 'add', 'replace', 'delete'], idempotent: bool, network: bool, destructive: bool)"
     },
     {
+      "name": "ErrorCode",
+      "signature": "(*args, **kwargs)"
+    },
+    {
       "name": "ErrorSpec",
       "signature": "class (code: Literal['internal_error', 'validation_error', 'not_found', 'conflict', 'source_unavailable', 'missing_dependency', 'data_error', 'store_unavailable', 'io_error', 'forbidden', 'calculation_error', 'no_data', 'unsupported', 'cancelled', 'terminated'], title: str, title_en: str, exit_code: int)"
+    },
+    {
+      "name": "FORCE",
+      "signature": "constant: szkarpawa.catalog.spec.Option"
     },
     {
       "name": "FORMULA_ERRORS",
@@ -95,6 +111,14 @@
     {
       "name": "JsonResultMixin",
       "signature": "class ()"
+    },
+    {
+      "name": "Lang",
+      "signature": "(*args, **kwargs)"
+    },
+    {
+      "name": "META_GROUP",
+      "signature": "constant: builtins.str"
     },
     {
       "name": "MissingDependencyError",
@@ -190,7 +214,7 @@
     },
     {
       "name": "Tool",
-      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = ())"
+      "signature": "class (*, name: 'str', title: 'str', version: 'str', package: 'str', ref: 'str', summary: 'str', summary_pl: 'str', groups: 'tuple[str, ...]', notices: 'NoticeRegistry' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, ranges: 'tuple[TypicalRange, ...]' = (), formula_modules: 'tuple[str, ...]' = (), attribution: 'AttributionFactory' = <builtins.method>, served_lines: 'AttributionLike | None' = None, removed_in: 'str | None' = None, credentials: 'tuple[str, ...]' = (), port: 'int | None' = None, guide: 'Guide | None' = None, renderers: 'Mapping[str, Renderer]' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, interval_estimates: 'tuple[str, ...]' = (), result_view: 'ResultView | None' = None, mcp_instructions: 'str' = '', batch_refused: 'tuple[str, ...]' = (), public_modules: 'tuple[str, ...]' = ())"
     },
     {
       "name": "TypicalRange",
@@ -253,6 +277,10 @@
       "signature": "() -> collections.abc.Mapping[tuple[str, str], szkarpawa._formulas.ConstraintRange]"
     },
     {
+      "name": "credential",
+      "signature": "(tool: str, name: str, environ: collections.abc.Mapping[str, str] | None = None) -> str | None"
+    },
+    {
       "name": "current_attribution",
       "signature": "() -> szkarpawa._attribution.AttributionLike"
     },
@@ -283,6 +311,10 @@
     {
       "name": "join_plans",
       "signature": "(*plans: szkarpawa._outputs.OutputPlan) -> szkarpawa._outputs.OutputPlan"
+    },
+    {
+      "name": "load_config",
+      "signature": "(path: pathlib.Path) -> dict[str, Any]"
     },
     {
       "name": "load_tool",
@@ -346,15 +378,11 @@
     },
     {
       "name": "resolve_setting",
-      "signature": "(key: str, *, tool: str, explicit: str | None = None, environ: collections.abc.Mapping[str, str] | None = None, file_data: collections.abc.Mapping[str, Any] | None = None) -> szkarpawa._settings.Setting"
+      "signature": "(key: 'str', *, tool: 'str | Tool', explicit: 'str | None' = None, environ: 'Mapping[str, str] | None' = None, file_data: 'Mapping[str, Any] | None' = None) -> 'Setting'"
     },
     {
       "name": "result_schema",
       "signature": "(tool: str) -> str"
-    },
-    {
-      "name": "secret",
-      "signature": "(name: str, file_name: str, environ: collections.abc.Mapping[str, str] | None = None) -> str | None"
     },
     {
       "name": "staging_directory",
@@ -379,6 +407,607 @@
     {
       "name": "warning_spec",
       "signature": "(warning: type[szkarpawa._warnings.SzkarpawaWarning]) -> szkarpawa.catalog.notices.NoticeSpec"
+    }
+  ],
+  "modules": [
+    {
+      "exports": [
+        {
+          "name": "main",
+          "signature": "(tool: 'Tool', argv: 'Sequence[str] | None' = None) -> 'int'"
+        }
+      ],
+      "name": "szkarpawa.cli"
+    },
+    {
+      "exports": [
+        {
+          "name": "Flow",
+          "signature": "class (title: str, intro: str, steps: tuple[szkarpawa.guide.Step, ...])"
+        },
+        {
+          "name": "GUIDE_FORMATS",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "Guide",
+          "signature": "class (*, templates: tuple[str, ...], group_titles: collections.abc.Mapping[str, str], principles: tuple[str, ...], error_advice: collections.abc.Mapping[str, str], example: tuple[str, collections.abc.Mapping[str, object]], block_commands: tuple[tuple[str, collections.abc.Mapping[str, object]], ...], compact_groups: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, flows: tuple[szkarpawa.guide.Flow, ...] = (), external_tools: tuple[str, ...] = (), paths_url: str | None = None)"
+        },
+        {
+          "name": "GuideFormat",
+          "signature": "(*args, **kwargs)"
+        },
+        {
+          "name": "Step",
+          "signature": "class (note: str, command: str | None = None, options: collections.abc.Mapping[str, object] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, external: str | None = None)"
+        },
+        {
+          "name": "agent_guide",
+          "signature": "(tool: 'Tool', format: 'GuideFormat') -> 'str'"
+        },
+        {
+          "name": "block_markers",
+          "signature": "(tool: str) -> tuple[str, str]"
+        },
+        {
+          "name": "inject_block",
+          "signature": "(tool: 'Tool', existing: 'str', block: 'str') -> 'str'"
+        },
+        {
+          "name": "principles",
+          "signature": "(tool: 'Tool') -> 'tuple[str, ...]'"
+        }
+      ],
+      "name": "szkarpawa.guide"
+    },
+    {
+      "exports": [
+        {
+          "name": "create_server",
+          "signature": "(tool: 'Tool', *, allowed_dirs: 'Sequence[str | os.PathLike[str]]' = (), allow_writes: 'bool' = False, families: 'Sequence[str] | None' = None) -> 'Server[Any]'"
+        },
+        {
+          "name": "main",
+          "signature": "(tool: 'Tool', argv: 'Sequence[str] | None' = None) -> 'int'"
+        },
+        {
+          "name": "run_stdio",
+          "signature": "(tool: 'Tool', *, allowed_dirs: 'Sequence[str | os.PathLike[str]]' = (), allow_writes: 'bool' = False, families: 'Sequence[str] | None' = None) -> 'None'"
+        }
+      ],
+      "name": "szkarpawa.mcp"
+    },
+    {
+      "exports": [
+        {
+          "name": "Bounds",
+          "signature": "constant: typing.TypeAliasType"
+        },
+        {
+          "name": "CARD_FORMAT",
+          "signature": "constant: builtins.str"
+        },
+        {
+          "name": "Case",
+          "signature": "class (id: str, inputs: collections.abc.Mapping[str, object], expect: Literal['ok', 'ok+notice', 'validation_error'], reason: str | None = None, notices: tuple[str, ...] = ())"
+        },
+        {
+          "name": "Conservation",
+          "signature": "class (*, name: str, text: str, residual: collections.abc.Callable[[szkarpawa.nogat_formulas.Values, szkarpawa.nogat_formulas.Values], float], tolerance: szkarpawa.nogat_formulas.Tolerance)"
+        },
+        {
+          "name": "Constant",
+          "signature": "class (*, name: str, value: float | fractions.Fraction, unit: str, source: szkarpawa.nogat_formulas.Source, symbol: str = '')"
+        },
+        {
+          "name": "Constraint",
+          "signature": "class (*, name: str, cls: Literal['physical', 'precondition', 'applicability'], check: collections.abc.Callable[[szkarpawa.nogat_formulas.Values], object], text: str, source: szkarpawa.nogat_formulas.Source, satisfied: collections.abc.Mapping[str, object], violated: collections.abc.Mapping[str, object], boundary: collections.abc.Mapping[str, object] | None = None, boundary_holds: bool = True)"
+        },
+        {
+          "name": "Coverage",
+          "signature": "class (*, formula: str, setting: str, size: int, samples: int, seed: int, confidence_level: float, check: Literal['exact', 'expected', 'bound'], target: tuple[float, ...], coverage: tuple[float, ...], undefined: tuple[int, ...], reason: str)"
+        },
+        {
+          "name": "DEFAULT_ERRORS",
+          "signature": "constant: szkarpawa.nogat_formulas.FormulaErrors"
+        },
+        {
+          "name": "Delegated",
+          "signature": "class (*, name: str, library: str, versions: str, smoke_case: str, test: str)"
+        },
+        {
+          "name": "Errors",
+          "signature": "class (*args, **kwargs)"
+        },
+        {
+          "name": "FormulaCalculationError",
+          "signature": "class (message: str, details: collections.abc.Mapping[str, object])"
+        },
+        {
+          "name": "FormulaError",
+          "signature": "class (message: str, details: collections.abc.Mapping[str, object])"
+        },
+        {
+          "name": "FormulaErrors",
+          "signature": "class ()"
+        },
+        {
+          "name": "FormulaSpec",
+          "signature": "class (*, name: str, title: str, function: str, family: str, equation: str, latex: str, variables: tuple[szkarpawa.nogat_formulas.Variable, ...], outputs: tuple[szkarpawa.nogat_formulas.Output, ...], sources: tuple[szkarpawa.nogat_formulas.Source, ...], properties: szkarpawa.nogat_formulas.Properties, validation: str, formula_version: int, status: Literal['referenced', 'oracle only', 'unreferenced'], constraints: tuple[szkarpawa.nogat_formulas.Constraint, ...] = (), constants: tuple[szkarpawa.nogat_formulas.Constant, ...] = (), conventions: tuple[str, ...] = (), assumptions: tuple[str, ...] = (), notices: tuple[str, ...] = (), traps: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, no_traps_reason: str = '', reference_cases: tuple[str, ...] = (), oracles: tuple[szkarpawa.nogat_formulas.Oracle, ...] = (), tables: tuple[szkarpawa.nogat_formulas.Table, ...] = (), base: collections.abc.Mapping[str, object] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+        },
+        {
+          "name": "FormulaValidationError",
+          "signature": "class (message: str, details: collections.abc.Mapping[str, object])"
+        },
+        {
+          "name": "FrozenOracle",
+          "signature": "class (*, path: str, metadata: collections.abc.Mapping[str, str], columns: tuple[str, ...], rows: tuple[collections.abc.Mapping[str, str], ...])"
+        },
+        {
+          "name": "IntervalFunction",
+          "signature": "constant: typing.TypeAliasType"
+        },
+        {
+          "name": "Limit",
+          "signature": "class (*, name: str, text: str, inputs: collections.abc.Mapping[str, object] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, expected: collections.abc.Mapping[str, object] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, tolerance: szkarpawa.nogat_formulas.Tolerance | None = None, check: collections.abc.Callable[[collections.abc.Callable[..., szkarpawa.nogat_formulas.Values]], None] | None = None, source: szkarpawa.nogat_formulas.Source | None = None)"
+        },
+        {
+          "name": "Notice",
+          "signature": "class (level: Literal['info', 'warning'], code: str, message: str, details: collections.abc.Mapping[str, object])"
+        },
+        {
+          "name": "Oracle",
+          "signature": "class (*, kind: Literal['exact', 'algorithm', 'established', 'frozen'], description: str, test: str, conventions: tuple[str, ...] = ())"
+        },
+        {
+          "name": "Output",
+          "signature": "class (*, name: str, unit: str, physical: szkarpawa.nogat_formulas.Range | None = None, kind: Literal['real', 'real_array', 'integer', 'choice'] = 'real', description: str = '', symbol: str = '', boundary_tolerance: float | None = None, gaps_allowed: bool = False, gaps_from: str | None = None, choices: tuple[str, ...] = ())"
+        },
+        {
+          "name": "Properties",
+          "signature": "class (*, units: Literal['homogeneous', 'unit_specific'], monotonic: collections.abc.Mapping[str, Literal[1, -1]] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, scalings: tuple[szkarpawa.nogat_formulas.Scaling, ...] = (), limits: tuple[szkarpawa.nogat_formulas.Limit, ...] = (), conservation: tuple[szkarpawa.nogat_formulas.Conservation, ...] = (), symmetries: tuple[szkarpawa.nogat_formulas.Symmetry, ...] = ())"
+        },
+        {
+          "name": "Range",
+          "signature": "class (*, low: float = -inf, high: float = inf, low_inclusive: bool = True, high_inclusive: bool = True, source: szkarpawa.nogat_formulas.Source | None = None, test_low: float | None = None, test_high: float | None = None, test_reason: str = '')"
+        },
+        {
+          "name": "ReferenceCase",
+          "signature": "class (*, formula: str, case_id: str, source: szkarpawa.nogat_formulas.Source, inputs: collections.abc.Mapping[str, object], expected: collections.abc.Mapping[str, object], printed_precision: collections.abc.Mapping[str, float] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, intermediate_rounding: tuple[szkarpawa.nogat_formulas.Rounding, ...] = (), tolerance: szkarpawa.nogat_formulas.Tolerance | None = None, conventions: tuple[str, ...] = (), second_source: szkarpawa.nogat_formulas.Source | None = None, status: Literal['single_source', 'second_source', 'discrepancy'] = 'single_source', discrepancy: str = '')"
+        },
+        {
+          "name": "Rounding",
+          "signature": "class (*, step: str, effect: collections.abc.Mapping[str, float])"
+        },
+        {
+          "name": "Scaling",
+          "signature": "class (*, name: str, inputs: collections.abc.Mapping[str, float], outputs: collections.abc.Mapping[str, float], tolerance: szkarpawa.nogat_formulas.Tolerance)"
+        },
+        {
+          "name": "Source",
+          "signature": "class (*, citation: str, locator: str = '', url: str = '', access: Literal['open', 'author-provided'] = 'open')"
+        },
+        {
+          "name": "SpecError",
+          "signature": "class"
+        },
+        {
+          "name": "Symmetry",
+          "signature": "class (*, name: str, text: str, inputs: collections.abc.Callable[[szkarpawa.nogat_formulas.Values], collections.abc.Mapping[str, object]], outputs: collections.abc.Callable[[szkarpawa.nogat_formulas.Values], collections.abc.Mapping[str, object]], tolerance: szkarpawa.nogat_formulas.Tolerance)"
+        },
+        {
+          "name": "TRAPS",
+          "signature": "constant: builtins.mappingproxy"
+        },
+        {
+          "name": "Table",
+          "signature": "class (*, path: str, sha256: str, source: szkarpawa.nogat_formulas.Source, comparison: str)"
+        },
+        {
+          "name": "TierBSpec",
+          "signature": "class (*, name: str, function: str, definition: str, convention: str, source: szkarpawa.nogat_formulas.Source, constants: tuple[szkarpawa.nogat_formulas.Constant, ...] = ())"
+        },
+        {
+          "name": "Tolerance",
+          "signature": "class (*, abs: float | None = None, rel: float | None = None, reason: str)"
+        },
+        {
+          "name": "Trap",
+          "signature": "class (*, name: str, description: str, test: str)"
+        },
+        {
+          "name": "UNITS",
+          "signature": "constant: builtins.mappingproxy"
+        },
+        {
+          "name": "Unit",
+          "signature": "class (*, name: str, quantity: str, factor: fractions.Fraction, source: szkarpawa.nogat_formulas.Source, offset: fractions.Fraction = <fractions.Fraction>)"
+        },
+        {
+          "name": "Values",
+          "signature": "class"
+        },
+        {
+          "name": "Variable",
+          "signature": "class (*, name: str, symbol: str, unit: str, kind: Literal['real', 'real_array', 'integer', 'choice'] = 'real', description: str = '', physical: szkarpawa.nogat_formulas.Range | None = None, applicability: szkarpawa.nogat_formulas.Range | Literal['unstated'] | None = None, typical: szkarpawa.nogat_formulas.Range | None = None, gaps_allowed: bool = False, dims: int = 1, min_length: int = 1, max_length: int | None = None, choices: tuple[str, ...] = ())"
+        },
+        {
+          "name": "assert_case",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], case: szkarpawa.nogat_formulas.ReferenceCase, errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "assert_coverage",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, interval: IntervalFunction, draw: collections.abc.Callable[[numpy.random._generator.Generator, int], ArrayLike], true_value: ArrayLike, *, setting: str, size: int, confidence_level: float | collections.abc.Sequence[float], seed: int, reason: str, samples: int = 1000, expected: collections.abc.Mapping[float, ArrayLike] | None = None, at_least: collections.abc.Mapping[float, ArrayLike] | None = None) -> list[szkarpawa.nogat_formulas.Coverage]"
+        },
+        {
+          "name": "assert_interval_properties",
+          "signature": "(interval: IntervalFunction, sample: ArrayLike, confidence_level: float | collections.abc.Sequence[float]) -> list[tuple[NDArray[numpy.float64], NDArray[numpy.float64]]]"
+        },
+        {
+          "name": "assert_limits",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "assert_monotonic",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], inputs: collections.abc.Mapping[str, object], errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "assert_properties",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], inputs: collections.abc.Mapping[str, object], errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "assert_property_contract",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], inputs: collections.abc.Mapping[str, object], errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "assert_within",
+          "signature": "(actual: ArrayLike, expected: ArrayLike, *, abs: float | None = None, rel: float | None = None, reason: str) -> None"
+        },
+        {
+          "name": "card",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec) -> dict[str, object]"
+        },
+        {
+          "name": "case_tolerance",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], case: szkarpawa.nogat_formulas.ReferenceCase) -> dict[str, float]"
+        },
+        {
+          "name": "check_outputs",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, outputs: collections.abc.Mapping[str, object], *, inputs: collections.abc.Mapping[str, object] | None = None, errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> szkarpawa.nogat_formulas.Values"
+        },
+        {
+          "name": "convert",
+          "signature": "(value: float | NDArray[numpy.float64], from_unit: str, to_unit: str) -> float | NDArray[numpy.float64]"
+        },
+        {
+          "name": "docstring_problems",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object]) -> list[str]"
+        },
+        {
+          "name": "formulas_markdown",
+          "signature": "(specs: collections.abc.Sequence[szkarpawa.nogat_formulas.FormulaSpec], tier_b: collections.abc.Sequence[szkarpawa.nogat_formulas.TierBSpec] = (), mutation_scores: collections.abc.Mapping[str, float] | None = None, *, delegated: collections.abc.Sequence[szkarpawa.nogat_formulas.Delegated] = (), coverage: collections.abc.Sequence[szkarpawa.nogat_formulas.Coverage] = (), title: str = 'Formulas') -> str"
+        },
+        {
+          "name": "load_cases",
+          "signature": "(path: str | pathlib.Path, formula: str) -> list[szkarpawa.nogat_formulas.ReferenceCase]"
+        },
+        {
+          "name": "range_cases",
+          "signature": "(spec: 'FormulaSpec') -> 'list[ParameterSet]'"
+        },
+        {
+          "name": "read_frozen_oracle",
+          "signature": "(path: str | pathlib.Path) -> szkarpawa.nogat_formulas.FrozenOracle"
+        },
+        {
+          "name": "register_profiles",
+          "signature": "(default: str = 'gate') -> str"
+        },
+        {
+          "name": "rounding_tolerance",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], inputs: collections.abc.Mapping[str, object], printed_precision: collections.abc.Mapping[str, float]) -> dict[str, float]"
+        },
+        {
+          "name": "run_case",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object], case: szkarpawa.nogat_formulas.Case, errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> None"
+        },
+        {
+          "name": "spec_problems",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, function: collections.abc.Callable[..., object] | None = None, *, root: str | pathlib.Path | None = None) -> list[str]"
+        },
+        {
+          "name": "strategies",
+          "signature": "(spec: 'FormulaSpec') -> 'SearchStrategy[dict[str, object]]'"
+        },
+        {
+          "name": "to_toml",
+          "signature": "(data: collections.abc.Mapping[str, object]) -> str"
+        },
+        {
+          "name": "tolerance_problems",
+          "signature": "(source: str, filename: str = '<test>') -> list[str]"
+        },
+        {
+          "name": "type_cases",
+          "signature": "(spec: 'FormulaSpec') -> 'list[ParameterSet]'"
+        },
+        {
+          "name": "validate",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, inputs: collections.abc.Mapping[str, object], *, errors: szkarpawa.nogat_formulas.Errors = <szkarpawa.nogat_formulas.FormulaErrors>) -> tuple[szkarpawa.nogat_formulas.Values, list[szkarpawa.nogat_formulas.Notice]]"
+        }
+      ],
+      "name": "szkarpawa.nogat_formulas"
+    },
+    {
+      "exports": [
+        {
+          "name": "AccessLog",
+          "signature": "class (app: collections.abc.Callable[[collections.abc.MutableMapping[str, Any], collections.abc.Callable[[], collections.abc.Awaitable[collections.abc.MutableMapping[str, Any]]], collections.abc.Callable[[collections.abc.MutableMapping[str, Any]], collections.abc.Awaitable[None]]], collections.abc.Awaitable[None]], log: szkarpawa.nogat_logging.ServerLog, quiet: str | None = None, site: collections.abc.Callable[[collections.abc.MutableMapping[str, Any]], str | None] | None = None)"
+        },
+        {
+          "name": "FORMAT",
+          "signature": "constant: builtins.str"
+        },
+        {
+          "name": "REDACTED",
+          "signature": "constant: builtins.frozenset"
+        },
+        {
+          "name": "REDACTED_PARTS",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "RETENTION_DAYS",
+          "signature": "constant: builtins.int"
+        },
+        {
+          "name": "ServerLog",
+          "signature": "class (app: str, version: str, directory: str | os.PathLike[str], *, stream: TextIO | None = None, clock: collections.abc.Callable[[], datetime.datetime] | None = None)"
+        },
+        {
+          "name": "agent_class",
+          "signature": "(user_agent: str | None) -> str"
+        },
+        {
+          "name": "redact_query",
+          "signature": "(query: str) -> str"
+        },
+        {
+          "name": "request_id",
+          "signature": "() -> str | None"
+        },
+        {
+          "name": "scrub",
+          "signature": "(text: str) -> str"
+        }
+      ],
+      "name": "szkarpawa.nogat_logging"
+    },
+    {
+      "exports": [
+        {
+          "name": "SCHEMA_NAMES",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "error_registry",
+          "signature": "() -> dict[str, Any]"
+        },
+        {
+          "name": "load",
+          "signature": "(name: str) -> dict[str, Any]"
+        },
+        {
+          "name": "validator",
+          "signature": "(name: 'str') -> 'Draft202012Validator'"
+        }
+      ],
+      "name": "szkarpawa.schemas"
+    },
+    {
+      "exports": [
+        {
+          "name": "DEFAULT_HOST",
+          "signature": "constant: builtins.str"
+        },
+        {
+          "name": "INSTALL_HINT",
+          "signature": "constant: builtins.str"
+        },
+        {
+          "name": "Page",
+          "signature": "class (routes: collections.abc.Sequence[starlette.routing.BaseRoute], middleware: collections.abc.Sequence[starlette.middleware.Middleware] = (), gui: str = '../../', terms: collections.abc.Mapping[str, str] | None = None, computed: collections.abc.Callable[[str], None] | None = None, lifespan: collections.abc.Callable[[], contextlib.AbstractAsyncContextManager[None]] | None = None, public: bool = False, state: Any = None, quiet: str | None = None)"
+        },
+        {
+          "name": "REQUIREMENTS",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "ServerState",
+          "signature": "class (tool: 'Tool', runner: 'Runner', job_runner: 'Runner', jobs: 'JobStore', cache: 'ProviderCache[Outcome]', root: 'Path', body_max_bytes: 'int', job_timeout_s: 'float', page: 'Page | None' = None, started: 'float' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+        },
+        {
+          "name": "create_app",
+          "signature": "(tool: 'Tool', *, workers: 'int' = 2, run_timeout_s: 'float' = 30.0, job_workers: 'int' = 1, job_timeout_s: 'float' = 600.0, job_keep_s: 'float' = 3600.0, job_limit: 'int | None' = None, request_limit: 'int | None' = None, request_window: 'int | None' = None, hosts: 'Sequence[str]' = (), state_dir: 'Path | None' = None, trusted_proxies: 'str | Sequence[str] | None' = None, page: 'Page | None' = None, log: 'ServerLog | None' = None) -> 'Starlette'"
+        },
+        {
+          "name": "error_response",
+          "signature": "(error: BaseException, request: starlette.requests.Request, *, tool: str, command: str | None = None, location: Literal['query', 'body'] = 'body') -> starlette.responses.Response"
+        },
+        {
+          "name": "language_of",
+          "signature": "(header: str | None) -> Literal['pl', 'en']"
+        },
+        {
+          "name": "loopback",
+          "signature": "(host: str) -> bool"
+        },
+        {
+          "name": "problem",
+          "signature": "(error: BaseException, *, tool: str, instance: str, lang: Literal['pl', 'en'], command: str | None = None, location: Literal['query', 'body'] = 'body') -> dict[str, Any]"
+        },
+        {
+          "name": "problem_response",
+          "signature": "(body: collections.abc.Mapping[str, Any], lang: str, headers: collections.abc.Mapping[str, str] | None = None) -> starlette.responses.Response"
+        },
+        {
+          "name": "require_server_extra",
+          "signature": "(extra: str = 'server', hint: str | None = None) -> None"
+        },
+        {
+          "name": "rest_problem",
+          "signature": "(code: str, message: str, details: collections.abc.Mapping[str, Any], *, tool: str, instance: str, lang: Literal['pl', 'en'], hint: str | None = None, command: str | None = None) -> dict[str, Any]"
+        },
+        {
+          "name": "serve",
+          "signature": "(tool: 'Tool', *, host: 'str' = '127.0.0.1', port: 'int | None' = None, open_browser: 'bool' = False, make_app: 'Callable[[ServerLog, Path], Starlette] | None' = None, warnings: 'Sequence[tuple[str, str]]' = (), extra: 'str' = 'server', hint: 'str | None' = None) -> 'dict[str, Any]'"
+        },
+        {
+          "name": "url_of",
+          "signature": "(host: str, port: int) -> str"
+        }
+      ],
+      "name": "szkarpawa.server"
+    },
+    {
+      "exports": [
+        {
+          "name": "ToolContract",
+          "signature": "class ()"
+        }
+      ],
+      "name": "szkarpawa.testing.contract"
+    },
+    {
+      "exports": [
+        {
+          "name": "Case",
+          "signature": "class (name: str, options: dict[str, Any], canonical: dict[str, Any], sha256: str, iterative: str | None = None)"
+        },
+        {
+          "name": "CommandCorpus",
+          "signature": "class (command: str, computation_version: int, cases: tuple[szkarpawa.testing.corpus.Case, ...] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+        },
+        {
+          "name": "Comparison",
+          "signature": "class (differences: tuple[szkarpawa.testing.corpus.Difference, ...])"
+        },
+        {
+          "name": "DEFAULT_EXCLUDED",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "Difference",
+          "signature": "class (path: str, recorded: Any, current: Any, relative: float | None = None)"
+        },
+        {
+          "name": "Finding",
+          "signature": "class (command: str, kind: Literal['missing', 'unknown', 'corrupt', 'version_changed', 'changed'], message: str, case: str | None = None, largest_relative: float | None = None)"
+        },
+        {
+          "name": "ITERATIVE_BOUND",
+          "signature": "constant: builtins.float"
+        },
+        {
+          "name": "RELATIVE_BOUND",
+          "signature": "constant: builtins.float"
+        },
+        {
+          "name": "Report",
+          "signature": "class (findings: tuple[szkarpawa.testing.corpus.Finding, ...], cases: int)"
+        },
+        {
+          "name": "assert_corpus",
+          "signature": "(tool: 'Tool', directory: 'str | os.PathLike[str]', *, commands: 'Iterable[str] | None' = None, exclude: 'Iterable[str]' = ('config show', 'commands batch', 'commands guide', 'commands list', 'commands schema'), include_network: 'bool' = False) -> 'Report'"
+        },
+        {
+          "name": "canonical",
+          "signature": "(document: collections.abc.Mapping[str, Any]) -> dict[str, Any]"
+        },
+        {
+          "name": "canonical_json",
+          "signature": "(value: Any) -> str"
+        },
+        {
+          "name": "check",
+          "signature": "(tool: 'Tool', directory: 'str | os.PathLike[str]', *, commands: 'Iterable[str] | None' = None, exclude: 'Iterable[str]' = ('config show', 'commands batch', 'commands guide', 'commands list', 'commands schema'), include_network: 'bool' = False) -> 'Report'"
+        },
+        {
+          "name": "compare",
+          "signature": "(recorded: Any, current: Any) -> szkarpawa.testing.corpus.Comparison"
+        },
+        {
+          "name": "corpus_path",
+          "signature": "(directory: str | os.PathLike[str], command: str) -> pathlib.Path"
+        },
+        {
+          "name": "digest",
+          "signature": "(value: Any) -> str"
+        },
+        {
+          "name": "load",
+          "signature": "(path: str | os.PathLike[str]) -> szkarpawa.testing.corpus.CommandCorpus"
+        },
+        {
+          "name": "main",
+          "signature": "(argv: collections.abc.Sequence[str] | None = None) -> int"
+        },
+        {
+          "name": "record",
+          "signature": "(tool: 'Tool', directory: 'str | os.PathLike[str]', *, commands: 'Iterable[str] | None' = None, exclude: 'Iterable[str]' = ('config show', 'commands batch', 'commands guide', 'commands list', 'commands schema'), include_network: 'bool' = False) -> 'list[Path]'"
+        },
+        {
+          "name": "run_case",
+          "signature": "(tool: 'Tool', command: 'str', options: 'Mapping[str, Any]', *, files: 'str | os.PathLike[str] | None' = None) -> 'dict[str, Any]'"
+        }
+      ],
+      "name": "szkarpawa.testing.corpus"
+    },
+    {
+      "exports": [
+        {
+          "name": "ERRORS",
+          "signature": "constant: szkarpawa._formulas.FormulaErrors"
+        },
+        {
+          "name": "as_standard",
+          "signature": "(function: collections.abc.Callable[..., object]) -> collections.abc.Callable[..., object]"
+        }
+      ],
+      "name": "szkarpawa.testing.formulas"
+    },
+    {
+      "exports": [
+        {
+          "name": "PUBLIC_MODULES",
+          "signature": "constant: builtins.tuple"
+        },
+        {
+          "name": "assert_fresh",
+          "signature": "(directory: 'str | os.PathLike[str]', tool: 'Tool | None' = None, *, apps: 'Mapping[str, Any] | None' = None, calls: 'Callable[[], Mapping[str, Any]] | None' = None) -> 'None'"
+        },
+        {
+          "name": "framework_snapshot",
+          "signature": "() -> tuple[dict[str, Any], dict[str, str]]"
+        },
+        {
+          "name": "main",
+          "signature": "(argv: collections.abc.Sequence[str] | None = None) -> int"
+        },
+        {
+          "name": "snapshot",
+          "signature": "(tool: 'Tool', *, apps: 'Mapping[str, Any] | None' = None, calls: 'Callable[[], Mapping[str, Any]] | None' = None) -> 'Members'"
+        },
+        {
+          "name": "stale",
+          "signature": "(directory: 'str | os.PathLike[str]', tool: 'Tool | None' = None, *, apps: 'Mapping[str, Any] | None' = None, calls: 'Callable[[], Mapping[str, Any]] | None' = None) -> 'list[str]'"
+        },
+        {
+          "name": "write",
+          "signature": "(directory: 'str | os.PathLike[str]', tool: 'Tool | None' = None, *, apps: 'Mapping[str, Any] | None' = None, calls: 'Callable[[], Mapping[str, Any]] | None' = None) -> 'None'"
+        }
+      ],
+      "name": "szkarpawa.testing.interface"
     }
   ],
   "schema": "szkarpawa-library/1"

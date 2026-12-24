@@ -6,7 +6,7 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa@v0.4.0"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.6.0"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the
@@ -39,8 +39,13 @@ TOOL = Tool(
     summary="A demo tool: the mean of a series.",
     summary_pl="Narzędzie pokazowe: średnia szeregu.",
     groups=("demo.series",),
+    port=8079,
 )
 ```
+
+`port` is the default port of the tool's own server, the one Nogat's registry gives it
+(HUB-2.10). A tool that declares none has no default: `demo server` and `serve` then
+need a port, from `--port` or a setting, and never take another tool's.
 
 A group is a module that exports `COMMANDS`; each command names the function that
 runs it, a keyword-only function of its options:
@@ -116,11 +121,11 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
 - MCP: `szkarpawa.mcp.main(TOOL)` for a `demo-mcp` script, or `demo mcp`; tools
   `demo_series_mean` and the framework's, families with `--tools`.
 - REST: `szkarpawa.server.create_app(TOOL)` (Starlette) or `serve(TOOL, host=...,
-  port=...)`, or `demo server`; `GET /api/v1/server` is `nogat-server/1`, long
+  port=...)`, or `demo server` ([its keys, limits and hosts](#the-server)); `GET /api/v1/server` is `nogat-server/1`, long
   commands run as jobs (`nogat-job/1`). `GET` and `HEAD /health`, at the app's root
   (`<prefix>/health` when a host mounts it under a prefix), is the uptime check of
   Nogat AGI-6.11 (standard 1.11): `{"status": "ok", "app": "demo", "version":
-  "<installed version>"}`, `no-store`, without a key, never refused by the job limit;
+  "<installed version>"}`, `no-store`, without a key and never limited;
   it reads no data, starts no worker and calls no provider. A tool's GUI (`Page`)
   gets it too, before its own routes.
   `GET /api/v1/docs/` is the kit's API page of Nogat AGI-6.12 (standard 1.11): it
@@ -133,6 +138,60 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
   `<prefix>/api/v1/docs/`, before the page's own files.
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
   `llms.txt` and consumer block through `commands guide`.
+
+## The server
+
+What every server of the ecosystem shares comes from
+[Tuga](https://github.com/Daldek/Tuga). The settings are read once, at the start:
+
+| Setting of `demo` | Default | What it is |
+|---|---|---|
+| `port` | 8079, its `Tool.port` | the port; only `DEMO_PORT` and `[demo]` give it, never a shared key |
+| `hosts` | none | names and addresses the server answers for beside `localhost`, the loopback addresses and `--host`: a list in `nogat.toml`, `,` between them in `DEMO_HOSTS` |
+| `request_limit`, `request_window` | 300 in 60 s | requests of one client; `429 rate_limited` above |
+| `job_limit` | 2 | active jobs of one client |
+
+**Keys** stand in files of mode `0600`, never in a variable (Nogat DEV-13.1): the fixed
+one in nogat's configuration directory (`~/.config/nogat/` on Linux), else the one the
+variable names. After a change the server is started again.
+
+| Key | Fixed file | Else named by |
+|---|---|---|
+| run key, sent in `X-API-Key` for `config show` and `commands batch` | `keys/demo-api.key` | `DEMO_API_KEY_FILE` |
+| keys of the clients, a front or another tool | `keys/demo-front.key` | `DEMO_FRONT_KEY_FILE` |
+
+- A key in `DEMO_API_KEY`, a blank `*_FILE` variable and a file that is empty or open to
+  others stop the start, with an error that names the file or the variable.
+- The clients' file has a line per key: a name (`latarnik`, `hydrolog`), a space and 64
+  hexadecimal digits (`openssl rand -hex 32`); a client has two lines while its key
+  changes. With this file every request but `/health` needs `Authorization: Bearer
+  <key>`, each key has the limits for itself, and the commands that need the run key
+  answer `403 forbidden`, `public_read_only`.
+- A server with a GUI (`Page`) has no such file, since a browser sends no key. It
+  answers for the addresses of `[nogat] gui` too and leaves the limit of requests to the
+  page's own middleware.
+- Without it a client is its address, or the one `X-Forwarded-For` gives when a trusted
+  proxy sends it: `FORWARDED_ALLOW_IPS`, addresses or networks, `127.0.0.1` by default.
+- Without it the server also refuses what a page of another site can make a browser
+  send: another `Host` (`invalid_host`), a write from another site (`cross_site`), and a
+  body that is not `application/json` (`content_type`). Name in `hosts` the public name
+  of a proxy, a container's name, or this computer's address behind `--host 0.0.0.0`.
+
+The server keeps a provider's answer to a `network` command a day per options and asks
+the provider once for requests at one time, with and without the clients' file. A
+command with `rest_key=True` runs each time.
+
+A tool's own credentials are read the same way: `credential("demo", "PROVIDER_TOKEN")`
+reads `keys/demo-provider-token.key`, else the file `PROVIDER_TOKEN_FILE` names, and
+`Tool.credentials=("PROVIDER_TOKEN",)` lists it in `config show`, which gives each
+credential's `state`, `files`, `source` and whether the fixed file hides another
+(`hidden`), never its value. A name with the tool's prefix, `DEMO_STORE_KEY`, is
+`keys/demo-store.key`.
+
+A test's client asks for `http://localhost`, not Starlette's `http://testserver`:
+`TestClient(create_app(TOOL), base_url="http://localhost")`.
+A tool's tests keep the key files of the machine out as they do its settings: a fixture
+sets `XDG_CONFIG_HOME` (`LOCALAPPDATA` on Windows) to a directory of the test.
 
 ## A command another program took over
 
@@ -147,6 +206,29 @@ OpenAPI, `nogat-server/1` and the agent guides use; a group whose every command 
 replaced is no group of the help or a family of `--tools`. It keeps its reference
 corpus, in which the notice counts: a command that starts to carry it raises its
 `computation_version`.
+
+## The public modules
+
+A tool imports from `szkarpawa` itself (`szkarpawa.__all__`), which holds the
+declarations (`Tool`, `Command`, `Option`, the options `FORCE` and `CHECK`, the group
+modules `CONFIG_GROUP` and `META_GROUP`), the error classes, the notices, the settings
+(`load_config` reads `nogat.toml`) and the helpers of results and files. What most
+callers do not need is in modules named public beside it (Nogat AGI-7.1); `import
+szkarpawa` loads none of them, and each has its own `__all__`:
+
+| Module | For |
+|---|---|
+| `szkarpawa.cli` | `main`, the body of a tool's console script |
+| `szkarpawa.mcp` | the MCP server: `main` (a `<tool>-mcp` script), `create_server`, `run_stdio` (extra `mcp`) |
+| `szkarpawa.server` | the REST server: `create_app`, `serve`; the hooks of a tool's GUI: `Page` (given to `create_app`), `ServerState` (`app.state.server`; a host that mounts the app calls its `runner.start()` and `close()`), and the problem documents of the page's own routes, `error_response`, `problem`, `rest_problem`, `problem_response`, `language_of` (extra `server`) |
+| `szkarpawa.guide` | the agent guides: `agent_guide`, `block_markers` |
+| `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` | Nogat's reference modules of formula specs and of the servers' logs |
+| `szkarpawa.schemas` | Nogat's schemas and error registry: `validator`, `load`, `error_registry` |
+| `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface` | the helpers of a tool's tests (below) |
+
+Import from no other module: it may change in any release. A tool that names modules of
+its own public lists them in `Tool.public_modules`; its `library.json` and its contract
+tests read them there.
 
 ## Formula and result modules
 
@@ -209,8 +291,9 @@ machine's settings: `catalog.json` (every listed command of `commands schema
 command with its options, and the program `<tool>-mcp` where the package installs it),
 `mcp.json` (the tools of `<tool> mcp`), `openapi.json`
 and `routes.json` (the server's app), `library.json` (the signatures of the
-package's `__all__`), `config.json` (`config show` at its defaults, directories as
-`<data_dir>` and `<state_dir>`, credentials without values) and `errors.json` (the
+package's `__all__` and of its `public_modules`), `config.json` (`config show` at its
+defaults, directories as
+`<data_dir>` and `<state_dir>`, credentials with their files and without values) and `errors.json` (the
 error registry's codes). `calls.json` is absent unless the tool names the function
 that returns the calls of other tools it stores; a tool with a GUI names its apps for
 `routes.json`. It needs the `mcp` and `server` extras.
@@ -227,21 +310,71 @@ which fails naming the files that differ and the command that writes them again.
 Without `--tool` the command writes Szkarpawa's own snapshot, its library and error
 codes.
 
+## The contract suite
+
+`szkarpawa.testing.contract` holds the tests the standard asks of every tool, so a tool
+writes none of its own for them. A class in its tests inherits them:
+
+```python
+from szkarpawa.testing.contract import ToolContract
+
+from demo.tool import TOOL
+
+
+class TestContract(ToolContract):
+    tool = TOOL
+```
+
+pytest then runs, with a case per command:
+
+- the command line (Nogat ERR-3, AGI-3.3): each command refuses an unknown option
+  (`validation_error`) and each command that reads a file a missing one (`not_found`,
+  which its catalog entry has to declare), with and without `--json`: the last line of
+  standard error is a valid `<tool>-error/1`, the exit code is the registry's, standard
+  output is empty;
+- the MCP server (AGI-5.13): `<tool> mcp` starts as a process within 5 s, and its tools,
+  descriptions, annotations and schemas are the catalog's; one result, one error and
+  the budgets of DOC-1.7;
+- the REST server (AGI-6.6): `openapi.json` as served is valid, with every reference
+  resolved, and its operations and options are the catalog's;
+- the server's layer (AGI-6.13): the server with a file of its clients' keys, and
+  without one, passes Tuga's conformance suite: the keys, the hosts, the limits, the
+  errors, and no key in a log. The cases about a long job, a dependency the server owns
+  and an OGC API are left out;
+- the library (AGI-7.1): every name of `__all__` and of the public modules imports,
+  `import <package>` loads neither them nor a heavy library, and a consumer passes
+  `mypy --strict`;
+- the install commands (REL-5.1) of the sources, documents, guides, `interface/` and
+  metadata: each gives the Git address with a tag or a commit, and those of the tool
+  itself the version that runs (a development version, which has no tag, a commit), so a
+  release raises them with `__version__`; `README.md` and `docs/USAGE.md` have one. The
+  CHANGELOG and the decision records are not read.
+
+The suite calls the console script `<tool>` that the package installs. A tool whose
+library others import adds `consumer`, the source of a module that uses those names as
+they do; the functions of AGI-2.1 are always checked. The repository is the root pytest
+finds, or the path in `root`. The suite needs the extras `mcp` and
+`server` and, among the tool's development dependencies, `pytest`, `mypy`,
+`jsonschema`, `openapi-spec-validator` and `httpx` (Tuga's suite asks with it); the
+tests run from the repository's root, offline, under the tool's own fixtures, which isolate them from the machine's settings.
+
 ## Environment
 
 Szkarpawa reads `NOGAT_CONFIG` (the path of `nogat.toml`) and, for a tool `<tool>`,
 `<TOOL>_LANG`, `<TOOL>_LOG_LEVEL`, `<TOOL>_DATA_DIR`, `<TOOL>_STATE_DIR`,
-`<TOOL>_REQUEST_LIMIT`, `<TOOL>_REQUEST_WINDOW` (each before `NOGAT_<KEY>`), and the
-server's key `<TOOL>_API_KEY` or `<TOOL>_API_KEY_FILE`. A tool lists them in its own
-README and `.env.example` (DEV-18.3).
+`<TOOL>_HOSTS`, `<TOOL>_REQUEST_LIMIT`, `<TOOL>_REQUEST_WINDOW`, `<TOOL>_JOB_LIMIT` (each
+before `NOGAT_<KEY>`), `<TOOL>_PORT`, `FORWARDED_ALLOW_IPS`, and `<TOOL>_API_KEY_FILE`
+and `<TOOL>_FRONT_KEY_FILE`, the files of the server's keys. `<TOOL>_API_KEY` and
+`<TOOL>_FRONT_KEY` would hold a key: a server or `config show` that finds one set stops.
+A tool lists the others in its own README and `.env.example` (DEV-18.3).
 
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` and
-`szkarpawa.nogat_interface` are Nogat's reference modules. All are byte-for-byte
-copies (DEV-15.6), listed with their
-Nogat commits in
+`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
+Nogat's reference modules, and `szkarpawa.nogat_interface`, which is not public, the one
+behind `szkarpawa.testing.interface`. All are byte-for-byte copies (DEV-15.6), listed
+with their Nogat commit in
 [src/szkarpawa/schemas/nogat/README.md](../src/szkarpawa/schemas/nogat/README.md); a
 tool on Szkarpawa takes them from here and keeps no copy of its own (ECO-106).
 

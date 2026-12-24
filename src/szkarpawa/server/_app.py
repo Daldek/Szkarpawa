@@ -1,24 +1,31 @@
 """The Starlette application of a tool's server (AGI §6).
 
-:func:`build_app` serves, at its root, ``GET`` and ``HEAD /health``, the uptime check
-of Nogat AGI-6.11 (standard 1.11): ``{"status": "ok", "app": <tool>, "version": <its
-version>}``, ``no-store``, without a key, from memory (it reads no data and calls no
-provider); mounted under a prefix it is ``<prefix>/health``. Under ``/api/v1`` it
-serves:
+Tuga's layer (:class:`tuga.Layer`, AGI-6.9 to AGI-6.13) stands around the app of
+:func:`build_app`, inside the access log. It checks the clients' keys where the server
+has a file of them, the hosts, the writes of other sites and the type of a body, limits
+the requests of each client, believes a trusted proxy, and answers itself:
 
-* ``GET /server``, ``nogat-server/1`` (AGI-6.7), and ``GET /openapi.json`` (AGI-6.2);
+* ``GET`` and ``HEAD /health``, at the app's root (``<prefix>/health`` under a mount
+  prefix), the uptime check of AGI-6.11: ``{"status": "ok", "app", "version"}``,
+  ``no-store``, without a key and never limited; the server owns no dependency;
+* ``GET /api/v1/server``, ``nogat-server/1`` (AGI-6.7).
+
+Under ``/api/v1`` the app serves:
+
+* ``GET /openapi.json`` (AGI-6.2);
 * ``GET /docs/``, the kit's API page that draws ``openapi.json`` (AGI-6.12,
   :mod:`szkarpawa.server._api_docs`), with its two files beside it, and ``308`` from
   ``/docs`` to it, without a key;
 * the route of every command whose catalog entry has a ``rest``
   (:mod:`szkarpawa.server._routes`): a ``GET`` reads its options from the query, a
-  ``POST`` from a JSON object of at most :data:`BODY_MAX_BYTES` (``?check=true`` plans
-  a command that is its own ``check``). The answer is the ``<tool>-result/1``
-  envelope, as ``<tool> <group> <verb> --json`` prints it, ``Content-Language: en``
-  (AGI-9.2). A command whose ``rest.key`` is true needs the server's key in
-  ``X-API-Key``, compared in constant time (``401 unauthorized`` without it, AGI-6.8);
-  an option with a ``path_role`` is ``403 forbidden``; a command the server does not
-  serve answers ``403 forbidden`` (``not_served``) at its path;
+  ``POST`` from a JSON object of at most :data:`BODY_MAX_BYTES` (``?check=true`` plans a
+  command that is its own ``check``). The answer is the ``<tool>-result/1`` envelope, as
+  ``<tool> <group> <verb> --json`` prints it, ``Content-Language: en`` (AGI-9.2). A
+  command whose ``rest.key`` is true needs the server's run key in ``X-API-Key`` (``401
+  unauthorized`` without it, AGI-6.8) and never runs for a client with a key of its own
+  (``403 forbidden``, ``public_read_only``); an option with a ``path_role`` is ``403
+  forbidden``; a command the server does not serve answers ``403 forbidden``
+  (``not_served``) at its path;
 * the jobs (``nogat-job/1``, AGI-6.10, :mod:`szkarpawa.server._jobs`): ``POST /jobs``
   with ``{"command", "options"}`` of a ``long`` command answers ``202``, ``Location:
   jobs/<id>`` and the job; ``GET /jobs/<id>``, ``GET /jobs/<id>/result`` (``409
@@ -29,20 +36,22 @@ runs to ``workers`` of them, each within ``run_timeout_s`` (a longer run ends
 ``cancelled`` with the notice ``timeout``), the jobs to ``job_workers`` of their own,
 each within ``job_timeout_s``, so a long job never holds the requests' workers. A run
 whose client goes away while it is queued is dropped. A command that uses the network
-(``network`` in the catalog) answers from the server's cache of a day
-(:mod:`szkarpawa.server._cache`).
+(``network`` in the catalog) and needs no key answers from Tuga's cache of the
+provider's answers, each kept a day (:data:`PROVIDED_S`), in every mode of the server.
 
 Every error is ``application/problem+json`` with the fields of ``<tool>-error/1``
 (:mod:`szkarpawa.server._problems`), its ``title`` in the language of
 ``Accept-Language``: ``404 not_found`` for a path under ``/api/v1`` that is no route,
-``405 method_not_allowed`` with ``Allow`` for another method. A ``GET`` answer of a
-read-only command that uses no network is ``public`` for :data:`MAX_AGE_S` with an
-``ETag`` (``304`` to ``If-None-Match``); one from the provider's cache is ``public``
-for the cache's remaining life; every other answer is ``no-store`` (AGI-6.8). The
-client's address is the connection's, or the right-most address of
-``X-Forwarded-For`` that is no trusted proxy (AGI-6.9: ``trusted_proxies``, by default
-``FORWARDED_ALLOW_IPS``, else ``127.0.0.1``), which also gives the scheme from
-``X-Forwarded-Proto``. Links and ``Location`` are relative.
+``405 method_not_allowed`` with ``Allow`` for another method. A refusal of the layer
+itself has the fields of RFC 9457, ``code``, ``hint`` and ``details`` only.
+
+A ``GET`` answer of a read-only command that uses no network is ``public`` for
+:data:`MAX_AGE_S` with an ``ETag`` (``304`` to ``If-None-Match``); one from the
+provider's cache is ``public`` for the cache's remaining life; every other answer is
+``no-store`` (AGI-6.8). Without a file of clients' keys a client is its address, the
+connection's or the one a trusted proxy gives in ``X-Forwarded-For``
+(``trusted_proxies``, by default ``FORWARDED_ALLOW_IPS``, else ``127.0.0.1``), which
+also gives the scheme. Links and ``Location`` are relative.
 
 A :class:`Page` (a tool's GUI) adds a GUI: its routes after the API's, its middleware,
 its address and regulamin in ``nogat-server/1``, the quiet paths of the access log and
@@ -58,7 +67,6 @@ import hashlib
 import json
 import logging
 import os
-import secrets
 import shutil
 import tempfile
 import time
@@ -71,28 +79,34 @@ from typing import TYPE_CHECKING, Any, Final
 
 import anyio
 from starlette.applications import Starlette
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute, Match, Route
-from starlette.types import Receive
-from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from tuga import ClientKeys, Layer, Problem, ProviderCache, caller
 
-from szkarpawa._settings import api_key, api_key_names
+from szkarpawa._errors import BY_CODE
+from szkarpawa._settings import tuga_errors
 from szkarpawa.catalog.spec import API_BASE, Command
-from szkarpawa.exceptions import InvalidParameterError, NotFoundError, SzkarpawaError
+from szkarpawa.exceptions import (
+    InvalidParameterError,
+    NotFoundError,
+    SzkarpawaError,
+    error_schema,
+)
 from szkarpawa.nogat_logging import AccessLog, ServerLog
 from szkarpawa.server._api_docs import api_docs_routes
-from szkarpawa.server._cache import ProviderCache, cache_key
-from szkarpawa.server._jobs import JobLimitError, JobStore, ServerJob
+from szkarpawa.server._jobs import JobStore, ServerJob
 from szkarpawa.server._openapi import (
     API_KEY_HEADER,
     JOBS_PATH,
     OPENAPI_PATH,
     SERVER_PATH,
     openapi_document,
-    server_document,
+    service_of,
 )
 from szkarpawa.server._problems import (
     PROBLEM_MEDIA_TYPE,
@@ -135,6 +149,10 @@ JOB_TIMEOUT_S: Final = 600.0
 """The longest run of a job [s] by default."""
 JOB_KEEP_S: Final = 3600.0
 """How long an ended job is kept [s] by default (AGI-6.10: at least an hour)."""
+JOB_RETRY_S: Final = 10
+"""``Retry-After`` of a job refused by the limit of active jobs [s]."""
+PROVIDED_S: Final = 86_400.0
+"""How long a provider's answer to a ``network`` command is kept [s] (a day)."""
 TRUSTED_PROXIES: Final = "FORWARDED_ALLOW_IPS"
 """The variable of the trusted proxies (uvicorn's), ``127.0.0.1`` without it."""
 HEALTH_PATH: Final = "/health"
@@ -153,13 +171,19 @@ _LOG = logging.getLogger(__name__)
 class Page:
     """A GUI the server serves beside the API (a tool's web page).
 
+    The server does not limit the requests of a GUI's visitors: one opening of a page
+    may ask for a hundred files. A public GUI limits them itself, in its middleware
+    (Nogat DEV-15.9). With a file of clients' keys each key has the server's
+    `request_limit` on the routes of the API (AGI-6.9); the page's own stay outside it.
+
     Attributes
     ----------
     routes : sequence of BaseRoute
         Its routes, after those of the API (its files last) and after
         :data:`HEALTH_PATH`, which the server answers itself.
     middleware : sequence of Middleware
-        Its middleware, inside the trusted proxies' and the access log.
+        Its middleware, inside the access log and the layer, whose own answers
+        (``/health``, ``nogat-server/1``, a refusal) it does not see.
     gui : str
         Its address relative to ``/api/v1/server`` (``../../``, the app's root),
         ``gui`` of ``nogat-server/1``.
@@ -194,17 +218,16 @@ class Page:
 
 @dataclass
 class ServerState:
-    """The state of one server: its tool, workers, jobs, cache and settings."""
+    """The state of one server: its tool, workers, jobs and cache."""
 
     tool: Tool
     runner: Runner
     job_runner: Runner
     jobs: JobStore
-    cache: ProviderCache
+    cache: ProviderCache[Outcome]
     root: Path
     body_max_bytes: int
     job_timeout_s: float
-    key: Callable[[], str | None]
     page: Page | None = None
     started: float = field(default_factory=time.monotonic)
 
@@ -215,14 +238,9 @@ class ServerState:
         shutil.rmtree(self.root, ignore_errors=True)
 
 
-class _Unauthorized(Exception):
-    """A keyed route without the right key (``401 unauthorized``)."""
-
-    def __init__(self, reason: str, message: str, hint: str) -> None:
-        super().__init__(message)
-        self.reason = reason
-        self.message = message
-        self.hint = hint
+def _ok(outcome: Outcome) -> bool:
+    """Tell whether a run ended ``ok``: such an answer is counted and kept."""
+    return not outcome.error and outcome.document.get("status") == "ok"
 
 
 def _encoded(document: Any) -> bytes:
@@ -230,11 +248,6 @@ def _encoded(document: Any) -> bytes:
     return json.dumps(
         document, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
-
-
-def _client(request: Request) -> str:
-    """Return the address of the client (the proxy headers already applied)."""
-    return request.client.host if request.client is not None else "unknown"
 
 
 def _problem_response(
@@ -247,6 +260,7 @@ def _problem_response(
         "Content-Language": lang,
         "Vary": "Accept-Language",
         "Cache-Control": _NO_STORE,
+        "X-Content-Type-Options": "nosniff",  # a defect's answer passes no middleware
         **(headers or {}),
     }
     return Response(
@@ -271,31 +285,6 @@ def _error_response(
     """
     lang = language_of(request.headers.get("accept-language"))
     path = request.url.path
-    if isinstance(error, _Unauthorized):
-        body = rest_problem(
-            "unauthorized",
-            error.message,
-            {"reason": error.reason},
-            tool=tool,
-            instance=path,
-            lang=lang,
-            hint=error.hint,
-            command=command,
-        )
-        return _problem_response(body, lang, {"WWW-Authenticate": API_KEY_HEADER})
-    if isinstance(error, JobLimitError):
-        body = rest_problem(
-            "rate_limited",
-            str(error),
-            {"reason": "job_limit", "limit": error.limit},
-            tool=tool,
-            instance=path,
-            lang=lang,
-            hint=f"Wait until a job ends, or cancel one; try again in "
-            f"{error.retry_after_s} s.",
-            command=command,
-        )
-        return _problem_response(body, lang, {"Retry-After": str(error.retry_after_s)})
     if not isinstance(error, SzkarpawaError | OSError):
         _LOG.error("The server failed on %s", path, exc_info=error)
     body = problem(
@@ -386,39 +375,39 @@ class _Server:
 
     # --- the parts of a request -------------------------------------------------
 
-    def require_key(self, request: Request, keyed: bool) -> None:
-        """Refuse a keyed route without the server's key (AGI-6.8).
+    def refused(
+        self,
+        refusal: Problem,
+        command: str | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> Response:
+        """Return the layer's answer to a run, with the fields of ``<tool>-error/1``."""
+        body = {
+            **refusal.body,
+            "schema": error_schema(self.tool.name),
+            "message": refusal.body["detail"],
+            "exit_code": BY_CODE[refusal.body["code"]].exit_code,
+        }
+        if command is not None:
+            body["command"] = command
+        lang = refusal.headers["Content-Language"]
+        return _problem_response(body, lang, headers)
 
-        The key is read on every request (a rotated key file applies at once) and
-        compared in constant time with the bytes of ``X-API-Key``.
+    def run_refused(self, request: Request, served: Served) -> Response | None:
+        """Return the refusal of a keyed command (AGI-6.8), ``None`` when it may run.
+
+        The endpoint asks, not the layer by the request's path: the router has then
+        settled the command, so no other writing of a path passes unasked.
         """
-        if not keyed:
-            return
-        expected = self.state.key()
-        if expected is None:
-            variable, file_variable = api_key_names(self.tool.name)
-            raise _Unauthorized(
-                "api_key_not_configured",
-                "No key is set on the server: it refuses the commands it keeps for "
-                "its operator",
-                f"Start the server with {variable} or {file_variable}.",
-            )
-        supplied = request.headers.get(API_KEY_HEADER.lower())
-        if not supplied:
-            raise _Unauthorized(
-                "api_key_missing",
-                "The server's key is missing",
-                f"Send it in the {API_KEY_HEADER} header.",
-            )
-        # Starlette decodes a header as Latin-1: these are the bytes the client sent
-        if not secrets.compare_digest(
-            supplied.encode("latin-1"), expected.encode("utf-8")
-        ):
-            raise _Unauthorized(
-                "api_key_invalid",
-                "The server's key is invalid",
-                f"Send the configured key in the {API_KEY_HEADER} header.",
-            )
+        if not served.rest.key:
+            return None
+        refusal = caller(request.scope).run_refused(request.scope)
+        if refusal is None:
+            return None
+        challenge = (
+            {"WWW-Authenticate": API_KEY_HEADER} if refusal.status == 401 else {}
+        )
+        return self.refused(refusal, served.command.name, challenge)
 
     async def body(self, request: Request) -> dict[str, Any]:
         """Return the JSON object of the body (an empty body: no options).
@@ -511,8 +500,9 @@ class _Server:
         )
 
         async def endpoint(request: Request) -> Response:
+            if (refusal := self.run_refused(request, served)) is not None:
+                return refusal
             try:
-                self.require_key(request, served.rest.key)
                 if location == "query":
                     options = query_options(served, request.query_params.multi_items())
                 else:
@@ -524,13 +514,13 @@ class _Server:
                 normalized = await anyio.to_thread.run_sync(
                     functools.partial(self.tool.validate_command, command, options)
                 )
-            except (SzkarpawaError, _Unauthorized) as error:
+            except SzkarpawaError as error:
                 return self.error(
                     error, request, command=command.name, location=location
                 )
             except ClientDisconnect:
                 return Response(status_code=400)
-            if command.network:
+            if command.network and not served.rest.key:
                 return await self.cached(
                     request, command, options, normalized, location
                 )
@@ -539,7 +529,7 @@ class _Server:
             )
             if outcome is None:  # the client went away; nobody reads this
                 return Response(status_code=400)
-            ok = not outcome.error and outcome.document.get("status") == "ok"
+            ok = _ok(outcome)
             if ok and not outcome.document.get("check"):
                 self.computed(command.name)
             control = f"public, max-age={MAX_AGE_S}" if cacheable and ok else _NO_STORE
@@ -562,18 +552,18 @@ class _Server:
         location: Location,
     ) -> Response:
         """Answer a command that uses the network from the provider's cache."""
-        cache = self.state.cache
 
         async def run() -> Outcome:
             future = self.state.runner.submit(self.job(command.name, options))
             return await asyncio.wrap_future(future)
 
-        outcome, age = await cache.get(cache_key(command.name, normalized), run)
-        ok = not outcome.error and outcome.document.get("status") == "ok"
-        if ok:
+        name = command.name  # its source too: a tool names no source of a command yet
+        provided = await self.state.cache.get(name, name, normalized, run)
+        outcome = provided.value
+        if _ok(outcome):
             self.computed(command.name)
-            control = f"public, max-age={cache.remaining_s(age)}"
-            extra = {"Age": str(int(age))}
+            control = f"public, max-age={int(provided.remaining)}"
+            extra = {"Age": str(int(provided.age))}
         else:
             control, extra = _NO_STORE, {}
         return _outcome_response(
@@ -647,20 +637,28 @@ class _Server:
                     "The options of a job must be a JSON object",
                     details={"option": "options", "reason": "type"},
                 )
-            self.require_key(request, route.key)
             served = next(
                 item for item in served_commands(self.tool) if item.command is command
             )
+            if (refusal := self.run_refused(request, served)) is not None:
+                return refusal
             refuse_paths(served, options)
             await anyio.to_thread.run_sync(
                 functools.partial(self.tool.validate_command, command, options)
             )
-            job = self.state.jobs.create(command.name, _client(request))
-        except (SzkarpawaError, _Unauthorized, JobLimitError) as error:
+        except SzkarpawaError as error:
             return self.error(error, request, command=name)
         except ClientDisconnect:
             return Response(status_code=400)
-        self.submit_job(job, command, options)
+        who = caller(request.scope)
+        slot = who.start_job()
+        if slot is None:
+            wait = {"Retry-After": str(JOB_RETRY_S)}
+            return self.refused(who.job_limit_reached(request.scope), name, wait)
+        with slot:
+            job = self.state.jobs.create(name, slot)
+            self.submit_job(job, command, options)
+            slot.keep()
         return JSONResponse(
             job.document(),
             status_code=202,
@@ -688,8 +686,7 @@ class _Server:
         def ended(done: Future[Outcome]) -> None:
             outcome = done.result()
             jobs.finished(job, outcome)
-            ok = not outcome.error and outcome.document.get("status") == "ok"
-            if ok:
+            if _ok(outcome):
                 self.computed(command.name)
 
         future.add_done_callback(ended)
@@ -791,12 +788,25 @@ class _Server:
         return self.error(error, request)
 
 
-def _trusted(trusted_proxies: str | Sequence[str] | None) -> str | list[str]:
-    if trusted_proxies is None:
-        return os.environ.get(TRUSTED_PROXIES, "127.0.0.1")
-    return (
-        trusted_proxies if isinstance(trusted_proxies, str) else list(trusted_proxies)
-    )
+async def _by_the_layer(request: Request) -> Response:
+    """Stand for ``/health`` and ``/server`` in the routes the app lists (AGI-4.6)."""
+    raise RuntimeError("the app runs without its layer")
+
+
+class _NoSniff:
+    """``X-Content-Type-Options: nosniff`` on every answer."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def marked(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+            await send(message)
+
+        await self.app(scope, receive, marked)
 
 
 def build_app(
@@ -807,11 +817,15 @@ def build_app(
     job_workers: int = 1,
     job_timeout_s: float = JOB_TIMEOUT_S,
     job_keep_s: float = JOB_KEEP_S,
-    jobs_per_client: int = 2,
     jobs_file: Path | None = None,
     body_max_bytes: int = BODY_MAX_BYTES,
+    clients: ClientKeys | None = None,
+    run_key: str | None = None,
+    hosts: Sequence[str] = (),
+    request_limit: int = 300,
+    request_window: float = 60,
+    job_limit: int = 2,
     trusted_proxies: str | Sequence[str] | None = None,
-    key: Callable[[], str | None] | None = None,
     page: Page | None = None,
     log: ServerLog | None = None,
     clock: Callable[[], float] = time.monotonic,
@@ -823,24 +837,23 @@ def build_app(
     ----------
     tool : Tool
         The tool whose catalog the server serves.
-    workers, run_timeout_s, job_workers, job_timeout_s, job_keep_s, jobs_per_client
+    workers, run_timeout_s, job_workers, job_timeout_s, job_keep_s
         As in :func:`szkarpawa.server.create_app`.
     jobs_file : Path, optional
         The file of the active jobs (``<state_dir>/<tool>/jobs.json``); ``None``
         keeps nothing on disk.
     body_max_bytes : int, optional
         The largest body of a request [B].
-    trusted_proxies : str or sequence of str, optional
+    clients : tuga.ClientKeys, optional
+        The keys of the server's clients; ``None`` asks for none.
+    run_key : str, optional
+        The run key; without it no keyed command runs.
+    hosts, request_limit, request_window, job_limit, trusted_proxies
         As in :func:`szkarpawa.server.create_app`.
-    key : callable, optional
-        Returns the server's key, read at every keyed request; by default
-        ``<TOOL>_API_KEY`` or the file of ``<TOOL>_API_KEY_FILE``
-        (:func:`szkarpawa._settings.api_key`).
     page : Page, optional
         A GUI served beside the API.
     log : ServerLog, optional
-        Nogat's logs: with it the access log is the app's outermost middleware but
-        the proxy headers.
+        Nogat's logs: with it the access log is the app's outermost middleware.
     clock : callable, optional
         The monotonic clock [s] of the jobs' expiry and of the provider's cache.
     worker_module : str, optional
@@ -852,6 +865,11 @@ def build_app(
     -------
     starlette.applications.Starlette
         The app; ``app.state.server`` is its :class:`ServerState`.
+
+    Raises
+    ------
+    SzkarpawaError
+        If a host is no name or a trusted proxy no address (``validation_error``).
     """
     root = Path(tempfile.mkdtemp(prefix=f"{tool.name}-server-")).resolve()
     state = ServerState(
@@ -873,32 +891,21 @@ def build_app(
         jobs=JobStore(
             tool.name,
             keep_s=job_keep_s,
-            per_client=jobs_per_client,
             clock=clock,
             path=jobs_file,
         ),
-        cache=ProviderCache(clock=clock),
+        cache=ProviderCache(
+            {item.name: PROVIDED_S for item in tool.commands() if item.network},
+            is_ok=_ok,
+            clock=clock,
+        ),
         root=root,
         body_max_bytes=body_max_bytes,
         job_timeout_s=job_timeout_s,
-        key=functools.partial(api_key, tool.name) if key is None else key,
         page=page,
     )
     server = _Server(state)
     openapi = _encoded(openapi_document(tool))
-    described = _encoded(
-        server_document(tool)
-        if page is None
-        else server_document(tool, gui=page.gui, terms=page.terms)
-    )
-    healthy = _encoded({"status": "ok", "app": tool.name, "version": tool.version})
-
-    async def describe_server(request: Request) -> Response:
-        return Response(
-            described,
-            media_type=_JSON,
-            headers={"Content-Language": "en", "Cache-Control": "no-cache"},
-        )
 
     async def describe_api(request: Request) -> Response:
         return Response(
@@ -907,15 +914,10 @@ def build_app(
             headers={"Content-Language": "en", "Cache-Control": "no-cache"},
         )
 
-    async def health(request: Request) -> Response:
-        return Response(
-            healthy, media_type=_JSON, headers={"Cache-Control": "no-store"}
-        )
-
     jobs = JOBS_PATH
     served = served_commands(tool)
     api: list[BaseRoute] = [
-        Route(SERVER_PATH, describe_server, methods=["GET"]),
+        Route(SERVER_PATH, _by_the_layer, methods=["GET"]),
         Route(OPENAPI_PATH, describe_api, methods=["GET"]),
         *api_docs_routes(),
         Route(jobs, server.start_job, methods=["POST"]),
@@ -955,7 +957,7 @@ def build_app(
         ),
     ]
     routes: list[BaseRoute] = [
-        Route(HEALTH_PATH, health, methods=["GET"]),
+        Route(HEALTH_PATH, _by_the_layer, methods=["GET"]),
         *api,
         Route(
             f"{API_BASE}/{{rest:path}}",
@@ -979,19 +981,49 @@ def build_app(
                 # so that no computation reaches a page that has ended
                 await anyio.to_thread.run_sync(state.close)
 
-    middleware: list[Middleware] = [*(page.middleware if page is not None else ())]
+    service = (
+        service_of(tool)
+        if page is None
+        else service_of(tool, gui=page.gui, terms=page.terms)
+    )
+    if trusted_proxies is None:
+        trusted_proxies = os.environ.get(TRUSTED_PROXIES, "127.0.0.1")
+
+    def is_limited(method: str, path: str) -> bool:
+        if page is None:
+            return True
+        return clients is not None and path.startswith(f"{API_BASE}/")
+
+    layer = Middleware(
+        Layer,
+        service=service,
+        clients=clients,
+        run_key=run_key,
+        request_limit=request_limit,
+        request_window=request_window,
+        is_limited=is_limited,
+        job_limit=job_limit,
+        trusted_proxies=trusted_proxies,
+        hosts=hosts,
+    )
+    middleware = [Middleware(_NoSniff), layer]
+    if page is not None:
+        middleware.extend(page.middleware)
     if log is not None:
         quiet = None if page is None else page.quiet
         middleware.insert(0, Middleware(AccessLog, log=log, quiet=quiet))
-    middleware.insert(
-        0, Middleware(ProxyHeadersMiddleware, trusted_hosts=_trusted(trusted_proxies))
-    )
     app = Starlette(
         routes=routes,
         middleware=middleware,
         exception_handlers={HTTPException: server.http_error, Exception: server.defect},
         lifespan=lifespan,
     )
+    try:  # now, not at the first request: a bad host stops the start
+        with tuga_errors():
+            app.middleware_stack = app.build_middleware_stack()
+    except BaseException:
+        state.close()
+        raise
     app.state.server = state
     app.state.public = page is not None and page.public
     app.state.gui = None if page is None else page.state

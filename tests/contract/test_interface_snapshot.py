@@ -46,6 +46,7 @@ def test_szkarpawas_own_snapshot_is_its_library_and_error_codes():
     library = _read(ROOT / "interface", "library.json")
 
     assert [e["name"] for e in library["exports"]] == sorted(szkarpawa.__all__)
+    assert [m["name"] for m in library["modules"]] == list(interface.PUBLIC_MODULES)
     assert sorted(p.name for p in (ROOT / "interface").iterdir()) == [
         "README.md",
         "errors.json",
@@ -113,8 +114,21 @@ class TestToolSnapshot:
 
         assert keys["data_dir"] == {"secret": False, "default": "<data_dir>"}
         assert keys["state_dir"] == {"secret": False, "default": "<state_dir>"}
-        assert keys["TOY_API_KEY"] == {"secret": True}
-        assert keys["TOY_ADMIN_API_KEY"] == {"secret": True}
+        assert keys["port"] == {"secret": False, "default": 8079}
+        assert keys["TOY_API_KEY"] == {
+            "secret": True,
+            "files": ["keys/toy-api.key", "TOY_API_KEY_FILE"],
+        }
+        assert keys["PROVIDER_TOKEN"] == {
+            "secret": True,
+            "files": ["keys/toy-provider-token.key", "PROVIDER_TOKEN_FILE"],
+        }
+
+    def test_the_library_has_the_modules_the_tool_names_public(self, written):
+        (module,) = _read(written, "library.json")["modules"]
+
+        assert module["name"] == "tests.toy.samples"
+        assert [e["name"] for e in module["exports"]] == ["sample_values"]
 
     def test_the_calls_member_is_absent_with_its_reason(self, written):
         assert not (written / "calls.json").exists()
@@ -122,13 +136,14 @@ class TestToolSnapshot:
 
 
 def test_settings_of_the_machine_do_not_change_the_snapshot(
-    written, monkeypatch, tmp_path
+    written, keys, monkeypatch, tmp_path
 ):
     config = tmp_path / "nogat.toml"
     config.write_text('[toy]\nlang = "en"\nrequest_limit = 5\n', encoding="utf-8")
     monkeypatch.setenv("NOGAT_CONFIG", str(config))
     monkeypatch.setenv("TOY_LOG_LEVEL", "debug")
     monkeypatch.setenv("TOY_API_KEY", "a-secret-of-the-test")
+    (keys / "toy-admin.key").write_text("another-secret", encoding="utf-8")
     before = dict(os.environ)
 
     assert interface.stale(written, TOOL) == []

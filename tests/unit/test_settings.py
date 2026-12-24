@@ -5,28 +5,35 @@ and its operator (DEV-15.7), for the toy tool (``TOY_*``, ``[toy]``)."""
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 
 import platformdirs
 import pytest
 
+from szkarpawa import SzkarpawaError
 from szkarpawa._settings import (
     DEFAULTS,
     KEYS,
     api_key,
-    api_key_names,
     config_path,
+    credential,
+    credential_source,
     credentials,
     gui_addresses,
     load_file,
     operator_table,
     resolve_setting,
-    secret,
+    server_credentials,
 )
 
-ADMIN = ("TOY_ADMIN_API_KEY", "TOY_ADMIN_API_KEY_FILE")
-"""The variables of the toy tool's other key (its ``Tool.credentials``)."""
+
+def _key(path: Path, text: str) -> Path:
+    """Write a key file that only its owner reads."""
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o600)
+    return path
 
 
 def _toml(tmp_path, text: str):
@@ -46,8 +53,11 @@ class TestPrecedence:
         assert DEFAULTS == {
             "lang": "pl",
             "log_level": "warning",
+            "port": "",
+            "hosts": "",
             "request_limit": "300",
             "request_window": "60",
+            "job_limit": "2",
         }
         expected = {
             **DEFAULTS,
@@ -307,80 +317,118 @@ class TestDirectories:
 
 
 class TestCredentials:
-    """A key from its variable, or from the file another variable names (DEV-18.4)."""
+    """A credential from its fixed key file, else from the file a variable names, never
+    from a variable that holds it (DEV-13.1, DEV-18.4)."""
 
-    def test_config_show_learns_only_whether_each_variable_is_set(self):
-        environ = {
-            "TOY_ADMIN_API_KEY": "sekret",
-            "TOY_ADMIN_API_KEY_FILE": " ",
-            "TOY_API_KEY_FILE": "/run/secrets/key",
-        }
-        assert credentials((*ADMIN, *api_key_names("toy")), environ) == [
-            {"name": "TOY_ADMIN_API_KEY", "present": True},
-            {"name": "TOY_ADMIN_API_KEY_FILE", "present": False},
-            {"name": "TOY_API_KEY", "present": False},
-            {"name": "TOY_API_KEY_FILE", "present": True},
+    @pytest.mark.parametrize(
+        ("name", "file"),
+        [
+            ("TOY_API_KEY", "toy-api.key"),
+            ("TOY_ADMIN_KEY", "toy-admin.key"),
+            ("PROVIDER_TOKEN", "toy-provider-token.key"),
+            ("CDSAPI_KEY", "toy-cdsapi-key.key"),
+        ],
+    )
+    def test_the_fixed_file_comes_before_the_named_one(
+        self, keys, tmp_path, name, file
+    ):
+        named = _key(tmp_path / "named", "wskazany")
+        environ = {**os.environ, f"{name}_FILE": str(named)}
+        assert credential("toy", name, environ) == "wskazany"
+
+        _key(keys / file, "staly\n")
+
+        assert credential("toy", name, environ) == "staly"
+        assert credentials("toy", [name], environ) == [
+            {
+                "name": name,
+                "present": True,
+                "state": "present",
+                "files": [f"keys/{file}", f"{name}_FILE"],
+                "source": f"keys/{file}",
+                "hidden": True,
+            }
         ]
 
-    def test_the_process_environment_is_read_by_default(self, monkeypatch):
-        monkeypatch.setenv("TOY_ADMIN_API_KEY", "sekret")
-        assert credentials(ADMIN) == [
-            {"name": "TOY_ADMIN_API_KEY", "present": True},
-            {"name": "TOY_ADMIN_API_KEY_FILE", "present": False},
+    def test_without_a_file_there_is_no_key(self):
+        assert credential("toy", "TOY_ADMIN_KEY") is None
+        assert credentials("toy", ["TOY_ADMIN_KEY"]) == [
+            {
+                "name": "TOY_ADMIN_KEY",
+                "present": False,
+                "state": "missing",
+                "files": ["keys/toy-admin.key", "TOY_ADMIN_KEY_FILE"],
+                "source": None,
+                "hidden": False,
+            }
         ]
-        assert secret(*ADMIN) == "sekret"
 
-    def test_the_variable_gives_the_key_without_its_whitespace(self):
-        assert secret(*ADMIN, {"TOY_ADMIN_API_KEY": " sekret\n"}) == "sekret"
+    @pytest.mark.parametrize("read", [credential, credential_source])
+    def test_a_value_in_the_environment_is_refused_and_not_shown(self, read):
+        with pytest.raises(SzkarpawaError) as raised:
+            read("toy", "PROVIDER_TOKEN", {"PROVIDER_TOKEN": "sekret"})
 
-    def test_without_the_variable_the_file_gives_it(self, tmp_path):
-        path = tmp_path / "admin.key"
-        path.write_text("z-pliku\n", encoding="utf-8")
-        environ = {"TOY_ADMIN_API_KEY": " ", "TOY_ADMIN_API_KEY_FILE": str(path)}
-        assert secret(*ADMIN, environ) == "z-pliku"
+        assert raised.value.code == "validation_error"
+        assert raised.value.details["reason"] == "credential_in_environment"
+        assert "sekret" not in str(raised.value)
 
-    def test_the_variable_wins_over_the_file(self, tmp_path):
-        path = tmp_path / "admin.key"
-        path.write_text("z-pliku", encoding="utf-8")
-        environ = {
-            "TOY_ADMIN_API_KEY": "ze-zmiennej",
-            "TOY_ADMIN_API_KEY_FILE": str(path),
-        }
-        assert secret(*ADMIN, environ) == "ze-zmiennej"
-
-    def test_the_home_directory_of_the_file_is_expanded(self, home):
-        (home / "admin.key").write_text("domowy", encoding="utf-8")
-        assert secret(*ADMIN, {"TOY_ADMIN_API_KEY_FILE": "~/admin.key"}) == "domowy"
-
-    @pytest.mark.parametrize("content", [None, b"", b"  \n", b"\xff\xfe\xfa"])
-    def test_a_file_without_a_usable_key_is_no_key(self, tmp_path, content):
+    @pytest.mark.parametrize(
+        ("content", "code"),
+        [(None, "io_error"), ("", "data_error"), ("two values", "data_error")],
+    )
+    def test_a_file_that_gives_no_key_is_an_error(self, tmp_path, content, code):
         path = tmp_path / "admin.key"
         if content is not None:
-            path.write_bytes(content)
-        assert secret(*ADMIN, {"TOY_ADMIN_API_KEY_FILE": str(path)}) is None
+            _key(path, content)
+        with pytest.raises(SzkarpawaError) as raised:
+            credential("toy", "TOY_ADMIN_KEY", {"TOY_ADMIN_KEY_FILE": str(path)})
 
-    def test_no_variable_is_no_key(self):
-        assert secret(*ADMIN, {}) is None
+        assert raised.value.code == code
 
-    def test_the_key_of_the_server_is_the_tools_api_key(self, tmp_path):
-        """``<TOOL>_API_KEY``, else the file ``<TOOL>_API_KEY_FILE`` names."""
-        path = tmp_path / "api.key"
-        path.write_text("z-pliku\n", encoding="utf-8")
-        assert api_key_names("toy") == ("TOY_API_KEY", "TOY_API_KEY_FILE")
-        assert api_key("toy", {"TOY_API_KEY": " klucz "}) == "klucz"
+    def test_the_run_key_of_the_server(self, tmp_path):
+        path = _key(tmp_path / "api.key", "z-pliku\n")
+        assert server_credentials("toy") == ("TOY_FRONT_KEY", "TOY_API_KEY")
         assert api_key("toy", {"TOY_API_KEY_FILE": str(path)}) == "z-pliku"
-        assert api_key("toy", {"OTHER_API_KEY": "obcy", "NOGAT_API_KEY": "x"}) is None
+        assert api_key("toy", {"NOGAT_API_KEY_FILE": str(path)}) is None
 
     def test_the_file_of_the_settings_never_gives_a_key(self, tmp_path):
         """DEV-18.4: a credential in nogat.toml is not read."""
-        path = _toml(
-            tmp_path,
-            '[toy]\nadmin_api_key = "z-pliku-ustawien"\napi_key = "z-pliku"\n'
-            '[nogat]\napi_key = "wspolny"\n',
+        path = _toml(tmp_path, '[toy]\napi_key = "z-pliku"\n[nogat]\napi_key = "x"\n')
+        assert api_key("toy", {"NOGAT_CONFIG": str(path)}) is None
+
+
+class TestServerSettings:
+    """``port``, ``hosts`` and ``job_limit`` of the tool's server."""
+
+    def test_the_port_is_the_tools_own(self):
+        shared = {"nogat": {"port": 9000}}
+        assert (
+            resolve_setting(
+                "port", tool="toy", environ={"NOGAT_PORT": "9001"}, file_data=shared
+            ).source
+            == "default"
         )
-        environ = {"NOGAT_CONFIG": str(path)}
-        assert secret(*ADMIN, environ) is None
-        assert api_key("toy", environ) is None
+        own = resolve_setting(
+            "port", tool="toy", environ={}, file_data={**shared, "toy": {"port": 9002}}
+        )
+        assert (own.value, own.detail) == ("9002", "[toy] port")
+
+    @pytest.mark.parametrize(
+        ("environ", "table"),
+        [
+            ({"TOY_HOSTS": "a.example,b.example"}, {}),
+            ({}, {"toy": {"hosts": ["a.example", "b.example"]}}),
+            ({}, {"nogat": {"hosts": "a.example,b.example"}}),
+        ],
+    )
+    def test_hosts_are_a_list_in_the_file_or_a_text(self, environ, table):
+        setting = resolve_setting("hosts", tool="toy", environ=environ, file_data=table)
+        assert setting.value == "a.example,b.example"
+
+    def test_an_empty_list_of_hosts_is_no_setting(self):
+        table = {"toy": {"hosts": []}}
+        setting = resolve_setting("hosts", tool="toy", environ={}, file_data=table)
+        assert (setting.value, setting.source) == ("", "default")
 
 
 class TestGuiAddresses:

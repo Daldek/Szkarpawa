@@ -407,6 +407,7 @@ class ServerLog:
         size: int,
         duration_ms: float,
         agent: str,
+        site: str | None = None,
     ) -> None:
         """Write the access record of one request.
 
@@ -426,6 +427,8 @@ class ServerLog:
             From the request's arrival to its last byte, in milliseconds.
         agent : str
             The class of :func:`agent_class`.
+        site : str, optional
+            The GUI a front served the request for, its tool in lower case.
         """
         record = self._base("access", "info", request_id)
         record.update(
@@ -436,6 +439,8 @@ class ServerLog:
             duration_ms=round(duration_ms, 1),
             agent=agent,
         )
+        if site is not None:
+            record["site"] = site
         self._write(record)
 
     def application(
@@ -620,7 +625,7 @@ class _AppHandler(logging.Handler):
         try:
             info = record.exc_info
             exc_info = None
-            if info is not None and info[1] is not None:
+            if info and info[1] is not None:
                 exc_info = (type(info[1]), info[1], info[2])
             event = getattr(record, "event", None)
             self._log.application(
@@ -653,12 +658,22 @@ class AccessLog:
         A regular expression searched in the path without its query, matching
         static content: files, map tiles and documents the same for every
         client; their requests answered below 400 are not logged.
+    site : callable, optional
+        For a front only: returns the GUI a request's scope belongs to, its
+        tool in lower case, or None on the front's own address.
     """
 
-    def __init__(self, app: ASGIApp, log: ServerLog, quiet: str | None = None) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        log: ServerLog,
+        quiet: str | None = None,
+        site: Callable[[Scope], str | None] | None = None,
+    ) -> None:
         self.app = app
         self.log = log
         self.quiet = re.compile(quiet) if quiet else None
+        self.site = site
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Handle one ASGI connection; log it when it is an HTTP request."""
@@ -700,6 +715,7 @@ class AccessLog:
                     size=answer["size"],
                     duration_ms=(time.perf_counter() - started) * 1000,
                     agent=agent_class(_header(scope, b"user-agent")),
+                    site=self.site(scope) if self.site else None,
                 )
             _REQUEST_ID.reset(token)
 

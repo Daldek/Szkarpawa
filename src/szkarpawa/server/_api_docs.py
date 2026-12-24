@@ -71,7 +71,6 @@ def _file_endpoint(name: str, media_type: str) -> _Endpoint:
         "Cache-Control": "no-cache",
         "ETag": tag,
         "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-        "X-Content-Type-Options": "nosniff",
     }
 
     async def endpoint(request: Request) -> Response:

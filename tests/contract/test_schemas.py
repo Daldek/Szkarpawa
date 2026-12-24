@@ -1,7 +1,8 @@
 """The copies of Nogat's schemas are valid, name themselves and are the listed bytes.
 
 ``src/szkarpawa/schemas/nogat/`` holds byte-for-byte copies of Nogat's files
-(DEV-15.6); its ``README.md`` lists the first 16 hex digits of each copy's SHA-256.
+(DEV-15.6); its ``README.md``, which Nogat's ``ecosystem.py sync`` generates, lists
+every copy of the repository with its SHA-256.
 Every schema is valid JSON Schema 2020-12, names itself by its ``$id`` and refers only
 to the copies; the toy's envelope and error document validate against them.
 """
@@ -20,13 +21,15 @@ from szkarpawa.exceptions import error_document
 from szkarpawa.schemas import SCHEMA_NAMES, load, validator
 from tests.toy import TOOL
 
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = Path("src/szkarpawa")
 NOGAT = Path(szkarpawa.__file__).parent / "schemas" / "nogat"
 NOGAT_ID = "https://github.com/Daldek/Nogat/schemas/"
-ROW = re.compile(r"^\| `(?P<file>[^`]+)` \|.*\| `(?P<sha>[0-9a-f]{16})` \|$")
+ROW = re.compile(r"^\| `(?P<file>[^`]+)` \|.*\| `(?P<sha>[0-9a-f]{64})` \|$")
 
 
 def _listed() -> dict[str, str]:
-    """The copies of the README by their path from ``nogat/``, with their SHA-256."""
+    """The copies of the README by their path in the repository, with their SHA-256."""
     readme = (NOGAT / "README.md").read_text(encoding="utf-8")
     return {
         match["file"]: match["sha"]
@@ -79,13 +82,16 @@ def test_every_reference_is_to_the_schema_itself_or_another_copy(name):
 
 
 def test_every_copy_is_listed_with_its_sha256():
-    listed = _listed()
-    copies = {path.name for path in NOGAT.iterdir() if path.name != "README.md"}
+    copies = {
+        path.relative_to(ROOT).as_posix()
+        for directory in ("schemas/nogat", "server/nogat")
+        for path in (ROOT / PACKAGE / directory).iterdir()
+        if path.name != "README.md"
+    } | {path.relative_to(ROOT).as_posix() for path in (ROOT / PACKAGE).glob("nogat_*")}
 
-    assert copies <= set(listed), sorted(copies - set(listed))
-    for relative, sha in listed.items():
-        data = (NOGAT / relative).read_bytes()
-        assert hashlib.sha256(data).hexdigest()[:16] == sha, relative
+    assert _listed() == {
+        copy: hashlib.sha256((ROOT / copy).read_bytes()).hexdigest() for copy in copies
+    }
 
 
 @pytest.mark.parametrize(

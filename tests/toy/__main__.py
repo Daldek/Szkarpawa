@@ -9,4 +9,11 @@ import sys
 from szkarpawa.cli import main
 from tests.toy import TOOL
 
-sys.exit(main(TOOL))
+
+def run() -> int:
+    """Run the toy's command line, as a tool's console script does."""
+    return main(TOOL)
+
+
+if __name__ == "__main__":
+    sys.exit(run())
