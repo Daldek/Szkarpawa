@@ -69,6 +69,15 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "Exactly one of these option groups is required:",
     ),
     "values_title": ("Wartości opcji:", "Option values:"),
+    "former_title": (
+        "Dawne nazwy, jeszcze przyjmowane (deprecated):",
+        "Former names, still accepted (deprecated):",
+    ),
+    "former_name": ("{old}: użyj {new}", "{old}: use {new}"),
+    "former_name_removed": (
+        "{old}: użyj {new}; usunie ją wersja {version}",
+        "{old}: use {new}; version {version} removes it",
+    ),
     "examples": ("Przykłady:", "Examples:"),
     "negative_values": (
         "Wartości ujemne: --opcja -5 i --opcja=-5 są równoważne.",

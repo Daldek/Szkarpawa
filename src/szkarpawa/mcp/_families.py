@@ -86,7 +86,7 @@ def select_commands(
     ------
     InvalidParameterError
         If ``families`` is empty (``details.reason`` ``empty``) or names a family that
-        does not exist (``choice``); ``details.allowed`` lists the families.
+        does not exist (``not_allowed``); ``details.allowed`` lists the families.
     """
     if families is None:
         return tuple(commands)
@@ -109,7 +109,7 @@ def select_commands(
             f"allowed: {', '.join(allowed)}",
             details={
                 "option": "tools",
-                "reason": "choice",
+                "reason": "not_allowed",
                 "value": unknown,
                 "allowed": list(allowed),
             },

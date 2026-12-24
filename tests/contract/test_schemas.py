@@ -115,7 +115,7 @@ def test_a_toy_envelope_validates_against_result_1(command, options):
     [
         ("calc divide", {"numerator": 3, "denominator": 0}, "calculation_error"),
         ("calc divide", {"numerator": 3, "denominator": -1}, "validation_error"),
-        ("calc nope", {}, "not_found"),
+        ("calc nope", {}, "validation_error"),
     ],
 )
 @pytest.mark.parametrize("lang", ["en", "pl"])

@@ -2,7 +2,8 @@
 
 ``commands batch`` reads its calls from a JSON Lines file (:func:`read_json_lines`);
 a tool's operations may read a JSON document of a file the same way
-(:func:`read_json`). A missing file is :class:`~szkarpawa.NotFoundError`; an
+(:func:`read_json`). A missing file is :class:`~szkarpawa.NotFoundError`
+(``details.reason`` ``path_missing``, which every tool shares, AGI-3.3); an
 unreadable or malformed file is :class:`~szkarpawa.InputDataError` with
 ``details.path`` and ``details.reason`` (``encoding``, ``not_a_file``,
 ``unreadable``, ``invalid_json``, ``empty``). A tool's readers of its domain inputs
@@ -58,7 +59,7 @@ def read_text(path: str | os.PathLike[str]) -> str:
     except FileNotFoundError as exc:
         raise NotFoundError(
             f"Input file not found: {resolved}",
-            details={"path": str(resolved)},
+            details={"path": str(resolved), "reason": "path_missing"},
             hint="Check the path; a relative path is resolved against the working "
             "directory.",
         ) from exc

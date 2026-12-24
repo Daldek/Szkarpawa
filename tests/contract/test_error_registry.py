@@ -119,7 +119,7 @@ def test_the_error_schema_lists_the_registry_codes():
     "exc",
     [
         InvalidParameterError(
-            "bad", details={"option": "denominator", "reason": "minimum"}
+            "bad", details={"option": "denominator", "reason": "out_of_range"}
         ),
         InvalidParameterError("bad", hint="Use 0 or more."),
         NotFoundError("missing", details={"path": "x.json"}),

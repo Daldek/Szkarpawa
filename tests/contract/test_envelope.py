@@ -264,7 +264,7 @@ FAILURES = [
     ),
     pytest.param(
         lambda: TOOL.run_command("no such command", {}),
-        NotFoundError,
+        InvalidParameterError,
         id="unknown command",
     ),
     pytest.param(
@@ -327,4 +327,4 @@ class TestErrorDocuments:
             TOOL.run_command("calc mean", {"values": [1], "mode": "median"})
         error = caught.value
         assert error.details["option"] == "mode"
-        assert error.details["reason"] == "choice"
+        assert error.details["reason"] == "not_allowed"

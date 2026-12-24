@@ -121,6 +121,10 @@
       "signature": "constant: builtins.str"
     },
     {
+      "name": "MergedOptions",
+      "signature": "class (options: tuple[szkarpawa.catalog.spec.Option, ...], merge: collections.abc.Callable[..., object])"
+    },
+    {
       "name": "MissingDependencyError",
       "signature": "class (message: str = '', *, code: Literal['internal_error', 'validation_error', 'not_found', 'conflict', 'source_unavailable', 'missing_dependency', 'data_error', 'store_unavailable', 'io_error', 'forbidden', 'calculation_error', 'no_data', 'unsupported', 'cancelled', 'terminated'] | None = None, details: collections.abc.Mapping[str, object] | None = None, hint: str | None = None)"
     },
@@ -146,7 +150,7 @@
     },
     {
       "name": "Option",
-      "signature": "class (name: str, type: Literal['number', 'integer', 'string', 'boolean', 'choice', 'number_list', 'number_or_list', 'string_list', 'object_list', 'path', 'object'], description: str, description_pl: str, required: bool = False, default: object = None, choices: tuple[str, ...] = (), minimum: float | None = None, maximum: float | None = None, exclusive_minimum: float | None = None, exclusive_maximum: float | None = None, unit: str | None = None, path_role: Literal['input', 'output'] | None = None, meanings: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, meanings_pl: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_names: tuple[str, ...] = ())"
+      "signature": "class (name: str, type: Literal['number', 'integer', 'string', 'boolean', 'choice', 'number_list', 'number_or_list', 'string_list', 'object_list', 'years', 'path', 'object'], description: str, description_pl: str, required: bool = False, default: object = None, choices: tuple[str, ...] = (), minimum: float | None = None, maximum: float | None = None, exclusive_minimum: float | None = None, exclusive_maximum: float | None = None, unit: str | None = None, path_role: Literal['input', 'output'] | None = None, meanings: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, meanings_pl: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_names: tuple[str, ...] = (), merges: szkarpawa.catalog.spec.MergedOptions | None = None, split: bool = True, format: Literal['date', 'date-time'] | None = None)"
     },
     {
       "name": "OutputError",
@@ -223,6 +227,10 @@
     {
       "name": "UnreferencedFormula",
       "signature": "class (*message: object, **details: Any)"
+    },
+    {
+      "name": "YearRange",
+      "signature": "class (first: int | None, last: int | None)"
     },
     {
       "name": "__version__",
@@ -333,6 +341,10 @@
       "signature": "(code: str, level: Literal['info', 'warning'], meaning: str) -> szkarpawa.catalog.notices.NoticeSpec"
     },
     {
+      "name": "parse_years",
+      "signature": "(text: str) -> tuple[szkarpawa._years.YearRange, ...]"
+    },
+    {
       "name": "plan_directory",
       "signature": "(option: str, directory: str | os.PathLike[str], names: collections.abc.Iterable[str], *, force: bool) -> szkarpawa._outputs.OutputPlan"
     },
@@ -407,6 +419,14 @@
     {
       "name": "warning_spec",
       "signature": "(warning: type[szkarpawa._warnings.SzkarpawaWarning]) -> szkarpawa.catalog.notices.NoticeSpec"
+    },
+    {
+      "name": "year_bounds",
+      "signature": "(years: str | None, *, option: str = 'years') -> tuple[int | None, int | None]"
+    },
+    {
+      "name": "year_range",
+      "signature": "(first: int | None, last: int | None) -> str"
     }
   ],
   "modules": [
@@ -476,6 +496,27 @@
         }
       ],
       "name": "szkarpawa.mcp"
+    },
+    {
+      "exports": [
+        {
+          "name": "CHECKS",
+          "signature": "constant: builtins.mappingproxy"
+        },
+        {
+          "name": "OldName",
+          "signature": "class (call: tuple[str, ...], old: str, new: str)"
+        },
+        {
+          "name": "Program",
+          "signature": "class (*, tool: str, call: tuple[str, ...], single: tuple[str, str], write: tuple[str, ...] | None = None, missing_file: tuple[str, ...] | None = None, old_names: tuple[szkarpawa.nogat_cli.OldName, ...] = (), argv: tuple[str, ...] = (), files: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, environment: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, settings: bool = True, waits: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+        },
+        {
+          "name": "problems",
+          "signature": "(program: szkarpawa.nogat_cli.Program, check: str) -> list[str]"
+        }
+      ],
+      "name": "szkarpawa.nogat_cli"
     },
     {
       "exports": [
@@ -621,7 +662,7 @@
         },
         {
           "name": "Unit",
-          "signature": "class (*, name: str, quantity: str, factor: fractions.Fraction, source: szkarpawa.nogat_formulas.Source, offset: fractions.Fraction = <fractions.Fraction>)"
+          "signature": "class (*, name: str, text: str, suffix: str | None, ucum: str | None, cf: str | None, quantity: str, factor: fractions.Fraction, source: szkarpawa.nogat_formulas.Source, offset: fractions.Fraction = <fractions.Fraction>)"
         },
         {
           "name": "Values",
