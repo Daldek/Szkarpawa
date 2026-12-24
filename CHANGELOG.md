@@ -13,8 +13,9 @@ All notable changes to Szkarpawa. The format follows
   document and exit code of the command line (Nogat ERR-3, AGI-3.3), the MCP server
   against the catalog through an SDK client (AGI-5.13), the whole `openapi.json` and its
   operations and options (AGI-6.6), and the library: every public name imports and a
-  consumer passes `mypy --strict` (AGI-7.1). It needs `openapi-spec-validator` among the
-  tool's development dependencies. The install commands of the tool's repository are
+  consumer passes `mypy --strict` (AGI-7.1). The tool's server passes Tuga's conformance
+  suite, with a file of its clients' keys and without one (AGI-6.13). It needs
+  `openapi-spec-validator` and `httpx` among the tool's development dependencies. The install commands of the tool's repository are
   read too: each names a Git address with a tag or a commit, and the tool's own the
   version that runs (REL-5.1).
 - The modules Szkarpawa names public beside `szkarpawa.__all__` (Nogat AGI-7.1, ECO-126):
