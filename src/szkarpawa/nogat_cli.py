@@ -17,8 +17,10 @@ A project names its program and a few calls once and has one test per check::
         write=("commands", "guide", "--output", "AGENTS.md"),
         old_names=(
             OldName(("stats", "regime", "--first-year", "1991", ...),
-                    old="--first-year", new="--years"),
+                    old="--first-year", new="--years",
+                    current=("stats", "regime", "--years", "1991-", ...)),
         ),
+        waits={"box": "no command takes a box"},
     )
 
     @pytest.mark.parametrize("check", CHECKS)
@@ -28,12 +30,15 @@ A project names its program and a few calls once and has one test per check::
         assert problems(PROGRAM, check) == []
 
 ``waits`` names a check the program does not pass yet, with the reason; a project
-from ``1.0`` keeps such a check there until its next major (AGI-3.20). The checks run
-the program some forty times, so ``call`` is one that starts fast.
+from ``1.0`` keeps such a check there until its next major (AGI-3.20). A check whose
+call is left out (``write``, ``missing_file``, ``box``) is a problem too, unless
+``waits`` says why the program has none. The checks run the program some fifty times,
+so ``call`` is one that starts fast.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -69,10 +74,14 @@ class Program:
     single : tuple of str
         A flag of ``call`` that takes one value, and the value.
     write : tuple of str or None
-        A writing call without ``--check``; ``None`` for a program that never writes.
+        A writing call without ``--check``; a program that never writes says so in
+        ``waits``, under ``plan``.
     missing_file : tuple of str or None
-        A call that names an input file that does not exist; ``None`` for a program
-        that reads none.
+        A call that names an input file that does not exist; a program that reads none
+        says so in ``waits``, under ``missing_file``.
+    box : tuple of str or None
+        A call with ``--bbox`` and without ``--crs``; a program without a box, or with
+        boxes in EPSG:4326 alone, says so in ``waits``, under ``box``.
     old_names : tuple of OldName
         The names in their time after a renaming (AGI-3.20).
     argv : tuple of str
@@ -92,6 +101,7 @@ class Program:
     single: tuple[str, str]
     write: tuple[str, ...] | None = None
     missing_file: tuple[str, ...] | None = None
+    box: tuple[str, ...] | None = None
     old_names: tuple[OldName, ...] = ()
     argv: tuple[str, ...] = ()
     files: Mapping[str, str] = field(default_factory=dict, hash=False)
@@ -113,22 +123,40 @@ class OldName:
     """An old name and the call that uses it.
 
     ``old`` and ``new`` are as typed: flags (``--first-year``, ``--years``) or
-    commands (``store entries``, ``store list``).
+    commands (``store entries``, ``store list``). ``current`` is the same call by the
+    new name: ``call`` with ``new`` for ``old``, unless the value is written otherwise
+    too (``--first-year 1991``, ``--years 1991-``). Both give one result.
     """
 
     call: tuple[str, ...]
     old: str
     new: str
+    current: tuple[str, ...] | None = None
+
+    @property
+    def by_new_name(self) -> tuple[str, ...]:
+        """The call by the new name."""
+        if self.current is not None:
+            return self.current
+        old, words = self.old.split(), list(self.call)
+        for at in range(len(words)):
+            if words[at : at + len(old)] == old:
+                return (*words[:at], *self.new.split(), *words[at + len(old) :])
+        raise ValueError(f"{self.old} is not in the call; name the current one")
 
 
 @dataclass(frozen=True)
 class _Run:
-    """The end of one run: its exit code, its streams and what it left behind."""
+    """The end of one run: its exit code, its streams and what it changed.
+
+    ``changed`` names the files written, changed or deleted in the working directory,
+    the settings, the data and the state; the cache is left out.
+    """
 
     code: int
     out: str
     err: str
-    written: tuple[str, ...]
+    changed: tuple[str, ...]
 
     @property
     def shown(self) -> str:
@@ -169,21 +197,30 @@ def _environment(
     return kept
 
 
-def _left(work: Path, home: Path, before: Mapping[str, str]) -> tuple[str, ...]:
-    """Return what a run wrote: in its directory, the data and the state."""
-    roots = [work, home / "data", home / "xdg-data", home / "state"]
-    return tuple(
-        path.relative_to(root).as_posix()
-        for root in roots
-        if root.is_dir()
-        for path in sorted(root.rglob("*"))
-        if not (root == work and path.is_file() and _same(path, before))
-    )
+def _files(scratch: Path) -> dict[str, str]:
+    """Return each file and directory of a run by its path, a file with its digest.
+
+    The cache is left out, and so are the directories a run is given.
+    """
+    found = {}
+    for path in sorted(scratch.rglob("*")):
+        parts = path.relative_to(scratch).parts
+        given = len(parts) == 1 or (parts[0] == "home" and len(parts) == 2)
+        if parts[:2] == ("home", "cache") or (given and path.is_dir()):
+            continue
+        name = "/".join(parts).removeprefix("work/")
+        found[name] = (
+            "" if path.is_dir() else hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+    return found
 
 
-def _same(path: Path, before: Mapping[str, str]) -> bool:
-    text = before.get(path.name)
-    return text is not None and path.read_bytes() == text.encode()
+def _placeless(text: str, scratch: Path) -> str:
+    """Return a text without the run's own directory, so that two runs compare."""
+    for path in sorted({str(scratch), str(scratch.resolve())}, key=len, reverse=True):
+        for form in (json.dumps(path)[1:-1], path):
+            text = text.replace(form, "<scratch>")
+    return text
 
 
 @cache
@@ -203,8 +240,10 @@ def _run(
             (work / name).write_bytes(text.encode())
         environment = _environment(program, home, dict(more))
         if terminal:
+            environment["TERM"] = dict(more).get("TERM", "xterm-256color")
             code, out = _run_in_terminal(argv, work, environment)
             return _Run(code, out, "", ())
+        before = _files(Path(scratch))
         done = subprocess.run(
             argv,
             cwd=work,
@@ -215,8 +254,14 @@ def _run(
             timeout=TIMEOUT,
             check=False,
         )
-        written = _left(work, home, program.files)
-        return _Run(done.returncode, done.stdout, done.stderr, written)
+        after = _files(Path(scratch))
+        changed = tuple(
+            name
+            for name in sorted(before.keys() | after.keys())
+            if before.get(name) != after.get(name)
+        )
+        out, err = (_placeless(t, Path(scratch)) for t in (done.stdout, done.stderr))
+        return _Run(done.returncode, out, err, changed)
 
 
 def _run_in_terminal(
@@ -229,7 +274,7 @@ def _run_in_terminal(
     process = subprocess.Popen(
         argv,
         cwd=work,
-        env={**environment, "TERM": "xterm-256color"},
+        env=dict(environment),
         stdin=subprocess.DEVNULL,
         stdout=writer,
         stderr=writer,
@@ -309,6 +354,11 @@ def _command(call: Sequence[str]) -> tuple[str, ...]:
             break
         words.append(word)
     return tuple(words)
+
+
+def _unnamed(member: str, check: str) -> list[str]:
+    """Return the problem of a call the project left out."""
+    return [f"{member} names no call; name one, or say in waits why {check} has none"]
 
 
 def _named(where: str, found: Sequence[str]) -> list[str]:
@@ -411,7 +461,7 @@ def _check_repeated_option(program: Program) -> list[str]:
 def _check_missing_file(program: Program) -> list[str]:
     """Check that a missing input file exits 3 (AGI-3.3)."""
     if program.missing_file is None:
-        return []
+        return _unnamed("missing_file", "missing_file")
     return _error(
         program,
         _run(program, program.missing_file),
@@ -436,6 +486,33 @@ def _check_general_flags(program: Program) -> list[str]:
     if both.code != 2:
         found.append(f"--verbose with --quiet exits {both.code}, not 2")
     return found
+
+
+def _check_log_flags(program: Program) -> list[str]:
+    """Check that ``-v`` and ``-q`` stand for ``--verbose`` and ``--quiet``."""
+    found = []
+    for flag in ("-v", "-q"):
+        for words in ((flag, *program.call), (*program.call, flag)):
+            run = _run(program, words)
+            if run.code != 0:
+                found.append(f"{' '.join(words)}: {run.shown}")
+    both = _run(program, (*program.call, "-v", "-q"))
+    if both.code != 2:
+        found.append(f"-v with -q exits {both.code}, not 2")
+    return found
+
+
+def _check_box(program: Program) -> list[str]:
+    """Check that a box without its CRS is refused (AGI-3.14)."""
+    if program.box is None:
+        return _unnamed("box", "box")
+    return _error(
+        program,
+        _run(program, program.box),
+        code="validation_error",
+        exit_code=2,
+        reason="missing_option",
+    )
 
 
 def _check_version(program: Program) -> list[str]:
@@ -489,27 +566,56 @@ def _check_language(program: Program) -> list[str]:
     ]
     if last[0] != last[1]:
         found.append("the error document changes with the language")
+    for words in filter(None, (wrong, ("no-such-group",), program.missing_file)):
+        found += _named(" ".join(words), _english(_run(program, words)))
+    for name in program.old_names[:1]:
+        document = _document(_run(program, (*name.call, "--json")).out) or {}
+        shown = _run(program, name.call)
+        found += [
+            f"{' '.join(name.call)}: a person reads the notice {text!r}"
+            for notice in document.get("notices") or []
+            if (text := notice.get("message")) and _holds(shown.out + shown.err, text)
+        ]
     return found
 
 
+def _english(run: _Run) -> list[str]:
+    """Return the English texts of the error document that a person reads too."""
+    before, _, last = run.err.rstrip("\n").rpartition("\n")
+    document = _document(last) or {}
+    if not before.strip():
+        return ["stderr has no line for a person"]
+    return [
+        f"a person reads the English {member} {text!r}"
+        for member in ("message", "hint")
+        if (text := document.get(member)) and _holds(before, text)
+    ]
+
+
+def _holds(shown: str, text: str) -> bool:
+    """Whether a text stands in what a person reads, wrapped or not."""
+    return " ".join(text.split()) in " ".join(shown.split())
+
+
 def _check_colour(program: Program) -> list[str]:
-    """Check that ``NO_COLOR`` or no terminal means no colour (AGI-3.6)."""
+    """Check that ``NO_COLOR``, a dumb or no terminal means no colour (AGI-3.6)."""
     found = []
     for words in (("--help",), program.call, (*program.call, _NO_FLAG)):
         run = _run(program, words)
         if _COLOUR.search(run.out + run.err):
             found.append(f"{' '.join(words)}: colour without a terminal")
         if sys.platform != "win32":
-            shown = _run(program, words, (("NO_COLOR", "1"),), terminal=True).out
-            if _COLOUR.search(shown):
-                found.append(f"{' '.join(words)}: colour with NO_COLOR")
+            for name, value in (("NO_COLOR", "1"), ("TERM", "dumb")):
+                shown = _run(program, words, ((name, value),), terminal=True).out
+                if _COLOUR.search(shown):
+                    found.append(f"{' '.join(words)}: colour with {name}={value}")
     return found
 
 
 def _check_plan(program: Program) -> list[str]:
     """Check that ``--check`` plans a writing call and writes nothing (AGI-3.17)."""
     if program.write is None:
-        return []
+        return _unnamed("write", "plan")
     found = []
     words = (*program.write, "--check", "--json")
     run = _run(program, words)
@@ -517,18 +623,19 @@ def _check_plan(program: Program) -> list[str]:
     found += wrong
     if not wrong and envelope.get("check") is not True:
         found.append("the envelope does not say check: true")
-    if run.written:
-        found.append(f"--check wrote {', '.join(run.written)}")
+    if run.changed:
+        found.append(f"--check changed {', '.join(run.changed)}")
     return found
 
 
 def _check_log_level(program: Program) -> list[str]:
     """Check that an unknown log level is an error (AGI-3.18)."""
-    name = f"{program.tool.upper()}_LOG_LEVEL"
-    run = _run(program, program.call, ((name, "no-such-level"),))
-    if run.code != 2:
-        return [f"{name}=no-such-level: {run.shown}"]
-    return []
+    found = []
+    for name in (f"{program.tool.upper()}_LOG_LEVEL", "NOGAT_LOG_LEVEL"):
+        run = _run(program, program.call, ((name, "no-such-level"),))
+        if run.code != 2:
+            found.append(f"{name}=no-such-level: {run.shown}")
+    return found
 
 
 def _check_settings(program: Program) -> list[str]:
@@ -561,11 +668,16 @@ def _check_settings(program: Program) -> list[str]:
 
 
 def _check_old_names(program: Program) -> list[str]:
-    """Check that an old name works and warns (AGI-3.20)."""
+    """Check that an old name does what the new one does, and warns (AGI-3.20)."""
     found = []
     for name in program.old_names:
         envelope, wrong = _envelope(program, _run(program, (*name.call, "--json")))
         found += _named(name.old, wrong)
+        run = _run(program, (*name.by_new_name, "--json"))
+        current, other = _envelope(program, run)
+        found += _named(f"{name.new} for {name.old}", other)
+        if not wrong and not other and envelope.get("result") != current.get("result"):
+            found.append(f"{name.old}: the result is not that of {name.new}")
         notices = [
             json.dumps(notice, ensure_ascii=False)
             for notice in envelope.get("notices") or []
@@ -597,6 +709,8 @@ CHECKS: Final[Mapping[str, Callable[[Program], list[str]]]] = MappingProxyType(
         "repeated_option": _check_repeated_option,
         "missing_file": _check_missing_file,
         "general_flags": _check_general_flags,
+        "log_flags": _check_log_flags,
+        "box": _check_box,
         "version": _check_version,
         "help": _check_help,
         "language": _check_language,

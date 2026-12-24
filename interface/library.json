@@ -509,11 +509,11 @@
         },
         {
           "name": "OldName",
-          "signature": "class (call: tuple[str, ...], old: str, new: str)"
+          "signature": "class (call: tuple[str, ...], old: str, new: str, current: tuple[str, ...] | None = None)"
         },
         {
           "name": "Program",
-          "signature": "class (*, tool: str, call: tuple[str, ...], single: tuple[str, str], write: tuple[str, ...] | None = None, missing_file: tuple[str, ...] | None = None, old_names: tuple[szkarpawa.nogat_cli.OldName, ...] = (), argv: tuple[str, ...] = (), files: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, environment: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, settings: bool = True, waits: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+          "signature": "class (*, tool: str, call: tuple[str, ...], single: tuple[str, str], write: tuple[str, ...] | None = None, missing_file: tuple[str, ...] | None = None, box: tuple[str, ...] | None = None, old_names: tuple[szkarpawa.nogat_cli.OldName, ...] = (), argv: tuple[str, ...] = (), files: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, environment: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, settings: bool = True, waits: collections.abc.Mapping[str, str] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
         },
         {
           "name": "problems",
