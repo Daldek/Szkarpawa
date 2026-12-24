@@ -96,8 +96,8 @@ All notable changes to Szkarpawa. The format follows
   rest. Its `computation_version` is 2.
 - `Tool.parse_command` also takes the words of a line.
 - The reference corpus writes a path in the directory of its case with `/` on every
-  platform, so a corpus recorded on Linux or macOS holds on Windows. No recorded case
-  changes.
+  platform, so a corpus recorded on Linux or macOS holds on Windows, also where a result
+  holds a `Path`. No recorded case changes.
 - An output directory in a store of Koga (`koga-store.json`) is refused like one in
   Kartograf's or Obserwator's: `conflict`, `output_in_store` (Nogat DEV-19.11).
 - Nogat's files are copied again from standard 1.12: `error_registry.json` (the
