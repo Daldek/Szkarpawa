@@ -682,6 +682,14 @@
       "rule": "DAT-5.2"
     },
     {
+      "name": "series_vertical_crs",
+      "meaning": "the system of the levels a program was given, where its result has another",
+      "old": [
+        "series_datum"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
       "name": "area_method",
       "meaning": "`ellipsoidal`, where an area is not planar",
       "old": [],
@@ -904,7 +912,8 @@
         "resultant_speed_ms": "resultant_speed_m_per_s",
         "scale_c_ms": "scale_c_m_per_s",
         "thresholds_ms": "thresholds_m_per_s",
-        "air_density_kgm3": "air_density_kg_per_m3"
+        "air_density_kgm3": "air_density_kg_per_m3",
+        "power_density_wm2": "power_density_w_per_m2"
       }
     },
     {
@@ -919,7 +928,9 @@
         "intensity_var_c": "intensity_var_degc",
         "temperature_gradient_c_per_m": "temperature_gradient_degc_per_m",
         "thermocline_gradient_c_per_m": "thermocline_gradient_degc_per_m",
-        "bottom_salinity_threshold": "bottom_salinity_threshold_g_per_kg"
+        "rate_onset_c_per_day": "rate_onset_degc_per_d",
+        "rate_decline_c_per_day": "rate_decline_degc_per_d",
+        "frequency_cph": "frequency_per_h"
       }
     },
     {
