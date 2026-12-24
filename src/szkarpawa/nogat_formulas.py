@@ -4360,6 +4360,8 @@ _SUFFIX_WORDS: Final[Mapping[str, str | None]] = {
     "B": "bytes",
     "in": None,  # an English word
     "s/m^(1/3)": None,  # the name is `manning_n`
+    "PSU": None,  # a practical salinity has no unit
+    "0/1": None,  # a flag has no unit
 }
 
 
@@ -4455,6 +4457,27 @@ _MANNING = Source(
     "metres and seconds",
     url="https://pubs.usgs.gov/wsp/2339/report.pdf",
 )
+_OKTA = Source(
+    citation="WMO-No. 8, Guide to Instruments and Methods of Observation, Volume I, "
+    "Measurement of Meteorological Variables",
+    locator="chapter 15, cloud amount to the nearest okta (eighth), 0 to 8",
+    url="https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/"
+    "instruments-and-methods-of-observation-programme-imop/"
+    "guide-instruments-and-methods-of-observation-wmo-no-8-0",
+)
+_SALINITY = Source(
+    citation="IOC, SCOR and IAPSO (2010), The international thermodynamic equation of "
+    "seawater, 2010, IOC Manuals and Guides No. 56, UNESCO",
+    locator="section 2.3, practical salinity (PSS-78) is a unit-less quantity",
+    url="https://unesdoc.unesco.org/ark:/48223/pf0000188170",
+)
+_FLAG = Source(
+    citation="IMGW-PIB, s_d_format.txt, description of the columns of the daily "
+    "synoptic files",
+    locator="columns DZPS and DZBL, [0/1]",
+    url="https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/"
+    "dane_meteorologiczne/dobowe/synop/s_d_format.txt",
+)
 _FOOT = Fraction(3048, 10_000)
 _HOUR = 3600
 
@@ -4505,6 +4528,8 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
             ),
             _unit("m/m", "m/m", "1", "ratio", 1, _PREFIX),
             _unit("m/km", "m/km", "m km-1", "ratio", Fraction(1, 1000), _PREFIX),
+            # The water equivalent of snow per depth of snow, as IMGW-PIB gives it.
+            _unit("mm/cm", "mm/cm", "mm cm-1", "ratio", Fraction(1, 10), _PREFIX),
             _unit(
                 "%", "%", "percent", "ratio", Fraction(1, 100), _PERCENT, name="percent"
             ),
@@ -4551,8 +4576,13 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
             ),
             _unit("kg/m3", "kg/m3", "kg m-3", "density", 1, _PREFIX),
             _unit("g/kg", "g/kg", "g kg-1", "salinity", 1, _PREFIX),
+            # Practical salinity (PSS-78) is no mass fraction: it never converts into
+            # g/kg. CF writes it `1`.
+            _unit("PSU", None, "1", "practical salinity", 1, _SALINITY),
             _unit("dbar", "dbar", "dbar", "pressure", 1, _BAR),
+            _unit("hPa", "hPa", "hPa", "pressure", Fraction(1, 100), _BAR),
             _unit("W/m2", "W/m2", "W m-2", "power density", 1, _PREFIX),
+            _unit("J/cm2", "J/cm2", "J cm-2", "energy per area", 10**4, _PREFIX),
             _unit("ms", "ms", "ms", "time", Fraction(1, 1000), _PREFIX),
             _unit("s", "s", "s", "time", 1, _PREFIX),
             _unit("min", "min", "min", "time", 60, _ACCEPTED),
@@ -4563,6 +4593,10 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
             # is the are, 100 m2.
             _unit("mo", "mo", "month", "calendar months", 1, _CALENDAR),
             _unit("a", "a", "year", "calendar years", 1, _CALENDAR),
+            # An okta is an estimated class (1 is an eighth or less, but not 0) and a
+            # flag is no number: neither converts.
+            _unit("okta", None, None, "cloud amount", 1, _OKTA),
+            _unit("0/1", None, None, "flag, 1 yes and 0 no", 1, _FLAG, name="0/1"),
             _unit("B", "By", "byte", "size of data", 1, _UCUM),
             _unit(
                 "s/m^(1/3)",
