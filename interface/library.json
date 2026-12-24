@@ -406,7 +406,7 @@
     },
     {
       "name": "render",
-      "signature": "(template: str, details: collections.abc.Mapping[str, Any]) -> str"
+      "signature": "(template: str, details: collections.abc.Mapping[str, Any], lang: str = 'en') -> str"
     },
     {
       "name": "report_progress",

@@ -77,6 +77,8 @@ _HINTS: Final = {
     "object": 'Give a JSON object, e.g. \'{"name": "A"}\'.',
     "object_list": 'Give a JSON array of objects, e.g. \'[{"name": "A"}]\'.',
 }
+_WHOLE_TEXTS: Final = "Give one text per flag, or a JSON array of texts."
+"""The hint of a list of texts that are never split (``Option.split`` false)."""
 
 
 def _shown(text: str) -> str:
@@ -107,9 +109,8 @@ def _fail(
     }
     if index is not None:
         details["index"] = index
-    return InvalidParameterError(
-        message, details=details, hint=_HINTS.get(option.type, None)
-    )
+    hint = _HINTS.get(option.type) if option.split else _WHOLE_TEXTS
+    return InvalidParameterError(message, details=details, hint=hint)
 
 
 def _number(option: Option, text: str, index: int | None = None) -> float:
