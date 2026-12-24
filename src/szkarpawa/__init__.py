@@ -121,6 +121,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "AttributionLike": ("szkarpawa._attribution", "AttributionLike"),
     "cite": ("szkarpawa._attribution", "cite"),
     "current_attribution": ("szkarpawa._attribution", "current"),
+    "describe_input": ("szkarpawa._provenance", "describe_input"),
     # years
     "YearRange": ("szkarpawa._years", "YearRange"),
     "parse_years": ("szkarpawa._years", "parse_years"),
@@ -237,6 +238,7 @@ __all__ = [
     "credential",
     "current_attribution",
     "current_tool",
+    "describe_input",
     "error_document",
     "error_schema",
     "gui_addresses",
@@ -322,6 +324,7 @@ if TYPE_CHECKING:
         refuse_input_as_output,
     )
     from szkarpawa._progress import report as report_progress
+    from szkarpawa._provenance import describe_input
     from szkarpawa._ranges import RangeTable, TypicalRange
     from szkarpawa._serialization import JsonResultMixin, to_jsonable
     from szkarpawa._settings import (

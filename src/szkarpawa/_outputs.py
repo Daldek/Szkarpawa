@@ -18,6 +18,9 @@ directory that is, or lies in, a store of another Nogat tool is refused
 (``output_in_store``, DEV-19.11), because a store is recognised by its marker file and
 holds only what its own tool wrote.
 
+A CSV has its ``PROVENANCE.json`` beside it (DAT-7.1), which the framework writes: the
+plan lists it after the files of the options, ``replace`` when an entry joins it.
+
 With ``check`` the plan is the result (:func:`plan_output`): a plan that lists a
 ``conflict`` is still a successful result; only the real run fails. An output that is
 also an input file is refused first (:func:`refuse_input_as_output`).
@@ -32,6 +35,11 @@ from pathlib import Path
 from typing import Any, Final, Literal, get_args
 
 from szkarpawa._atomic import is_same_file
+from szkarpawa._provenance import (
+    PROVENANCE_FILE,
+    is_provenance,
+    needs_provenance,
+)
 from szkarpawa.catalog.envelope import OperationOutput
 from szkarpawa.exceptions import ConflictError, InvalidParameterError
 
@@ -234,7 +242,8 @@ def plan_outputs(
     Returns
     -------
     OutputPlan
-        The plan; it never raises, so ``check`` can show a ``conflict``.
+        The plan, with the ``PROVENANCE.json`` of a CSV last; it never raises, so
+        ``check`` can show a ``conflict``.
     """
     seen: dict[str, str] = {}
     planned: list[PlannedOutput] = []
@@ -254,7 +263,27 @@ def plan_outputs(
             planned.append(PlannedOutput(option, path, "replace"))
         else:
             planned.append(PlannedOutput(option, path, "conflict", "output_exists"))
-    return OutputPlan(tuple(planned))
+    return OutputPlan((*planned, *_provenance_of(planned, force=force)))
+
+
+def _provenance_of(
+    planned: Iterable[PlannedOutput], *, force: bool
+) -> list[PlannedOutput]:
+    """Plan the ``PROVENANCE.json`` beside each planned CSV, one per directory."""
+    beside: dict[str, PlannedOutput] = {}
+    for item in planned:
+        if item.action == "conflict" or not needs_provenance(item.path):
+            continue
+        path = str(Path(item.path).parent / PROVENANCE_FILE)
+        if path in beside:
+            continue
+        if not os.path.lexists(path):
+            beside[path] = PlannedOutput(item.option, path, "write")
+        elif force or is_provenance(path):
+            beside[path] = PlannedOutput(item.option, path, "replace")
+        else:
+            beside[path] = PlannedOutput(item.option, path, "conflict", "output_exists")
+    return list(beside.values())
 
 
 def store_around(directory: str | os.PathLike[str]) -> Path | None:
@@ -329,7 +358,7 @@ def plan_directory(
             planned.append(PlannedOutput(option, path, "replace"))
         else:
             planned.append(PlannedOutput(option, path, "conflict", "output_exists"))
-    return OutputPlan(tuple(planned))
+    return OutputPlan((*planned, *_provenance_of(planned, force=force)))
 
 
 def join_plans(*plans: OutputPlan) -> OutputPlan:

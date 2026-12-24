@@ -84,6 +84,7 @@ src/szkarpawa/
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
 ├── _attribution.py    # providers' lines (DEV §20), carried for a tool's own type
 ├── _data_model.py     # the names of the data (DAT §10), from the copy of vocabulary.json
+├── _provenance.py     # provenance of the envelope, PROVENANCE.json beside a CSV (DAT-7.1)
 ├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py, _years.py
 ├── schemas/           # Nogat's schemas and error registry (copies), load/validator
 └── nogat_cli.py, nogat_formulas.py, nogat_logging.py, nogat_interface.py   # Nogat's

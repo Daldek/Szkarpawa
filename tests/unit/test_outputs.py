@@ -213,13 +213,13 @@ class TestPlanDirectory:
         self, tmp_path
     ):
         plan = plan_directory(
-            "output_dir", tmp_path / "out", ["B.csv", "A.csv"], force=False
+            "output_dir", tmp_path / "out", ["B.svg", "A.svg"], force=False
         )
 
         assert _actions(plan) == ["write", "write"]
         assert [item.path for item in plan.targets] == [
-            str(tmp_path / "out" / "B.csv"),
-            str(tmp_path / "out" / "A.csv"),
+            str(tmp_path / "out" / "B.svg"),
+            str(tmp_path / "out" / "A.svg"),
         ]
         assert {item.option for item in plan.targets} == {"output_dir"}
         assert not (tmp_path / "out").exists()  # planning creates nothing
@@ -227,45 +227,45 @@ class TestPlanDirectory:
     def test_existing_files_conflict_without_force_and_are_replaced_with_it(
         self, tmp_path
     ):
-        (tmp_path / "A.csv").write_text("old")
+        (tmp_path / "A.svg").write_text("old")
 
         without = plan_directory(
-            "output_dir", tmp_path, ["A.csv", "B.csv"], force=False
+            "output_dir", tmp_path, ["A.svg", "B.svg"], force=False
         )
-        forced = plan_directory("output_dir", tmp_path, ["A.csv", "B.csv"], force=True)
+        forced = plan_directory("output_dir", tmp_path, ["A.svg", "B.svg"], force=True)
 
         assert _actions(without) == ["conflict", "write"]
         assert without.targets[0].reason == "output_exists"
         assert _actions(forced) == ["replace", "write"]
-        assert forced.replaced == (str(tmp_path / "A.csv"),)
+        assert forced.replaced == (str(tmp_path / "A.svg"),)
 
     def test_names_that_differ_only_in_case_are_a_duplicate(self, tmp_path):
         # a FAT, exFAT or SMB share would keep one file for the two (DEV-19.8)
         plan = plan_directory(
-            "output_dir", tmp_path, ["a.csv", "B.csv", "A.CSV"], force=True
+            "output_dir", tmp_path, ["a.svg", "B.svg", "A.SVG"], force=True
         )
 
         assert _actions(plan) == ["write", "write", "conflict"]
         assert plan.targets[2].reason == "duplicate_output_name"
 
     def test_every_conflicting_path_of_the_first_reason_is_in_the_error(self, tmp_path):
-        for name in ("A.csv", "C.csv"):
+        for name in ("A.svg", "C.svg"):
             (tmp_path / name).write_text("old")
 
         error = conflict_error(
             plan_directory(
-                "output_dir", tmp_path, ["A.csv", "B.csv", "C.csv"], force=False
+                "output_dir", tmp_path, ["A.svg", "B.svg", "C.svg"], force=False
             )
         )
 
         assert error is not None
         assert error.details == {
             "reason": "output_exists",
-            "paths": [str(tmp_path / "A.csv"), str(tmp_path / "C.csv")],
+            "paths": [str(tmp_path / "A.svg"), str(tmp_path / "C.svg")],
         }
 
     def test_a_long_list_of_paths_is_kept_whole_in_the_details(self, tmp_path):
-        names = [f"n{i}.csv" for i in range(8)]
+        names = [f"n{i}.svg" for i in range(8)]
         for name in names:
             (tmp_path / name).write_text("old")
 
@@ -277,18 +277,18 @@ class TestPlanDirectory:
         assert error.details["paths"] == [str(tmp_path / name) for name in names]
 
     def test_a_duplicate_comes_before_an_existing_file_in_the_error(self, tmp_path):
-        (tmp_path / "B.csv").write_text("old")
+        (tmp_path / "B.svg").write_text("old")
 
         error = conflict_error(
             plan_directory(
-                "output_dir", tmp_path, ["A.csv", "a.csv", "B.csv"], force=False
+                "output_dir", tmp_path, ["A.svg", "a.svg", "B.svg"], force=False
             )
         )
 
         assert error is not None
         assert error.details == {
             "reason": "duplicate_output_name",
-            "paths": [str(tmp_path / "a.csv")],
+            "paths": [str(tmp_path / "a.svg")],
         }
 
 

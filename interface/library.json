@@ -38,7 +38,7 @@
     },
     {
       "name": "CommandResult",
-      "signature": "class (command: str, inputs: collections.abc.Mapping[str, Any], result: Any, result_schema: str, tool: str, version: str, computation_version: int = 1, files: tuple[szkarpawa.catalog.envelope.FileRecord, ...] = (), notices: tuple[szkarpawa.catalog.envelope.Notice, ...] = (), check: bool = False, page: collections.abc.Mapping[str, Any] | None = None, items: tuple[szkarpawa.catalog.envelope.Item, ...] | None = None, attribution: tuple[str, ...] = (), terms_notice: tuple[str, ...] = (), formula_versions: collections.abc.Mapping[str, int] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_fields: tuple[tuple[str, str], ...] = ())"
+      "signature": "class (command: str, inputs: collections.abc.Mapping[str, Any], result: Any, result_schema: str, tool: str, version: str, computation_version: int = 1, files: tuple[szkarpawa.catalog.envelope.FileRecord, ...] = (), notices: tuple[szkarpawa.catalog.envelope.Notice, ...] = (), check: bool = False, page: collections.abc.Mapping[str, Any] | None = None, items: tuple[szkarpawa.catalog.envelope.Item, ...] | None = None, attribution: tuple[str, ...] = (), terms_notice: tuple[str, ...] = (), formula_versions: collections.abc.Mapping[str, int] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, provenance: collections.abc.Mapping[str, Any] = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>, deprecated_fields: tuple[tuple[str, str], ...] = ())"
     },
     {
       "name": "ConflictError",
@@ -307,6 +307,10 @@
     {
       "name": "current_tool",
       "signature": "() -> szkarpawa.tool.Tool | None"
+    },
+    {
+      "name": "describe_input",
+      "signature": "(path: str | os.PathLike[str], *, provider: str | None = None, station_code: str | None = None, dataset: str | None = None, version: str | None = None, variable: str | None = None, unit: str | None = None) -> None"
     },
     {
       "name": "error_document",

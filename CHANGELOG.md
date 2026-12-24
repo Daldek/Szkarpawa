@@ -6,6 +6,14 @@ All notable changes to Szkarpawa. The format follows
 
 ## [Unreleased]
 
+### The data model: where a result comes from (Nogat DAT-7.1)
+
+- The envelope of a run that read files has `provenance.inputs`: the option of each file,
+  its SHA-256 and what its reader knows of it. A tool's readers say the provider, the
+  dataset, the version, the variable and the unit with `describe_input`.
+- `PROVENANCE.json` stands beside every CSV a command writes, one entry per file. The plan
+  of `--check` lists it, and a file of that name and another kind is a `conflict`.
+
 ### The data model: readers take the old and the new names (Nogat DAT)
 
 - `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of

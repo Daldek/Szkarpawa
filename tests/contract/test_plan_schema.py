@@ -87,7 +87,7 @@ def test_the_plan_of_a_check_run_obeys_its_schema(command, tmp_path):
 
 def test_the_plan_of_a_directory_obeys_its_schema(tmp_path):
     directory = tmp_path / "out"
-    names = ["B.csv", "A.csv"]
+    names = ["B.svg", "A.svg"]
 
     def planned(where: Path = directory, **extra: Any) -> list[dict[str, Any]]:
         plan = plan_directory(
