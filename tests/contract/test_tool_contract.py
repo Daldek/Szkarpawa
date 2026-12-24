@@ -270,6 +270,24 @@ class TestOpenapiFaults:
             )
 
 
+# --- a server beside the layer --------------------------------------------------------
+
+
+def test_a_server_that_ignores_its_clients_keys_is_named(monkeypatch, tmp_path):
+    from szkarpawa import server
+
+    made = server.create_app
+
+    def open_to_all(tool, **settings):
+        monkeypatch.delenv("TOY_FRONT_KEY_FILE", raising=False)
+        return made(tool, **settings)
+
+    monkeypatch.setattr(server, "create_app", open_to_all)
+
+    with pytest.raises(AssertionError, match="failed +key_missing"):
+        TestToy().test_server_conforms_to_the_layer(tmp_path)
+
+
 # --- a library whose names or types fail ----------------------------------------------
 
 

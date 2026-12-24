@@ -22,8 +22,10 @@ It checks the tool as it is installed and served, never its declaration alone:
   compares its tools with the catalog, reads one result and one error, and measures
   the start (AGI-5.11) and the budgets of DOC-1.7;
 * the REST server (AGI-6.6): the ``openapi.json`` it answers is a valid OpenAPI 3.1
-  document whose operations and options are the catalog's. Who may call an operation is
-  not looked at;
+  document whose operations and options are the catalog's;
+* the server's layer (AGI-6.13): with a file of its clients' keys and without one, the
+  server passes Tuga's conformance suite (``tuga.testing``): who may call an operation,
+  the hosts, the limits, the errors and what the logs hold;
 * the library (AGI-7.1): every name of ``__all__``, of the top level and of each
   module of :attr:`Tool.public_modules`, imports; importing the top level loads no such
   module and no heavy library (AGI-7.3); a consumer passes ``mypy --strict`` and a
@@ -33,10 +35,10 @@ It checks the tool as it is installed and served, never its declaration alone:
   version that runs.
 
 The suite needs the extras ``mcp`` and ``server`` and, of the tool's development
-dependencies, ``pytest``, ``mypy``, ``jsonschema`` and ``openapi-spec-validator``. It
-runs offline from the repository's root, which the examples of the catalog name their
-files from, and reads the environment as it finds it: a tool's tests isolate it from
-the settings of the machine for every test, and so for the suite.
+dependencies, ``pytest``, ``mypy``, ``jsonschema``, ``openapi-spec-validator`` and
+``httpx``. It runs offline from the repository's root, which the examples of the
+catalog name their files from, and reads the environment as it finds it: a tool's tests
+isolate it from the settings of the machine for every test, and so for the suite.
 """
 
 from __future__ import annotations
@@ -95,6 +97,9 @@ HEAVY: Final = (
 _UNKNOWN: Final = "no-such-option"
 _SESSION_MAX_S: Final = 120.0
 _METHODS: Final = frozenset({"get", "put", "post", "delete", "patch", "head"})
+
+_NO_CALLS: Final[dict[str, Any]] = {"calls": []}
+"""The options of ``commands batch``, the keyed command every tool has."""
 
 _CATALOG_CONSUMER: Final = """\
 from typing import Any
@@ -231,6 +236,14 @@ def _openapi(tool: Tool) -> dict[str, Any]:
         raise AssertionError(f"openapi.json answers {answer.status_code}")
     document: dict[str, Any] = answer.json()
     return document
+
+
+def _key_file(directory: Path, name: str, *lines: str) -> str:
+    """Write a key file that only its owner can read; return its path."""
+    path = directory / name
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    path.chmod(0o600)
+    return str(path)
 
 
 # --- the checks: each yields the problems it finds ------------------------------------
@@ -715,6 +728,46 @@ class ToolContract:
         if found is None:
             raise AssertionError(f"no operation {name}")
         _require(name, _operation_problems(served_command, found[2]))
+
+    def test_server_conforms_to_the_layer(self, tmp_path: Path) -> None:
+        """AGI-6.13: Tuga's conformance suite, with a key file and without one.
+
+        Its cases about a long job, an owned dependency and an OGC API are skipped:
+        the tool does not say here what it has of them.
+        """
+        from tuga.testing import Server, assert_conforms
+
+        from szkarpawa.nogat_logging import ServerLog
+        from szkarpawa.server import create_app
+
+        tool = self.tool
+        run_key, first, second = "a1" * 32, "b2" * 32, "c3" * 32
+        variable = tool.name.upper()
+        logs = tmp_path / "logs"
+        apps = []
+        with _isolated(tool.name):  # the server reads its keys when it is made
+            os.environ[f"{variable}_API_KEY_FILE"] = _key_file(tmp_path, "api", run_key)
+            try:
+                apps.append(create_app(tool, workers=1))
+                os.environ[f"{variable}_FRONT_KEY_FILE"] = _key_file(
+                    tmp_path, "front", f"suite {first}", f"suite {second}"
+                )
+                log = ServerLog(tool.name, tool.version, logs)
+                apps.append(create_app(tool, workers=1, log=log))
+                local, front = apps
+                assert_conforms(
+                    Server(
+                        app=front,
+                        keys=(first, second),
+                        local=local,
+                        run_key=run_key,
+                        keyed_job={"command": "commands batch", "options": _NO_CALLS},
+                        logs=logs,
+                    )
+                )
+            finally:
+                for app in apps:
+                    app.state.server.close()
 
     # --- the library --------------------------------------------------------------
 

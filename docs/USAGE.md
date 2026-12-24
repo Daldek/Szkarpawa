@@ -337,6 +337,10 @@ pytest then runs, with a case per command:
   the budgets of DOC-1.7;
 - the REST server (AGI-6.6): `openapi.json` as served is valid, with every reference
   resolved, and its operations and options are the catalog's;
+- the server's layer (AGI-6.13): the server with a file of its clients' keys, and
+  without one, passes Tuga's conformance suite: the keys, the hosts, the limits, the
+  errors, and no key in a log. The cases about a long job, a dependency the server owns
+  and an OGC API are left out;
 - the library (AGI-7.1): every name of `__all__` and of the public modules imports,
   `import <package>` loads neither them nor a heavy library, and a consumer passes
   `mypy --strict`;
@@ -351,8 +355,8 @@ library others import adds `consumer`, the source of a module that uses those na
 they do; the functions of AGI-2.1 are always checked. The repository is the root pytest
 finds, or the path in `root`. The suite needs the extras `mcp` and
 `server` and, among the tool's development dependencies, `pytest`, `mypy`,
-`jsonschema` and `openapi-spec-validator`; the tests run from the repository's root,
-offline, under the tool's own fixtures, which isolate them from the machine's settings.
+`jsonschema`, `openapi-spec-validator` and `httpx` (Tuga's suite asks with it); the
+tests run from the repository's root, offline, under the tool's own fixtures, which isolate them from the machine's settings.
 
 ## Environment
 
