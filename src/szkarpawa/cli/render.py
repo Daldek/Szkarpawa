@@ -21,9 +21,10 @@ The summary is *generic*: it walks the JSON form of the envelope
   null), a long one with ``ci_lower`` and ``ci_upper`` columns in its table; the
   ``intervals`` themselves become one line of the levels and their methods;
 * the ``schema`` of the result is not shown, its ``files`` come last as the written
-  files, after the notices; the lines of the data providers (``attribution`` and
-  ``terms_notice`` of the envelope, Nogat DEV-20.5) come before the notices, verbatim
-  in every language. A tool's :attr:`~szkarpawa.Tool.result_view` replaces the result
+  files, after the lines of the data providers (``attribution`` and ``terms_notice`` of
+  the envelope, Nogat DEV-20.5), verbatim in every language. The notices are no part of
+  the summary: :func:`render_notices` words them for standard error (AGI-3.2). A
+  tool's :attr:`~szkarpawa.Tool.result_view` replaces the result
   by what the layout shows of it.
 
 The framework's documents of the running tool have a layout of their own: the plan of
@@ -50,6 +51,7 @@ import textwrap
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final
 
+from szkarpawa._polish import localized_error
 from szkarpawa.catalog.spec import Command, Lang
 from szkarpawa.cli.texts import text
 from szkarpawa.tool import Rendered
@@ -65,6 +67,7 @@ __all__ = [
     "RECORD_ROWS",
     "format_number",
     "render_error",
+    "render_notices",
     "render_result",
 ]
 
@@ -512,18 +515,12 @@ def _page_lines(renderer: _Renderer, shown: int, page: object) -> list[str]:
 
 
 def _tail(renderer: _Renderer, data: Mapping[str, Any]) -> list[str]:
-    """Return the providers' lines, the notices and the written files of a result."""
+    """Return the providers' lines and the written files of a result."""
     lines: list[str] = []
     sources = [*(data.get("attribution") or []), *(data.get("terms_notice") or [])]
     if sources:
         lines.append(f"{renderer.label('sources')}:")
         lines.extend(f"  {line}" for line in sources)
-    notices = data.get("notices") or []
-    if notices:
-        lines.append(f"{renderer.label('notices')}:")
-        for notice in notices:
-            level = renderer.label(f"level_{notice['level']}")
-            lines.append(f"  [{level}] {notice['code']}: {notice['message']}")
     result = data.get("result")
     files = (result.get("files") if isinstance(result, Mapping) else None) or []
     if files:
@@ -701,8 +698,8 @@ def _config_lines(renderer: _Renderer, result: Mapping[str, Any]) -> list[str]:
     rows = []
     for setting in result.get("settings") or []:
         source = renderer.label(f"source_{setting['source']}")
-        if setting.get("detail"):
-            source += f" ({setting['detail']})"
+        if setting.get("name"):
+            source += f" ({setting['name']})"
         rows.append([setting["key"], str(setting["value"]), source])
     lines = renderer.table(headers, rows, [False] * len(headers), 0)
     config_file = result.get("config_file") or {}
@@ -732,7 +729,17 @@ def _config_lines(renderer: _Renderer, result: Mapping[str, Any]) -> list[str]:
             f"{renderer.label('config_credentials')}: {renderer.label('none')}"
         )
     store = result.get("store")
-    shown = renderer.label("none") if store is None else renderer.compact(store)
+    if store is None:
+        shown = renderer.label("none")
+    else:
+        source = renderer.label(f"source_{store['source']}")
+        size = store["size_bytes"]
+        shown = f"{store['root']} ({source}; " + (
+            renderer.label("config_store_absent")
+            if size is None
+            else renderer.label("file_bytes", size=size)
+        )
+        shown += ")"
     lines.append(f"{renderer.label('config_store')}: {shown}")
     return lines
 
@@ -787,8 +794,8 @@ def render_result(
     -------
     str
         The summary without a trailing newline: a title line (the command and its
-        summary), the body and, last, the providers' lines, the notices and the
-        written files (``result.files``). The body of a result whose schema the tool
+        summary), the body and, last, the providers' lines and the written files
+        (``result.files``). The body of a result whose schema the tool
         renders is the tool's lines (with no title line if the renderer returns
         :class:`~szkarpawa.Rendered` with ``title=False``; the generic layout if it
         returns ``None``); the plan of ``--check``,
@@ -834,7 +841,38 @@ def render_result(
     return "\n".join([*head, *body, *_tail(renderer, data)])
 
 
-def render_error(document: Mapping[str, Any], lang: Lang = "pl") -> str:
+def render_notices(tool: Tool, data: Mapping[str, Any], lang: Lang = "pl") -> str:
+    """Render the notices of an envelope for standard error, one a line.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool, whose registry words each notice by its code and details.
+    data : Mapping[str, Any]
+        The envelope as returned by ``CommandResult.to_dict()``.
+    lang : {"pl", "en"}, optional
+        Language of the texts; a code that carries its emitter's own text, and one
+        without a Polish wording, keeps the English message.
+
+    Returns
+    -------
+    str
+        ``Ostrzeżenie (code): message`` a line, empty without a notice.
+    """
+    lines = []
+    for notice in data.get("notices") or ():
+        message = notice["message"]
+        spec = tool.notices.get(notice["code"])
+        details = notice.get("details") or {}
+        # a warning made again from its text alone has no details to word it by
+        if spec is not None and not spec.own_text and set(spec.details) <= set(details):
+            message = spec.message_pl(details) if lang == "pl" else message
+        level = text(f"level_{notice['level']}", lang).capitalize()
+        lines.append(f"{level} ({notice['code']}): {message}")
+    return "\n".join(lines)
+
+
+def render_error(document: Mapping[str, Any], lang: Lang, tool: Tool) -> str:
     """Render a ``<tool>-error/1`` document as readable text.
 
     Parameters
@@ -842,10 +880,12 @@ def render_error(document: Mapping[str, Any], lang: Lang = "pl") -> str:
     document : Mapping[str, Any]
         The error document (:func:`szkarpawa.exceptions.error_document`); its
         ``title`` is shown as it is, so pass the document made for ``lang``.
-    lang : {"pl", "en"}, optional
-        Language of the labels. The message and hint stay English, except for a
-        ``conflict`` that names ``details.paths``: its explanation and remedy are
-        written in ``lang``.
+    lang : {"pl", "en"}
+        Language of the text. Polish words the error by its ``details.reason``
+        (:mod:`szkarpawa._polish`, with the tool's own ``error_texts_pl``); one without
+        a wording keeps the English message and hint.
+    tool : Tool
+        The tool whose error it is.
 
     Returns
     -------
@@ -867,9 +907,12 @@ def render_error(document: Mapping[str, Any], lang: Lang = "pl") -> str:
         lines.append(f"{text('hint', lang)}: {text(f'conflict_{reason}_hint', lang)}")
         return "\n".join(lines)
     message = str(document.get("message") or "").strip()
+    hint = document.get("hint")
+    if lang == "pl":
+        worded = localized_error(document, tool.name, tool.error_texts_pl)
+        message, hint = worded or (message, hint)
     if message:
         lines.extend("  " + part for part in message.splitlines())
-    hint = document.get("hint")
     if hint:
         lines.append(f"{text('hint', lang)}: {hint}")
     return "\n".join(lines)

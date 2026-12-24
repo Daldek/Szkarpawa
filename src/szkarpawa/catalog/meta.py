@@ -1051,8 +1051,8 @@ def commands_batch(
     items: list[Item] = []
 
     def run_all() -> Iterator[tuple[dict[str, Any], str]]:
-        _progress.report(0, total)
         for number, item in enumerate(listed, start=1):
+            _progress.report(number - 1, total, _named(item))
             # a call's own progress is not the batch's: the runner sees calls done
             with _progress.reporting(None):
                 document, line, failure, outcome = _run_line(
@@ -1062,7 +1062,7 @@ def commands_batch(
             if failure is not None:
                 failed.append(failure)
             yield document, line
-            _progress.report(number, total)
+        _progress.report(total, total)
 
     results: list[dict[str, Any]] | None = None
     files: tuple[Path, ...] = ()

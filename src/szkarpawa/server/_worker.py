@@ -109,7 +109,11 @@ def handle(
     command = str(request["command"])
     root = str(request["root"])
     run = tool.check_command if request.get("check") else tool.run_command
-    context = reporting(progress) if progress is not None else contextlib.nullcontext()
+    context = (
+        reporting(lambda done, total, _: progress(done, total))
+        if progress is not None
+        else contextlib.nullcontext()
+    )
     try:
         with context:
             envelope = run(command, request["options"], allowed_dirs=[root]).to_dict()

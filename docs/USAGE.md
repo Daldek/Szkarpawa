@@ -151,10 +151,18 @@ The framework gives a tool the convention of Nogat AGI §3; what the tool declar
 | `Option(..., deprecated_names=("old",))`, `Command(..., deprecated_names=("group old",))` | a renamed option or command |
 | `Option(..., merges=MergedOptions((FIRST_YEAR, LAST_YEAR), year_range))` | several old options that one new one replaces: their old declarations and the function that makes its value |
 | `Tool.removed_in` | the version that removes the old names |
+| `Tool.store=Store(directory="demo", marker="demo-store.json")`, `Option("root", "path", ..., path_role="root")` | the directory of the tool's data: `--root`, `DEMO_ROOT`, `[demo] root`, else `demo` in the data directory; `resolve_setting("root", tool=TOOL)` finds it and `config show` reports it |
+| `Command(..., at_most_one=(("a", "b"),))` | options that exclude each other; `root` and `output_dir` do so by themselves |
+| `Tool.error_texts_pl`, `NoticeSpec.template_pl`, `template_pl` of a warning class | the Polish text of an error by its `details.reason`, and of a notice; the English one stands where there is none |
+| `report_progress(done, total, unit)` | a line `[i/n] unit` on stderr as the unit begins, and the progress of MCP and REST |
 
 An old name does what the new one does, in every interface, and says so: the notice
 `deprecated` in the result, a line in the help of the command and of its group, and a line
 on stderr of a failed run. No list names it.
+
+Results go to stdout. Notices, progress and errors go to stderr, for a person in the
+language of `--lang`; `--quiet` leaves the notices and the progress out. The last line of
+stderr of a failed run is the error document, in English.
 
 A list is given with commas, by its flag again, or both; an option of one value is given
 once. `details.reason` of a wrong call is one of `unknown_command`, `unknown_option`,

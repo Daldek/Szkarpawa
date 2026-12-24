@@ -135,7 +135,7 @@ def test_json_envelope_equals_run_command(command, index, capsys, tmp_path):
     expected = _api_envelope(command, example)
 
     argv = [*command.name.split(), *option_arguments(command, example), "--json"]
-    code = main(TOOL, argv)
+    code = main(TOOL, [*argv, "--quiet"])
     out, err = capsys.readouterr()
 
     assert (code, err) == (0, "")
@@ -167,7 +167,11 @@ def test_human_summary_of_every_example(command, index, lang, capsys, tmp_path):
 
     code = main(
         TOOL,
-        [*command.name.split(), *option_arguments(command, example), "--lang", lang],
+        [
+            *command.name.split(),
+            *option_arguments(command, example),
+            *("--lang", lang, "--quiet"),
+        ],
     )
     out, err = capsys.readouterr()
 
@@ -280,7 +284,13 @@ def test_help_names_every_option_and_example(command, lang, capsys):
             assert former not in options, "a former name is not among the options"
             assert former in rest
     for example in command.examples[:3]:
-        assert format_command(TOOL, command, example) in out
+        # a reader has files of their own, not those of the tool's repository
+        files = {
+            option.name: Path(example[option.name]).name
+            for option in command.options
+            if option.path_role == "input" and example.get(option.name)
+        }
+        assert format_command(TOOL, command, {**example, **files}) in out
     assert command.summarize(lang) in out.replace("\n", " ")
 
 

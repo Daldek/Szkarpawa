@@ -30,16 +30,9 @@ PROGRAM = Program(
             ("legacy", "mean", "--values", "1,2,3"), "legacy mean", "abacus series mean"
         ),
     ),
-    waits={
-        "help": "the examples of the program and of a group",
-        "log_level": "an unknown level is ignored",
-        "settings": "the form of config show before standard 1.13",
-    },
 )
 
 
 @pytest.mark.parametrize("check", CHECKS)
 def test_the_program_keeps_the_convention(check):
-    if check in PROGRAM.waits:
-        pytest.skip(PROGRAM.waits[check])
     assert problems(PROGRAM, check) == []

@@ -228,8 +228,6 @@ class TestHelpParsers:
         line = TOOL.format_command(first, first.examples[0])
         help_text = build_root_parser(TOOL, "pl").format_help()
         assert f"  {line}\n" in help_text
-        assert f"  {line} --json\n" in help_text
-        assert f"  toy {first.name} --schema\n" in help_text
 
     def test_required_boolean_is_spelled_without_a_value_in_the_usage(self):
         command = _command(_option("flag", "boolean", required=True), _option("a"))

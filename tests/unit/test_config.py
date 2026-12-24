@@ -8,13 +8,15 @@ and ``PROVIDER_TOKEN`` (``Tool.credentials``).
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
 from typing import Any
 
 import platformdirs
 import pytest
 
-from szkarpawa import InvalidParameterError, SzkarpawaError
+from szkarpawa import InvalidParameterError, Store, SzkarpawaError
 from tests.toy import TOOL
 
 CREDENTIALS = {
@@ -37,8 +39,8 @@ def _settings(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {item["key"]: item for item in result["settings"]}
 
 
-def _setting(key: str, value: str, source: str, detail: str | None) -> dict[str, Any]:
-    return {"key": key, "value": value, "source": source, "detail": detail}
+def _setting(key: str, value: str, source: str, name: str | None) -> dict[str, Any]:
+    return {"key": key, "value": value, "source": source, "name": name}
 
 
 class TestConfigShow:
@@ -106,7 +108,7 @@ class TestConfigShow:
             "request_limit", "120", "file", "[toy] request_limit"
         )
         assert settings["request_window"] == _setting(
-            "request_window", "30", "environment", "NOGAT_REQUEST_WINDOW"
+            "request_window", "30", "env", "NOGAT_REQUEST_WINDOW"
         )
 
     def test_the_variable_of_the_tool_comes_before_the_shared_one_and_the_file(
@@ -117,13 +119,39 @@ class TestConfigShow:
         monkeypatch.setenv("NOGAT_CONFIG", str(path))
         monkeypatch.setenv("NOGAT_LANG", "pl")
         monkeypatch.setenv("TOY_LANG", "en")
-        assert _settings(_show())["lang"] == _setting(
-            "lang", "en", "environment", "TOY_LANG"
-        )
+        assert _settings(_show())["lang"] == _setting("lang", "en", "env", "TOY_LANG")
 
     def test_the_store_is_none(self):
         """The toy writes only the files named by the caller."""
         assert _show()["store"] is None
+
+    def test_a_tool_with_a_store_reports_its_root_and_size(self, tmp_path, monkeypatch):
+        keeper = dataclasses.replace(
+            TOOL, store=Store(directory="toys", marker="toy-store.json")
+        )
+
+        def show() -> dict[str, Any]:
+            return json.loads(keeper.run_command("config show", {}).to_json())["result"]
+
+        monkeypatch.setenv("NOGAT_DATA_DIR", str(tmp_path))
+        root = tmp_path / "toys"
+        absent = {"root": str(root), "source": "default", "name": None}
+        assert show()["store"] == {**absent, "exists": False, "size_bytes": None}
+        assert show()["settings"][-1] == _setting("root", str(root), "default", None)
+
+        own = tmp_path / "own"
+        (own / "a" / "versions").mkdir(parents=True)
+        (own / "toy-store.json").write_text("{}", encoding="utf-8")
+        (own / "a" / "x.bin").write_bytes(b"x" * 100)
+        os.link(own / "a" / "x.bin", own / "a" / "versions" / "x.bin")
+        monkeypatch.setenv("TOY_ROOT", str(own))
+        assert show()["store"] == {
+            "root": str(own),
+            "source": "env",
+            "name": "TOY_ROOT",
+            "exists": True,
+            "size_bytes": 102,
+        }
 
     def test_each_credential_says_where_it_comes_from_and_never_its_value(
         self, monkeypatch, keys, tmp_path
@@ -133,7 +161,6 @@ class TestConfigShow:
         assert _show()["credentials"] == [
             {
                 "name": name,
-                "present": False,
                 "state": "missing",
                 "files": [file, f"{name}_FILE"],
                 "source": None,
@@ -173,9 +200,9 @@ class TestConfigShow:
         monkeypatch.setenv("TOY_LANG", "en")
         monkeypatch.setenv("NOGAT_LOG_LEVEL", "debug")
         settings = _settings(_show())
-        assert settings["lang"] == _setting("lang", "en", "environment", "TOY_LANG")
+        assert settings["lang"] == _setting("lang", "en", "env", "TOY_LANG")
         assert settings["log_level"]["value"] == "debug"
-        assert settings["log_level"]["detail"] == "NOGAT_LOG_LEVEL"
+        assert settings["log_level"]["name"] == "NOGAT_LOG_LEVEL"
 
     def test_the_variables_of_another_tool_are_not_read(self, monkeypatch):
         monkeypatch.setenv("HYDROLOG_LANG", "en")

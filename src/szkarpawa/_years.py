@@ -187,7 +187,12 @@ def year_bounds(
     if len(ranges) > 1:
         raise InvalidParameterError(
             f"Option {option!r}: {years!r} has a gap, and the command takes one period",
-            details={"option": option, "reason": "not_allowed", "value": years},
+            details={
+                "option": option,
+                "reason": "not_allowed",
+                "value": years,
+                "ranges": [str(item) for item in ranges],
+            },
             hint="Give one range, such as 1991-2020.",
         )
     return ranges[0].first, ranges[0].last

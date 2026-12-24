@@ -141,6 +141,9 @@ class SzkarpawaWarning(UserWarning):
         Level of the notice that the warning becomes (class attribute).
     template : str
         English message with a field per detail (class attribute).
+    template_pl : str
+        The same in Polish, for a person at the command line (class attribute);
+        empty where the English message is shown.
     keys : tuple of str
         Names of the details (class attribute).
     details : dict
@@ -166,6 +169,7 @@ class SzkarpawaWarning(UserWarning):
 
     level: ClassVar[Literal["info", "warning"]] = "warning"
     template: ClassVar[str] = ""
+    template_pl: ClassVar[str] = ""
     keys: ClassVar[tuple[str, ...]] = ()
 
     def __init__(self, *message: object, **details: Any) -> None:
@@ -211,6 +215,17 @@ class SzkarpawaWarning(UserWarning):
         return render(cls.template, details)
 
     @classmethod
+    def message_pl_of(cls, details: Mapping[str, Any]) -> str:
+        """Return the message in Polish (AGI-9.2), the English one without a Polish.
+
+        A subclass that words a form of its own in :meth:`message_of` words it here
+        too.
+        """
+        if cls.template_pl:
+            return render(cls.template_pl, details)
+        return cls.message_of(details)
+
+    @classmethod
     def code(cls) -> str:
         """Return the notice code: the class name in snake_case (:func:`warning_code`).
 
@@ -253,6 +268,10 @@ class OutsideApplicability(SzkarpawaWarning):
         "{method}: {parameter}={value} is outside its applicability range "
         "[{minimum}, {maximum}]. Results may be unreliable."
     )
+    template_pl = (
+        "{method}: {parameter}={value} leży poza zakresem stosowalności "
+        "[{minimum}, {maximum}]. Wyniki mogą być niewiarygodne."
+    )
     keys = (
         "method",
         "parameter",
@@ -271,6 +290,12 @@ class OutsideApplicability(SzkarpawaWarning):
         "{method}: {parameter}={value} is above its applicability range, up to "
         "{maximum}"
     )
+    _below_pl: ClassVar[str] = (
+        "{method}: {parameter}={value} leży poniżej zakresu stosowalności, od {minimum}"
+    )
+    _above_pl: ClassVar[str] = (
+        "{method}: {parameter}={value} leży powyżej zakresu stosowalności, do {maximum}"
+    )
 
     @classmethod
     def message_of(cls, details: Mapping[str, Any]) -> str:
@@ -285,6 +310,17 @@ class OutsideApplicability(SzkarpawaWarning):
         if details["condition"] is not None:
             text += render(": {condition} ({source})", details)
         return f"{text}. Results may be unreliable."
+
+    @classmethod
+    def message_pl_of(cls, details: Mapping[str, Any]) -> str:
+        """Return the message in Polish: of a range with both ends, or of its one."""
+        if details["minimum"] is not None and details["maximum"] is not None:
+            return render(cls.template_pl, details)
+        one = cls._above_pl if details["minimum"] is None else cls._below_pl
+        text = render(one, details)
+        if details["condition"] is not None:
+            text += render(": {condition} ({source})", details)
+        return f"{text}. Wyniki mogą być niewiarygodne."
 
 
 class OutsideUnverifiedRange(OutsideApplicability):
@@ -301,6 +337,17 @@ class OutsideUnverifiedRange(OutsideApplicability):
         "{method}: {parameter}={value} is outside typical range [{minimum}, "
         "{maximum}], which has no published source and awaits verification. Results "
         "may be unreliable."
+    )
+    template_pl = (
+        "{method}: {parameter}={value} leży poza typowym zakresem [{minimum}, "
+        "{maximum}], który nie ma opublikowanego źródła i czeka na weryfikację. "
+        "Wyniki mogą być niewiarygodne."
+    )
+    _below_pl: ClassVar[str] = (
+        "{method}: {parameter}={value} leży poniżej typowego minimum {minimum}"
+    )
+    _above_pl: ClassVar[str] = (
+        "{method}: {parameter}={value} leży powyżej typowego maksimum {maximum}"
     )
     _below: ClassVar[str] = (
         "{method}: {parameter}={value} is below its typical minimum {minimum}"
@@ -413,6 +460,10 @@ class UnreferencedFormula(SzkarpawaWarning):
         "{formula}: {title} has no reference case and no oracle, so its result is "
         "not verified against a source (Nogat CMP-5.1)."
     )
+    template_pl = (
+        "{formula}: wzór nie ma przypadku odniesienia ani wyroczni, więc jego wynik "
+        "nie jest sprawdzony ze źródłem (Nogat CMP-5.1)."
+    )
     keys = ("formula", "title", "formula_version")
 
 
@@ -439,6 +490,14 @@ class Deprecated(SzkarpawaWarning, DeprecationWarning):
         if details.get("removed_in") is None:
             return render("{name!r} is deprecated: use {replacement!r}.", details)
         return render(cls.template, details)
+
+    @classmethod
+    def message_pl_of(cls, details: Mapping[str, Any]) -> str:
+        """Return the message in Polish; without ``removed_in`` it names no version."""
+        text = render("{name!r} to dawna nazwa: użyj {replacement!r}", details)
+        if details.get("removed_in") is None:
+            return f"{text}."
+        return text + render("; usunie ją wersja {removed_in}.", details)
 
 
 FRAMEWORK_WARNINGS: Final[tuple[type[SzkarpawaWarning], ...]] = (

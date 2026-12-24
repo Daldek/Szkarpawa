@@ -20,6 +20,29 @@ All notable changes to Szkarpawa. The format follows
 | `--check, --no-check` in the help | `--check`, `--force` and `--yes` are given or not; `--no-check` and `--no-force` are read and not shown, and a canonical line leaves them out | |
 | `--json` and the error document with blanks | compact JSON, one line | |
 
+| notices at the end of the readable summary | on stderr, without `--json`; `--quiet` leaves them out | read them in `notices` of `--json` |
+| a readable error had a Polish title and an English text | Polish, by `details.reason`; the English text where a tool gives no Polish one | `Tool.error_texts_pl` |
+| `config show`: `detail` of a setting | `name` | read `name` |
+| its source `environment` | `env` | |
+| its `present` of a credential | left out: `state` says it | read `state` |
+| its `store` `null` in every tool | `root`, `source`, `name`, `exists`, `size_bytes` of a tool with a store | |
+| an unknown `log_level` of a variable or `nogat.toml` was left out in silence | `validation_error`, `invalid_level` | repair the setting |
+| `mcp` and `server` refused `--lang`, and an unknown flag was `usage` | they take every general flag; `unknown_option` | |
+| a progress callback took `done`, `total` | `done`, `total`, `unit` | take a third argument |
+
+- `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
+  the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
+  `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
+  option has `path_role="root"`. `root` and `output_dir` of one command exclude each
+  other by themselves; `Command.at_most_one` names other such groups.
+- Progress of the command line: `[i/n] unit` on stderr as each unit begins, with
+  `report_progress(done, total, unit)`; `--quiet` turns it off. `commands batch` names
+  the command of each call.
+- The help of the program, of a group, of `mcp` and of `server` ends with examples, and an
+  example names an input file by its name alone.
+- `NoticeSpec.template_pl` and `SzkarpawaWarning.template_pl`: the Polish text of a notice
+  for a person; every document stays in English.
+- `config show` has computation version 3.
 - Old names warn everywhere (Nogat AGI-3.20): in `notices` as before, in the help of the
   command and of its group, and on stderr of a failed run, before the error document. The
   group of a command another program replaces has a help too. `cli.json` marks them

@@ -23,7 +23,8 @@ reason                 meaning (extra ``details`` keys)
 ``unknown_command``    no command has the name (``command``, ``suggestions``)
 ``missing_option``     required option missing, or no complete ``one_of`` group
                        (``groups``, ``given``, ``missing``)
-``one_of``             several complete ``one_of`` groups (``groups``, ``given``)
+``one_of``             several complete ``one_of`` groups (``groups``, ``given``), or
+                       two options of ``Command.exclusive`` (``given``)
 ``wrong_type``         wrong JSON type (``expected``, ``value``, ``got``; ``index``
                        inside lists)
 ``not_finite``         NaN or infinity where a finite number is required
@@ -256,6 +257,18 @@ def _check_one_of(command: Command, given: set[str]) -> None:
     )
 
 
+def _check_at_most_one(command: Command, given: set[str]) -> None:
+    for group in command.exclusive:
+        both = [name for name in group if name in given]
+        if len(both) > 1:
+            raise InvalidParameterError(
+                f"Options {' and '.join(both)} of command {command.name!r} exclude "
+                "each other",
+                details={"option": both[-1], "reason": "one_of", "given": both},
+                hint=f"Give one of: {', '.join(group)}.",
+            )
+
+
 def validate_command(
     tool: Tool, name: str | Command, options: Mapping[str, object] | None = None
 ) -> dict[str, Any]:
@@ -345,6 +358,7 @@ def _validated(
                 ),
             )
     _check_one_of(command, given)
+    _check_at_most_one(command, given)
     result: dict[str, Any] = {}
     for option in command.options:
         if option.name in normalized:

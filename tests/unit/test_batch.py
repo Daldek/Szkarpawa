@@ -197,7 +197,7 @@ class TestBatch:
     ):
         partial = write_calls(station, call("calc add", a=1, b=2), "{}")
         output = station / "results.jsonl"
-        argv = ["commands", "batch", "--input-file", str(partial), "--json"]
+        argv = ["commands", "batch", "--input-file", str(partial), "--json", "-q"]
 
         assert main(TOOL, [*argv, "--output", str(output)]) == 10
         out, err = capsys.readouterr()
@@ -245,7 +245,7 @@ class TestBatch:
     def test_check_plans_the_output_and_runs_nothing(self, station):
         path = write_calls(station, call("calc add", a=1, b=2))
         progress: list[tuple[int, int | None]] = []
-        with reporting(lambda done, total: progress.append((done, total))):
+        with reporting(lambda done, total, _: progress.append((done, total))):
             envelope = TOOL.run_command(
                 "commands batch",
                 {
@@ -288,7 +288,7 @@ class TestBatch:
         ]
         written, lines = batch(write_calls(station, *calls))
         progress: list[tuple[int, int | None]] = []
-        with reporting(lambda done, total: progress.append((done, total))):
+        with reporting(lambda done, total, _: progress.append((done, total))):
             inline = TOOL.run_command("commands batch", {"calls": calls}).to_dict()
 
         assert inline["result"]["results"] == lines
@@ -335,7 +335,7 @@ class TestBatch:
 
     def test_check_without_output_plans_nothing_and_runs_nothing(self):
         progress: list[tuple[int, int | None]] = []
-        with reporting(lambda done, total: progress.append((done, total))):
+        with reporting(lambda done, total, _: progress.append((done, total))):
             envelope = TOOL.run_command(
                 "commands batch",
                 {"calls": [call("calc add", a=1, b=2)], "check": True},

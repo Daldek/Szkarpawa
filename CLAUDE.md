@@ -77,6 +77,7 @@ src/szkarpawa/
 │                      # interface.py: a tool's interface/ snapshot (AGI-4.5);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
+├── _polish.py         # the Polish texts of errors for a person, by details.reason
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default;
 │                      # credentials from key files (Tuga)
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery

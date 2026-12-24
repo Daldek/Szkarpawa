@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 __all__ = [
     "DEFAULTS",
     "KEYS",
+    "LOG_LEVELS",
+    "ROOT",
     "Setting",
     "api_key",
     "config_path",
@@ -87,7 +89,9 @@ DEFAULTS: Final[Mapping[str, str]] = {
 }
 """Built-in default of each setting but the directories (:func:`default_data_dir`,
 :func:`default_state_dir`) and the ``port`` of a tool that declares one."""
-_PATHS: Final = frozenset({"data_dir", "state_dir"})
+ROOT: Final = "root"
+"""The setting of a tool with a store: its root (DEV-19.2)."""
+_PATHS: Final = frozenset({"data_dir", "state_dir", ROOT})
 """The settings that are directories: ``~`` expanded, case kept."""
 _COUNTS: Final[Mapping[str, int]] = {
     "port": 65_535,
@@ -96,10 +100,12 @@ _COUNTS: Final[Mapping[str, int]] = {
     "job_limit": 1_000,
 }
 """The settings that are whole numbers, each with its largest value (at least 1)."""
-_OWN: Final = frozenset({"port"})
+_OWN: Final = frozenset({"port", ROOT})
 """The settings that only the tool's own variable and section give."""
 
-SettingSource = Literal["option", "environment", "file", "default"]
+SettingSource = Literal["option", "env", "file", "default"]
+LOG_LEVELS: Final = ("debug", "info", "warning", "error")
+"""The values of ``log_level``."""
 
 
 @dataclass(frozen=True)
@@ -112,9 +118,9 @@ class Setting:
         Name of the setting.
     value : str
         Effective value.
-    source : {"option", "environment", "file", "default"}
+    source : {"option", "env", "file", "default"}
         Where the value comes from.
-    detail : str or None
+    name : str or None
         The environment variable, the ``[section]`` of the file or the option that
         gave the value; ``None`` for the default.
     """
@@ -122,15 +128,15 @@ class Setting:
     key: str
     value: str
     source: SettingSource
-    detail: str | None = None
+    name: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        """Return ``{"key", "value", "source", "detail"}``."""
+        """Return ``{"key", "value", "source", "name"}`` (DEV-18.6)."""
         return {
             "key": self.key,
             "value": self.value,
             "source": self.source,
-            "detail": self.detail,
+            "name": self.name,
         }
 
 
@@ -211,8 +217,6 @@ def _normalize(key: str, raw: object) -> str | None:
     if key == "lang":
         language = re.split(r"[_.\-@]", value, maxsplit=1)[0]
         return language if language in ("pl", "en") else None
-    if key == "log_level":
-        return value if value in ("debug", "info", "warning", "error") else None
     return value
 
 
@@ -230,6 +234,22 @@ def _count(raw: object, maximum: int) -> str | None:
     return str(raw)
 
 
+def _check_level(key: str, value: str, name: str) -> None:
+    """Refuse an unknown ``log_level`` (AGI-3.18), naming what gives it."""
+    if key == "log_level" and value not in LOG_LEVELS:
+        allowed = ", ".join(LOG_LEVELS)
+        raise InvalidParameterError(
+            f"Unknown log level {value!r} in {name}",
+            details={
+                "reason": "invalid_level",
+                "name": name,
+                "value": value,
+                "allowed": list(LOG_LEVELS),
+            },
+            hint=f"Set {name} to one of: {allowed}.",
+        )
+
+
 def resolve_setting(
     key: str,
     *,
@@ -243,7 +263,8 @@ def resolve_setting(
     Parameters
     ----------
     key : str
-        One of :data:`KEYS`.
+        One of :data:`KEYS`, or ``root``, the store root of a tool that declares a
+        store (``Tool.store``): its default is ``<data_dir>/<store.directory>``.
     tool : str or Tool
         The tool or its name: ``<TOOL>_<KEY>`` and ``[<tool>]`` come before the shared
         ``NOGAT_<KEY>`` and ``[nogat]``. The default of ``port`` is the one the tool
@@ -260,14 +281,17 @@ def resolve_setting(
     Setting
         The effective value and its source. An environment variable or file value
         that is not valid for the key is ignored, as an ambient setting should not
-        stop a calculation.
+        stop a calculation; an unknown ``log_level`` alone is an error.
 
     Raises
     ------
     KeyError
-        If ``key`` is not one of :data:`KEYS`.
+        If ``key`` is not one of :data:`KEYS`, nor ``root`` of a tool with a store.
+    InvalidParameterError
+        For an unknown ``log_level`` (``details.reason`` ``invalid_level``).
     """
-    if key not in KEYS:
+    store = None if isinstance(tool, str) else tool.store
+    if key not in KEYS and (key != ROOT or store is None):
         raise KeyError(key)
     if explicit is not None:
         return Setting(key, explicit, "option", f"--{key.replace('_', '-')}")
@@ -278,16 +302,21 @@ def resolve_setting(
         variable = f"{prefix}_{key.upper()}"
         value = _normalize(key, source.get(variable))
         if value is not None:
-            return Setting(key, value, "environment", variable)
+            _check_level(key, value, variable)
+            return Setting(key, value, "env", variable)
     data = load_file(config_path(source)) if file_data is None else file_data
     for section in sections:
         table = data.get(section)
         if isinstance(table, Mapping):
             value = _normalize(key, table.get(key))
             if value is not None:
+                _check_level(key, value, f"[{section}] {key}")
                 return Setting(key, value, "file", f"[{section}] {key}")
     if key == "port" and not isinstance(tool, str) and tool.port is not None:
         return Setting(key, str(tool.port), "default")
+    if store is not None and key == ROOT:
+        shared = resolve_setting("data_dir", tool=tool, environ=source, file_data=data)
+        return Setting(key, str(Path(shared.value) / store.directory), "default")
     defaults = {"data_dir": default_data_dir, "state_dir": default_state_dir}
     default = defaults[key]() if key in defaults else DEFAULTS[key]
     return Setting(key, default, "default")
@@ -488,9 +517,9 @@ def credentials(
     Returns
     -------
     list of dict
-        For each its ``name``, ``present``, ``state`` (``present`` or ``missing``),
-        ``files`` (its two places in order), ``source`` (the one it comes from) and
-        ``hidden`` (whether the fixed file hides the one the variable names).
+        For each its ``name``, ``state`` (``present`` or ``missing``), ``files`` (its
+        two places in order), ``source`` (the one it comes from) and ``hidden``
+        (whether the fixed file hides the one the variable names).
 
     Raises
     ------
@@ -500,8 +529,7 @@ def credentials(
     found = []
     for name in names:
         place = credential_source(tool, name, environ)
-        entry = {"name": name, "present": place.source is not None}
-        found.append({**entry, **place.to_dict()})
+        found.append({"name": name, **place.to_dict()})
     return found
 
 
