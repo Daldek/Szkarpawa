@@ -98,6 +98,8 @@ class TestRender:
         twelve = render("{x}", {"x": list(range(1, 13))})
         assert ten == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"
         assert twelve == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, and 2 more"
+        polish = render("{years}", {"years": list(range(1, 13))}, "pl")
+        assert polish == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10 i jeszcze 2"
 
     def test_format_specs_and_conversions_apply_to_the_values(self):
         details = {"tc_min": 90.0, "size": 123456, "mode": "geometric"}

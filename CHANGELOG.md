@@ -30,7 +30,6 @@ All notable changes to Szkarpawa. The format follows
 | a missing file had no reason | `path_missing` | |
 | `--check, --no-check` in the help | `--check`, `--force` and `--yes` are given or not; `--no-check` and `--no-force` are read and not shown, and a canonical line leaves them out | |
 | `--json` and the error document with blanks | compact JSON, one line | |
-
 | notices at the end of the readable summary | on stderr, without `--json`; `--quiet` leaves them out | read them in `notices` of `--json` |
 | a readable error had a Polish title and an English text | Polish, by `details.reason`; the English text where a tool gives no Polish one | `Tool.error_texts_pl` |
 | `config show`: `detail` of a setting | `name` | read `name` |
@@ -53,7 +52,8 @@ All notable changes to Szkarpawa. The format follows
   example names an input file by its name alone.
 - `NoticeSpec.template_pl` and `SzkarpawaWarning.template_pl`: the Polish text of a notice
   for a person; every document stays in English.
-- `config show` has computation version 3.
+- `config show` has computation version 3; the `root` of its `store` is absolute.
+- `render(template, details, lang)`: in Polish a shortened list ends in Polish too.
 - Old names warn everywhere (Nogat AGI-3.20): in `notices` as before, in the help of the
   command and of its group, and on stderr of a failed run, before the error document. The
   group of a command another program replaces has a help too. `cli.json` marks them

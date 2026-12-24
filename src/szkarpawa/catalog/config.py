@@ -114,9 +114,9 @@ class ConfigShow(JsonResultMixin):
         ``<TOOL>_API_KEY``, then its own ``Tool.credentials``) with ``name``,
         ``state``, ``files``, ``source`` and ``hidden`` (DEV-18.6); never its value.
     store : dict or None
-        The store: its ``root``, the ``source`` and ``name`` of that setting, whether
-        it ``exists`` (its marker does) and ``size_bytes``, ``None`` for a store that
-        does not exist; ``None`` for a tool without a store.
+        The store: its absolute ``root``, the ``source`` and ``name`` of that setting,
+        whether it ``exists`` (its marker does) and ``size_bytes``, ``None`` for a
+        store that does not exist; ``None`` for a tool without a store.
     """
 
     settings: list[dict[str, Any]]
@@ -165,13 +165,14 @@ def config_show() -> ConfigShow:
 def _store(tool: Tool, store: Store) -> dict[str, Any]:
     """Return the store's root with its source, whether it exists and its size."""
     root = resolve_setting(ROOT, tool=tool)
-    exists = (Path(root.value) / store.marker).is_file()
+    path = os.path.abspath(root.value)
+    exists = (Path(path) / store.marker).is_file()
     return {
-        "root": root.value,
+        "root": path,
         "source": root.source,
         "name": root.name,
         "exists": exists,
-        "size_bytes": _size(root.value) if exists else None,
+        "size_bytes": _size(path) if exists else None,
     }
 
 
