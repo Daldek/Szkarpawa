@@ -307,6 +307,25 @@ if unknown := unknown_fields(document, {"schema", "station_code", "level_m"}):
   document whose fields are being renamed: it names both, the old one `deprecated`, and
   accepts either (AGI-4.1).
 
+## Where a result comes from
+
+The envelope of a run that read files has `provenance` (Nogat DAT-7.1): per input file its
+option, its SHA-256 and what its reader knows of it. The framework finds and hashes the
+files; a reader says the rest, from wherever it reads:
+
+```python
+from szkarpawa import describe_input
+
+describe_input("level.csv", provider="IMGW", station_code="154160010", unit="cm")
+```
+
+It takes `provider`, `station_code`, `dataset`, `version`, `variable` and `unit`, and does
+nothing outside a run. After an operation that wrote a CSV the framework writes
+`PROVENANCE.json` beside it, with the program, the computation and the inputs of each file
+of the directory (`nogat-provenance/1`); `plan_outputs` lists it, and the envelope names it
+in `provenance.files`. `provenance` is no part of `result`: the reference corpus leaves it
+out, and it raises no `computation_version`.
+
 ## Formula and result modules
 
 A tool's formula modules take their checks from `szkarpawa`, never from its private

@@ -17,25 +17,28 @@ the REST server and Python callers share (Nogat ``result-1``, AGI-4.2)::
       "inputs": {"length_km": 8.2, "slope_m_per_m": 0.023}
     }
 
-``result`` is the domain document of the command: its ``to_dict()`` plus the
-``schema`` key of the catalog entry (``Command.result_schema``). A command that
-writes files lists them in ``result["files"]`` as ``{path, size_bytes, sha256,
-status}`` (DEV-19.19, status ``written`` or ``replaced``). ``computation_version`` is
-the integer of the command (``Command.computation_version``, CMP-2.9), raised whenever
-the result or error of the command for the same input and options can change, so a
-consumer that stores results compares it instead of the tool's version;
-``formula_versions``, beside it, names the ``formula_version`` of each Tier A formula
-that gave the result (CMP-2.8). ``inputs`` (the normalized options of the call) is an
-addition of the framework; ``page`` appears for paginated collections. A run with data
-of a provider whose terms bind its products has ``attribution`` and ``terms_notice``
-after ``result`` (and a batch's ``items``): the lines the providers' terms require on
-every product (Nogat DEV-20.6, DEV-20.7; :mod:`szkarpawa._attribution`), absent
-without such data. A failing command raises (see :func:`szkarpawa.error_document`)
-and leaves no partial state, so ``status`` is ``"ok"``, except for a batch command
-(``commands batch``): it lists the outcome of each of its calls in ``items``
-(:class:`Item`, ``{id, status, code?, reason?, message?}``) and its ``status`` is
-``"partial"`` when some of them failed and ``"failed"`` when all did (the outcomes of
-ERR §1; the command line exits with 10 and 11 and still prints the envelope).
+``result`` is the domain document of the command: its ``to_dict()`` plus the ``schema``
+key of the catalog entry (``Command.result_schema``). A command that writes files lists
+them in ``result["files"]`` as ``{path, size_bytes, sha256, status}`` (DEV-19.19, status
+``written`` or ``replaced``). ``computation_version`` is the integer of the command
+(``Command.computation_version``, CMP-2.9), raised whenever the result or error of the
+command for the same input and options can change, so a consumer that stores results
+compares it instead of the tool's version; ``formula_versions``, beside it, names the
+``formula_version`` of each Tier A formula that gave the result (CMP-2.8). ``inputs``
+(the normalized options of the call) is an addition of the framework; ``page`` appears
+for paginated collections. A run with data of a provider whose terms bind its products
+has ``attribution`` and ``terms_notice`` after ``result`` (and a batch's ``items``): the
+lines the providers' terms require on every product (Nogat DEV-20.6, DEV-20.7;
+:mod:`szkarpawa._attribution`), absent without such data. A run that read files has
+``provenance``: its ``inputs``, each file with its option, its SHA-256 and what is known
+of it, and ``files``, the ``PROVENANCE.json`` written beside a CSV (Nogat DAT-7.1;
+:mod:`szkarpawa._provenance`). A failing command raises (see
+:func:`szkarpawa.error_document`) and leaves no partial state, so ``status`` is
+``"ok"``, except for a batch command (``commands batch``): it lists the outcome of each
+of its calls in ``items`` (:class:`Item`, ``{id, status, code?, reason?, message?}``)
+and its ``status`` is ``"partial"`` when some of them failed and ``"failed"`` when all
+did (the outcomes of ERR §1; the command line exits with 10 and 11 and still prints the
+envelope).
 
 Return protocol of an operation
 -------------------------------
@@ -482,6 +485,10 @@ class CommandResult:
         The ``formula_version`` of each Tier A formula with a spec that gave the
         result, by the name of its spec (``formula_versions`` of the envelope, absent
         when none ran; Nogat CMP-2.8, :mod:`szkarpawa._formula_versions`).
+    provenance : Mapping, optional
+        Where the result comes from beside the program and the computation (Nogat
+        DAT-7.1): ``inputs`` and ``files`` (``provenance`` of the envelope, absent when
+        empty).
     deprecated_fields : tuple of (str, str), optional
         Pairs ``(old, new)`` of the command (``Command.deprecated_result_fields``):
         :meth:`to_dict` writes the field ``old`` of the result right after ``new``,
@@ -503,6 +510,7 @@ class CommandResult:
     attribution: tuple[str, ...] = ()
     terms_notice: tuple[str, ...] = ()
     formula_versions: Mapping[str, int] = field(default_factory=dict)
+    provenance: Mapping[str, Any] = field(default_factory=dict)
     deprecated_fields: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -619,6 +627,7 @@ class CommandResult:
             ``computation_version``, ``formula_versions`` when a formula with a spec
             gave the result (by the name of the spec, sorted), ``items`` for a batch,
             ``attribution`` and ``terms_notice`` when the run had a provider's data,
+            ``provenance`` when it read a file,
             ``notices``, ``inputs`` and, for a collection, ``page``.
 
         Raises
@@ -656,6 +665,8 @@ class CommandResult:
             envelope["attribution"] = list(self.attribution)
         if self.terms_notice:
             envelope["terms_notice"] = list(self.terms_notice)
+        if self.provenance:
+            envelope["provenance"] = to_jsonable(dict(self.provenance))
         envelope["notices"] = [notice.to_dict() for notice in self.notices]
         envelope["inputs"] = to_jsonable(dict(self.inputs))
         if self.page is not None:

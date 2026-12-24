@@ -1,11 +1,11 @@
 """Contract tests of the ``toy-result/1`` envelope and the ``toy-error/1`` documents.
 
-Every envelope validates against Nogat's ``result-1`` and every error document
-against ``error-1`` (the copies that Szkarpawa ships). The fields come in a fixed
-order: ``computation_version`` right after ``result``, then ``formula_versions``
-when a formula with a spec ran, ``items`` for a batch, ``attribution`` and
-``terms_notice`` when a provider's data was used, ``notices`` and ``inputs``, and
-``page`` for a collection.
+Every envelope validates against Nogat's ``result-1`` and every error document against
+``error-1`` (the copies that Szkarpawa ships). The fields come in a fixed order:
+``computation_version`` right after ``result``, then ``formula_versions`` when a formula
+with a spec ran, ``items`` for a batch, ``attribution`` and ``terms_notice`` when a
+provider's data was used, ``provenance`` when a file was read, ``notices`` and
+``inputs``, and ``page`` for a collection.
 
 Ported from Hydrolog's ``tests/contract/test_envelope.py``.
 """
@@ -127,6 +127,7 @@ class TestFields:
             "computation_version",
             "attribution",
             "terms_notice",
+            *(["provenance"] if "input_file" in options else []),
             "notices",
             "inputs",
         ]
