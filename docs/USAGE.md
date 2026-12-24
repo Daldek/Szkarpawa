@@ -273,12 +273,39 @@ szkarpawa` loads none of them, and each has its own `__all__`:
 | `szkarpawa.server` | the REST server: `create_app`, `serve`; the hooks of a tool's GUI: `Page` (given to `create_app`), `ServerState` (`app.state.server`; a host that mounts the app calls its `runner.start()` and `close()`), and the problem documents of the page's own routes, `error_response`, `problem`, `rest_problem`, `problem_response`, `language_of` (extra `server`) |
 | `szkarpawa.guide` | the agent guides: `agent_guide`, `block_markers` |
 | `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging`, `szkarpawa.nogat_cli` | Nogat's reference modules of formula specs, of the servers' logs and of the checks of a program |
-| `szkarpawa.schemas` | Nogat's schemas and error registry: `validator`, `load`, `error_registry` |
-| `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface` | the helpers of a tool's tests (below) |
+| `szkarpawa.schemas` | Nogat's schemas, error registry and shared names: `validator`, `load`, `error_registry`, `vocabulary` |
+| `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface`, `.schemas` | the helpers of a tool's tests (below) |
 
 Import from no other module: it may change in any release. A tool that names modules of
 its own public lists them in `Tool.public_modules`; its `library.json` and its contract
 tests read them there.
+
+## Reading a document of another program
+
+The names of the data model are Nogat's (DAT-10.1), and Szkarpawa holds its list, with
+the names each one replaces:
+
+```python
+from szkarpawa import UnknownField, notify, read_field, unknown_fields, vertical_crs
+
+document = {"schema": "demo-level/1", "station": "149180010", "levle_m": 1.2}
+
+station = read_field(document, "station_code")  # or an old name: "station"
+system = vertical_crs("PL-EVRF2007-NH")  # "EPSG:9651"
+if unknown := unknown_fields(document, {"schema", "station_code", "level_m"}):
+    notify(UnknownField(fields=unknown))
+```
+
+- `read_field` takes the present name where both stand (DAT-1.1). With `project="Hydrolog"`
+  it also knows the fields of that project that only changed their unit suffix.
+- `notify` puts a warning among the notices of the running command, from any reader, and
+  issues it as a Python warning outside a run. Two of them are the framework's:
+  `unknown_field`, for a file a person wrote (DAT-6.1), and `assumed_utc`, for its times
+  without a zone (DAT-3.2). In a document between tools such a time is an error with
+  `details.reason` `time_without_zone`.
+- `szkarpawa.testing.schemas.with_both_names(schema, "Statystyk")` gives the schema of a
+  document whose fields are being renamed: it names both, the old one `deprecated`, and
+  accepts either (AGI-4.1).
 
 ## Formula and result modules
 
