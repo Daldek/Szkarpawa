@@ -108,16 +108,18 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "pod /api/v1/openapi.json i sprawdzenie dostępności pod /health (bez "
         "klucza). Serwer nie przyjmuje ścieżek plików: dane "
         "podaje się w treści żądania. Komendy z rest.key (commands batch, config "
-        "show) wymagają klucza {api_key} w nagłówku X-API-Key. Wymaga dodatku "
-        "server; działa do Ctrl+C.",
+        "show) wymagają w nagłówku X-API-Key klucza z pliku keys/{tool}-api.key w "
+        "katalogu konfiguracji nogat albo z pliku, który wskazuje {variable}. Wymaga "
+        "dodatku server; działa do Ctrl+C.",
         "Starts the REST server of the command catalog (Nogat AGI §6): every "
         "command with a route at /api/v1/<group>/<verb>, the long ones also as "
         "jobs (POST /api/v1/jobs), the server's description at /api/v1/server, "
         "the OpenAPI document at /api/v1/openapi.json and the uptime check at "
         "/health (without a key). The server takes no file "
         "path: the data come in the request. The commands with rest.key (commands "
-        "batch, config show) need the key {api_key} in the X-API-Key header. Needs "
-        "the server extra; runs until Ctrl+C.",
+        "batch, config show) need in the X-API-Key header the key of the file "
+        "keys/{tool}-api.key in nogat's configuration directory, or of the file "
+        "{variable} names. Needs the server extra; runs until Ctrl+C.",
     ),
     "server_host": (
         "Adres nasłuchu; domyślnie {host} (tylko ten komputer).",
@@ -126,6 +128,10 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     "server_port": (
         "Port TCP, od 0 (dowolny wolny) do 65535; domyślnie {port}.",
         "TCP port, 0 (any free one) to 65535; {port} by default.",
+    ),
+    "server_port_none": (
+        "Port TCP, od 0 (dowolny wolny) do 65535; bez wartości domyślnej.",
+        "TCP port, 0 (any free one) to 65535; there is no default.",
     ),
     "root_footer": (
         "Opcje komendy: {tool} <grupa> <komenda> --help; "
@@ -255,8 +261,12 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     "config_file_absent": ("brak pliku", "no such file"),
     "config_credentials": ("Dane uwierzytelniające", "Credentials"),
     "config_store": ("Magazyn danych", "Data store"),
-    "config_present": ("ustawione", "set"),
-    "config_missing": ("brak", "missing"),
+    "config_present": ("jest, z {source}", "present, from {source}"),
+    "config_hidden": (
+        "jest, z {source}; {other} jest pomijane",
+        "present, from {source}; {other} is ignored",
+    ),
+    "config_missing": ("brak ({files})", "missing ({files})"),
     "source_option": ("opcja", "option"),
     "source_environment": ("zmienna środowiskowa", "environment variable"),
     "source_file": ("plik ustawień", "settings file"),

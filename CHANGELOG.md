@@ -4,6 +4,116 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [0.7.0] - 2026-12-24
+
+### Added
+
+- `szkarpawa.testing.contract`: the contract suite a tool runs on itself. A class of its
+  tests that inherits `ToolContract` and names the tool checks, per command, the error
+  document and exit code of the command line (Nogat ERR-3, AGI-3.3), the MCP server
+  against the catalog through an SDK client (AGI-5.13), the whole `openapi.json` and its
+  operations and options (AGI-6.6), and the library: every public name imports and a
+  consumer passes `mypy --strict` (AGI-7.1). The tool's server passes Tuga's conformance
+  suite, with a file of its clients' keys and without one (AGI-6.13). It needs
+  `openapi-spec-validator` and `httpx` among the tool's development dependencies. The install commands of the tool's repository are
+  read too: each names a Git address with a tag or a commit, and the tool's own the
+  version that runs (REL-5.1).
+- The modules Szkarpawa names public beside `szkarpawa.__all__` (Nogat AGI-7.1, ECO-126):
+  `szkarpawa.cli`, `.guide`, `.mcp`, `.nogat_formulas`, `.nogat_logging`, `.schemas`,
+  `.server` and `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface`.
+  `interface/library.json` lists them with their names and `docs/USAGE.md` says what each
+  is for. Every other module is private; its names stay where they were.
+- In `szkarpawa.__all__`: `CHECK`, `FORCE`, `CONFIG_GROUP`, `META_GROUP`, `ErrorCode`,
+  `Lang` and `load_config`, which tools imported from private modules.
+- In `szkarpawa.server`: the hooks of a tool's GUI, `Page`, `ServerState`,
+  `error_response`, `problem`, `rest_problem`, `problem_response` and `language_of`;
+  `create_app` takes the `page`.
+- `Tool.public_modules`: the modules a tool names public; its `library.json` and its
+  contract tests read them there.
+
+- `<TOOL>_FRONT_KEY`, the keys of the server's clients (Nogat AGI-6.13), from
+  `keys/<tool>-front.key` or the file `<TOOL>_FRONT_KEY_FILE` names: with that file every
+  request but `/health` needs `Authorization: Bearer <key>` (`401`, `front_key_missing`,
+  `front_key_invalid`), a client may have two keys during a change, each key is limited
+  apart, no address is read, and a command that needs the run key answers `403`,
+  `public_read_only`, as a route and as a job.
+- The settings `port`, `hosts` and `job_limit`, in `config show` too. `<tool> server` and
+  `serve` take the setting `port` where none is given.
+- `Tool.port`: the default port of the tool's server, the one Nogat's registry gives it
+  (HUB-2.10). `resolve_setting` takes the `Tool` as well as its name, which the default of
+  `port` needs.
+- `credential(tool, name)`: a tool's credential from its key file, the fixed
+  `keys/<tool>-<name>.key` first, then the file `<NAME>_FILE` names (Nogat DEV-13.1).
+- OpenAPI names the clients' key (`ClientKey`, HTTP `bearer`, optional for every
+  operation) and the run key of `POST /jobs`, which only a keyed command needs, and lists
+  `401`, `403` and `429` for every operation.
+- Every answer has `X-Content-Type-Options: nosniff`.
+
+### Changed
+
+- **The server takes Tuga's layer** (`szkarpawa` now depends on `tuga`), which does what
+  each server of the ecosystem did for itself. What changes for a server without a file of
+  its clients' keys, and what to do:
+
+  | Change | To do |
+  |---|---|
+  | **`<TOOL>_API_KEY` is no longer read**: set, it stops the server and `config show` (`validation_error`, `credential_in_environment`; Nogat DEV-13.1) | put the key in `~/.config/nogat/keys/<tool>-api.key`, mode `0600`, or in the file `<TOOL>_API_KEY_FILE` names, and unset the variable |
+  | The run key is read once; a blank `<TOOL>_API_KEY_FILE` and a file that is missing, empty or open to others stop the start, where the server started without a key | start the server again after a change; unset a variable that names no file |
+  | Requests are limited, 300 of one client in 60 s: `429 rate_limited`, `request_limit` (AGI-6.9) | a program that sends more sets `request_limit` or waits `Retry-After` |
+  | Another `Host` than `localhost`, a loopback address or that of `--host` answers `403`, `invalid_host` | name a public name, a container's name or the address behind `--host 0.0.0.0` in `hosts` |
+  | A write from a page of another site answers `403`, `cross_site`; a `POST` body of another type than `application/json`, or without one, `400`, `content_type` | send `Content-Type: application/json` |
+  | `FORWARDED_ALLOW_IPS` takes addresses, networks and `unix`; `*` or a name stops the start | name the proxy's address or network |
+  | A refusal of the layer (a key, a host, a site, a body's type, the request limit) has the fields of RFC 9457, `code`, `hint` and `details`, without `message`, `schema` and `exit_code`; OpenAPI no longer requires `message` | read `detail` |
+  | A refusal for the run key or the job limit is in the language of `Accept-Language` | read `code` and `details.reason` |
+
+- **No server has the default port 8070 any more**: each tool declares its own
+  (`Tool.port`). To do: a tool on Szkarpawa names its port; an operator who relied on 8070
+  opens the tool's new address, or sets `<TOOL>_PORT` or `port` in `[<tool>]`. A tool that
+  declares none does not start without `--port` or the setting (`validation_error`,
+  `no_default_port`), and its `config show` has an empty `port`.
+- `api` of `nogat-server/1` is `{"1": "../v1"}`, relative to the document as its other
+  addresses, so that it holds behind a prefix: resolve it against the document's address.
+- **`config show`** (computation version 2) lists a credential once, by its name, with
+  `state`, `files`, `source` and `hidden` beside `present` (Nogat DEV-18.6), not its two
+  variables. `Tool.credentials` therefore names the credentials alone: an entry
+  `<NAME>_FILE` is a `ValueError`. `config.json` of `interface/` has their `files` and
+  its whole numbers as numbers.
+- `create_app`: `job_limit` for `jobs_per_client`; new `request_limit`, `request_window`
+  and `hosts`. A `Page`'s middleware is inside the layer: it does not see `/health`,
+  `nogat-server/1` and the layer's refusals. A server
+  with a `Page` does not limit requests, which its middleware does where it is public; with
+  a file of clients' keys each key has the limit on `/api/v1/` (AGI-6.9), not on the page's
+  files. It answers for the addresses of `[nogat] gui` too.
+- A command that uses the network and needs the run key runs each time and is not stored;
+  its answer came from the cache of a day, marked `public`.
+- The hints of the missing extras `mcp` and `server` give the Git address of Szkarpawa with
+  the tag of the version that runs (Nogat REL-5.1), not a bare name, which PyPI does not
+  have. `require_server_extra` and `serve` take `hint=None`, the default.
+- `Command` counts the blank lines between the summary, description and rules in the 600
+  characters of an MCP tool's description, as DOC-1.7 does; a text of 601 to 604 characters
+  no longer passes. `Command.mcp_description` is that text.
+- A page of `commands schema` (every interface) ends before 20,000 characters, the
+  default page of Nogat DOC-1.7, with one command at least: five commands took up to
+  47,000. `limit` stays the most commands of a page and `page.next_cursor` gives the
+  rest. Its `computation_version` is 2.
+- `Tool.parse_command` also takes the words of a line.
+- The reference corpus writes a path in the directory of its case with `/` on every
+  platform, so a corpus recorded on Linux or macOS holds on Windows, also where a result
+  holds a `Path`. No recorded case changes.
+- An output directory in a store of Koga (`koga-store.json`) is refused like one in
+  Kartograf's or Obserwator's: `conflict`, `output_in_store` (Nogat DEV-19.11).
+- Nogat's files are copied again from standard 1.12: `error_registry.json` (the
+  meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
+  `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
+  `sync` generates.
+- Tuga is pinned at its release tag `v0.1.0` (Nogat REL-5.3).
+
+### Removed
+
+- `secret`, which read a key from a variable: use `credential`. `api_key` stays, reads the
+  files only and raises where it returned `None` for a file it could not use.
+- `szkarpawa.server.DEFAULT_PORT`: the setting `port`.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

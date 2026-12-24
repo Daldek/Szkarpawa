@@ -8,8 +8,9 @@ envelope (or ``failed`` with an error document), ``cancelled`` when its client c
 it or the job's time limit stops it (its envelope then says which), or
 ``interrupted`` when the server stops first. An ended job is kept
 :attr:`JobStore.keep_s` (an hour by default), its options and result in memory only
-(ECO-059); then it answers ``not_found`` with the reason ``job_expired``. Each client
-(its address) has at most :attr:`JobStore.per_client` active jobs.
+(ECO-059); then it answers ``not_found`` with the reason ``job_expired``. An active job
+holds its client's place among its active jobs (Tuga's ``JobSlot``, AGI-6.10) and gives
+it back when it ends.
 
 With a file (``<state_dir>/<tool>/jobs.json``) the store writes the id, command and
 times of each active job there, never its options or result, so that the next start
@@ -32,15 +33,17 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from szkarpawa.exceptions import ConflictError, NotFoundError
 from szkarpawa.server._runner import Outcome
 
+if TYPE_CHECKING:
+    from tuga import JobSlot
+
 __all__ = [
     "ACTIVE",
     "JOB_SCHEMA",
-    "JobLimitError",
     "JobState",
     "JobStore",
     "ServerJob",
@@ -54,8 +57,6 @@ ACTIVE: Final = frozenset({"queued", "running"})
 """The states of a job that has not ended."""
 EXPIRED_KEPT: Final = 10_000
 """How many ids of expired jobs the store remembers, to answer ``job_expired``."""
-RETRY_AFTER_S: Final = 10
-"""``Retry-After`` of a start refused by the limit of active jobs [s]."""
 
 _LOG = logging.getLogger(__name__)
 _STATES: Final[Mapping[str, JobState]] = {
@@ -64,24 +65,6 @@ _STATES: Final[Mapping[str, JobState]] = {
     "failed": "failed",
     "cancelled": "cancelled",
 }
-
-
-class JobLimitError(Exception):
-    """A client already has its most active jobs (``rate_limited``, ``job_limit``).
-
-    ``rate_limited`` is a REST code of the registry that no
-    :class:`~szkarpawa.SzkarpawaError` carries: the app answers it.
-
-    Parameters
-    ----------
-    limit : int
-        The most active jobs of one client.
-    """
-
-    def __init__(self, limit: int) -> None:
-        super().__init__(f"This client already has {limit} active jobs on the server")
-        self.limit = limit
-        self.retry_after_s = RETRY_AFTER_S
 
 
 def _now() -> datetime:
@@ -99,7 +82,8 @@ class ServerJob:
     id: str
     tool: str
     command: str
-    client: str
+    slot: JobSlot | None = None
+    """The place it holds; ``None`` for a job of a previous run of the server."""
     state: JobState = "queued"
     created_at: datetime = field(default_factory=_now)
     started_at: datetime | None = None
@@ -168,8 +152,6 @@ class JobStore:
         Name of the tool whose server it is (``tool`` of ``nogat-job/1``).
     keep_s : float, optional
         How long an ended job is kept [s].
-    per_client : int, optional
-        Most active jobs of one client.
     clock : callable, optional
         The monotonic clock of the expiry [s]; tests pass their own.
     path : Path, optional
@@ -181,13 +163,11 @@ class JobStore:
         tool: str,
         *,
         keep_s: float = 3600.0,
-        per_client: int = 2,
         clock: Callable[[], float] = time.monotonic,
         path: Path | None = None,
     ) -> None:
         self.tool = tool
         self.keep_s = keep_s
-        self.per_client = per_client
         self._clock = clock
         self._path = path
         self._lock = threading.Lock()
@@ -214,7 +194,6 @@ class JobStore:
                     id=str(entry["id"]),
                     tool=self.tool,
                     command=str(entry["command"]),
-                    client="",
                     state="interrupted",
                     created_at=datetime.fromisoformat(entry["created_at"]),
                     started_at=(
@@ -256,37 +235,25 @@ class JobStore:
 
     # --- the jobs -------------------------------------------------------------------
 
-    def create(self, command: str, client: str) -> ServerJob:
-        """Create a queued job of ``client``.
+    def create(self, command: str, slot: JobSlot) -> ServerJob:
+        """Create a queued job.
 
         Parameters
         ----------
         command : str
             The catalog name of its command.
-        client : str
-            The address of the client.
+        slot : tuga.JobSlot
+            Its client's place, which it gives back when it ends.
 
         Returns
         -------
         ServerJob
             The job, ``queued``.
-
-        Raises
-        ------
-        JobLimitError
-            The client already has :attr:`per_client` active jobs.
         """
         with self._lock:
             self._sweep()
-            active = sum(
-                1
-                for job in self._jobs.values()
-                if job.client == client and job.state in ACTIVE
-            )
-            if active >= self.per_client:
-                raise JobLimitError(self.per_client)
             job = ServerJob(
-                id=secrets.token_hex(16), tool=self.tool, command=command, client=client
+                id=secrets.token_hex(16), tool=self.tool, command=command, slot=slot
             )
             self._jobs[job.id] = job
             self._write()
@@ -323,7 +290,7 @@ class JobStore:
             job.total = total
 
     def finished(self, job: ServerJob, outcome: Outcome) -> None:
-        """Record how a job ended.
+        """Record how a job ended and give its client's place back.
 
         Parameters
         ----------
@@ -332,6 +299,8 @@ class JobStore:
         outcome : Outcome
             How its run ended.
         """
+        if job.slot is not None:  # first: a client that sees the end may start another
+            job.slot.release()
         with self._lock:
             job.outcome = outcome
             job.state = state_of(outcome)

@@ -954,27 +954,29 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     Parameters
     ----------
     tool : Tool
-        The tool whose REST server it starts; its help names the key of the server
-        (``<TOOL>_API_KEY``).
+        The tool whose REST server it starts; its help names the file of the server's
+        key.
     lang : {"pl", "en"}, optional
         Language of the help.
 
     Returns
     -------
     CatalogParser
-        Parser of ``--host`` and ``--port`` (``szkarpawa.server.DEFAULT_HOST`` and
-        ``DEFAULT_PORT``) and ``-h``. Like ``<tool> mcp`` it has no ``--lang``: the
-        server's documents are English and its problem titles follow
-        ``Accept-Language``, so the option is refused when the server starts
-        (:mod:`szkarpawa.cli.main`); it still selects the language of this help.
+        Parser of ``--host`` (``szkarpawa.server.DEFAULT_HOST``), ``--port`` (the
+        setting ``port``, ``None`` where the tool has none) and ``-h``. Like ``<tool>
+        mcp`` it has no ``--lang``: the server's documents are English and its problem
+        titles follow ``Accept-Language``, so the option is refused when the server
+        starts (:mod:`szkarpawa.cli.main`); it still selects the language of this help.
     """
-    from szkarpawa._settings import api_key_names
-    from szkarpawa.server import DEFAULT_HOST, DEFAULT_PORT
+    from szkarpawa._settings import resolve_setting, server_credentials
+    from szkarpawa.server import DEFAULT_HOST
 
+    port = resolve_setting("port", tool=tool).value
+    variable = f"{server_credentials(tool.name)[1]}_FILE"
     parser = _help_parser(
         f"{tool.name} server",
         f"{tool.name} {_SERVER_USAGE}",
-        text("server_description", lang, api_key=api_key_names(tool.name)[0]),
+        text("server_description", lang, tool=tool.name, variable=variable),
         "",
         lang,
     )
@@ -988,7 +990,7 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     group.add_argument(
         "--port",
         type=_port,
-        default=DEFAULT_PORT,
-        help=text("server_port", lang, port=DEFAULT_PORT),
+        default=int(port) if port else None,
+        help=text("server_port" if port else "server_port_none", lang, port=port),
     )
     return parser

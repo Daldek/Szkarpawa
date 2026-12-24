@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
+from szkarpawa._serialization import to_jsonable
 from szkarpawa.testing import corpus
 from tests.toy import TOOL
 from tests.unit._corpus_toys import RAISED
@@ -109,6 +110,28 @@ def test_written_files_are_relative_to_the_case(tmp_path):
     form = corpus.run_case(TOOL, "files write", options)
     assert form["result"]["files"][0]["path"] == f"{corpus.CASE_DIRECTORY}/out.txt"
     assert not (Path.cwd() / "out.txt").exists()
+
+
+@pytest.mark.parametrize(
+    "case", [PurePosixPath("/tmp/case"), PureWindowsPath(r"C:\tmp\case")]
+)
+def test_a_path_in_the_case_is_the_same_on_every_platform(case):
+    """A text has the platform's separator, a ``Path`` of a result always ``/``
+    (``to_jsonable``); both are ``$CASE/...`` in the corpus."""
+    written = case / "out" / "a.txt"
+    form = {
+        "files": [{"path": str(written)}],
+        "report": to_jsonable(written),
+        "message": f"No {case / 'b.csv'}",
+        "pattern": r"\d+",
+    }
+
+    assert corpus._replaced(form, case) == {
+        "files": [{"path": "$CASE/out/a.txt"}],
+        "report": "$CASE/out/a.txt",
+        "message": "No $CASE/b.csv",
+        "pattern": r"\d+",
+    }
 
 
 def test_a_case_reads_the_files_beside_its_corpus(tmp_path):

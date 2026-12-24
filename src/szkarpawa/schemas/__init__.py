@@ -1,8 +1,8 @@
 """Nogat's shared schemas and error registry, as the tools on Szkarpawa take them.
 
 The files of ``nogat/`` are byte-for-byte copies of Nogat's (DEV-15.6; ``README.md``
-names their commits): the agent schemas of AGI-4.1 (``result-1``, ``error-1``,
-``commands-1``, ``command-list-1``), the exchange schemas of a server
+names their sources and commit): the agent schemas of AGI-4.1 (``result-1``,
+``error-1``, ``commands-1``, ``command-list-1``), the exchange schemas of a server
 (``server-1``, ``job-1``) and of a hand-off (``handoff-1``), the log record
 (``record-1``), the formula card (``card-1``) and ``error_registry.json`` (ERR-3).
 A tool on Szkarpawa keeps no second copy (Nogat ECO-106): its contract tests read

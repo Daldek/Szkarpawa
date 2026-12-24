@@ -760,6 +760,11 @@ class TestCatalog:
         )
 
 
+def _credential(name, source, *, hidden=False):
+    files = [f"keys/{name}.key", f"{name}_FILE"]
+    return {"name": name, "files": files, "source": source, "hidden": hidden}
+
+
 class TestConfigShow:
     """``config show``: settings with their source, the file, credentials, store."""
 
@@ -770,7 +775,11 @@ class TestConfigShow:
             {"key": "log_level", "value": "debug", "source": "file", "detail": "[x]"},
         ],
         "config_file": {"path": "/x/nogat.toml", "exists": True},
-        "credentials": [{"name": "TOKEN", "present": False}],
+        "credentials": [
+            _credential("TOKEN", None),
+            _credential("API", "API_FILE"),
+            _credential("FRONT", "keys/FRONT.key", hidden=True),
+        ],
         "store": None,
     }
 
@@ -793,7 +802,9 @@ class TestConfigShow:
                 state=_label("config_file_exists", "en"),
             ),
             f"{_label('config_credentials', 'en')}:",
-            f"  TOKEN: {_label('config_missing', 'en')}",
+            "  TOKEN: missing (keys/TOKEN.key, TOKEN_FILE)",
+            "  API: present, from API_FILE",
+            "  FRONT: present, from keys/FRONT.key; FRONT_FILE is ignored",
             f"{_label('config_store', 'en')}: {_label('none', 'en')}",
         ]
 

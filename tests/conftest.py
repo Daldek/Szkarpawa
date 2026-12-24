@@ -22,6 +22,18 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
         if name.startswith(("TOY_", "NOGAT_")):
             monkeypatch.delenv(name)
     monkeypatch.setenv("NOGAT_CONFIG", str(tmp_path / "absent.toml"))
+    for name in ("XDG_CONFIG_HOME", "LOCALAPPDATA"):  # the key files
+        monkeypatch.setenv(name, str(tmp_path / "config"))
+
+
+@pytest.fixture
+def keys(tmp_path: Path) -> Path:
+    """Return the directory of the fixed key files, ``<config>/nogat/keys``."""
+    from tuga import config_dir
+
+    directory = config_dir() / "keys"
+    directory.mkdir(parents=True)
+    return directory
 
 
 @pytest.fixture

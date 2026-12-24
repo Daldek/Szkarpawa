@@ -769,10 +769,10 @@ class TestLanguage:
             (item["name"], item["present"])
             for item in document["result"]["credentials"]
         ] == [
+            ("TOY_FRONT_KEY", False),
             ("TOY_API_KEY", False),
-            ("TOY_API_KEY_FILE", False),
-            ("TOY_ADMIN_API_KEY", False),
-            ("TOY_ADMIN_API_KEY_FILE", False),
+            ("TOY_ADMIN_KEY", False),
+            ("PROVIDER_TOKEN", False),
         ]
         assert document["result"]["store"] is None
 
@@ -794,13 +794,17 @@ class TestLanguage:
             state=text("config_file_absent", "en"),
         )
         assert settings_file in lines
-        missing = text("config_missing", "en")
+
+        def missing(fixed, name):
+            files = f"keys/{fixed}.key, {name}_FILE"
+            return f"  {name}: {text('config_missing', 'en', files=files)}"
+
         assert lines[-6:] == [
             f"{text('config_credentials', 'en')}:",
-            f"  TOY_API_KEY: {missing}",
-            f"  TOY_API_KEY_FILE: {missing}",
-            f"  TOY_ADMIN_API_KEY: {missing}",
-            f"  TOY_ADMIN_API_KEY_FILE: {missing}",
+            missing("toy-front", "TOY_FRONT_KEY"),
+            missing("toy-api", "TOY_API_KEY"),
+            missing("toy-admin", "TOY_ADMIN_KEY"),
+            missing("toy-provider-token", "PROVIDER_TOKEN"),
             f"{text('config_store', 'en')}: {text('none', 'en')}",
         ]
 
@@ -1410,9 +1414,11 @@ class TestServer:
     @pytest.mark.parametrize("lang", ["pl", "en"])
     def test_help_starts_with_what_the_command_does(self, capsys, serve_stub, lang):
         _, out, _ = _run(capsys, "server", "--help", "--lang", lang)
-        headline = _headline("server_description", lang, api_key="TOY_API_KEY")
+        headline = _headline(
+            "server_description", lang, tool="toy", variable="TOY_API_KEY_FILE"
+        )
         assert out.splitlines()[0] == headline
-        assert "TOY_API_KEY" in out, "the help names the key of the toy's server"
+        assert "TOY_API_KEY_FILE" in out, "the help names the file of the run key"
 
     @pytest.mark.parametrize(
         "argv",
@@ -1448,6 +1454,18 @@ class TestServer:
     ):
         assert _run(capsys, "server", "--host", "0.0.0.0", "--port", "0")[0] == 0
         assert serve_stub == [["exposed_without_auth"]]
+
+    def test_a_server_that_asks_its_clients_for_a_key_has_no_such_warning(
+        self, capsys, serve_stub, keys
+    ):
+        (keys / "toy-front.key").write_text(f"latarnik {'1a' * 32}\n")
+        assert _run(capsys, "server", "--host", "0.0.0.0", "--port", "0")[0] == 0
+        assert serve_stub == [[]]
+
+    def test_the_setting_gives_the_port(self, capsys, serve_stub, monkeypatch):
+        monkeypatch.setenv("TOY_PORT", "8123")
+        _, out, _ = _run(capsys, "server", "--help", "--lang", "en")
+        assert text("server_port", "en", port=8123) in " ".join(out.split())
 
     def test_a_missing_extra_is_a_missing_dependency_with_the_extra(
         self, capsys, monkeypatch

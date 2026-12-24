@@ -14,8 +14,10 @@ one registry of notices, the formula specs of Nogat's computation standard
 (:mod:`szkarpawa.testing.corpus`). The tool keeps its own prefix in every name it
 publishes.
 
-The public API is ``__all__``. Importing the package loads nothing heavy (AGI-7.3):
-every name is imported when it is first used.
+The public API is ``__all__`` and that of each module Szkarpawa names public
+(:data:`szkarpawa.testing.interface.PUBLIC_MODULES`, Nogat AGI-7.1); every other module
+is private and changes without notice. Importing the package loads nothing heavy
+(AGI-7.3) and none of those modules: every name is imported when it is first used.
 """
 
 from __future__ import annotations
@@ -23,10 +25,12 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
+    "CONFIG_GROUP": ("szkarpawa.tool", "CONFIG_GROUP"),
+    "META_GROUP": ("szkarpawa.tool", "META_GROUP"),
     "Tool": ("szkarpawa.tool", "Tool"),
     "Rendered": ("szkarpawa.tool", "Rendered"),
     "Renderer": ("szkarpawa.tool", "Renderer"),
@@ -35,6 +39,9 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "load_tool": ("szkarpawa.tool", "load_tool"),
     # declarations
     "API_BASE": ("szkarpawa.catalog.spec", "API_BASE"),
+    "CHECK": ("szkarpawa.catalog.options", "CHECK"),
+    "FORCE": ("szkarpawa.catalog.options", "FORCE"),
+    "Lang": ("szkarpawa.catalog.spec", "Lang"),
     "Command": ("szkarpawa.catalog.spec", "Command"),
     "Effects": ("szkarpawa.catalog.spec", "Effects"),
     "Option": ("szkarpawa.catalog.spec", "Option"),
@@ -62,6 +69,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     # errors
     "ERROR_CODES": ("szkarpawa.exceptions", "ERROR_CODES"),
     "COMMAND_ERRORS": ("szkarpawa.exceptions", "COMMAND_ERRORS"),
+    "ErrorCode": ("szkarpawa.exceptions", "ErrorCode"),
     "ErrorSpec": ("szkarpawa.exceptions", "ErrorSpec"),
     "SzkarpawaError": ("szkarpawa.exceptions", "SzkarpawaError"),
     "CalculationError": ("szkarpawa.exceptions", "CalculationError"),
@@ -126,10 +134,11 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "Setting": ("szkarpawa._settings", "Setting"),
     "api_key": ("szkarpawa._settings", "api_key"),
     "config_path": ("szkarpawa._settings", "config_path"),
+    "credential": ("szkarpawa._settings", "credential"),
     "gui_addresses": ("szkarpawa._settings", "gui_addresses"),
+    "load_config": ("szkarpawa._settings", "load_file"),
     "operator_table": ("szkarpawa._settings", "operator_table"),
     "resolve_setting": ("szkarpawa._settings", "resolve_setting"),
-    "secret": ("szkarpawa._settings", "secret"),
     # guides
     "Flow": ("szkarpawa.guide", "Flow"),
     "Guide": ("szkarpawa.guide", "Guide"),
@@ -141,7 +150,9 @@ __all__ = [
     "API_BASE",
     "Attribution",
     "AttributionLike",
+    "CHECK",
     "COMMAND_ERRORS",
+    "CONFIG_GROUP",
     "CalculationError",
     "Command",
     "CommandResult",
@@ -151,7 +162,9 @@ __all__ = [
     "Document",
     "ERROR_CODES",
     "Effects",
+    "ErrorCode",
     "ErrorSpec",
+    "FORCE",
     "FORMULA_ERRORS",
     "FRAMEWORK_NOTICES",
     "FileRecord",
@@ -162,6 +175,8 @@ __all__ = [
     "InvalidParameterError",
     "Item",
     "JsonResultMixin",
+    "Lang",
+    "META_GROUP",
     "MissingDependencyError",
     "SzkarpawaError",
     "SzkarpawaWarning",
@@ -200,6 +215,7 @@ __all__ = [
     "constraint_option",
     "constraint_range",
     "constraint_ranges",
+    "credential",
     "current_attribution",
     "current_tool",
     "error_document",
@@ -208,6 +224,7 @@ __all__ = [
     "input_schema",
     "is_same_file",
     "join_plans",
+    "load_config",
     "load_tool",
     "operation_id_of",
     "operator_table",
@@ -225,7 +242,6 @@ __all__ = [
     "report_progress",
     "resolve_setting",
     "result_schema",
-    "secret",
     "staging_directory",
     "to_jsonable",
     "typical_range_fields",
@@ -285,11 +301,12 @@ if TYPE_CHECKING:
         Setting,
         api_key,
         config_path,
+        credential,
         gui_addresses,
         operator_table,
         resolve_setting,
-        secret,
     )
+    from szkarpawa._settings import load_file as load_config
     from szkarpawa._warnings import (
         Deprecated,
         OutsideApplicability,
@@ -320,10 +337,12 @@ if TYPE_CHECKING:
         own_text_spec,
         warning_spec,
     )
+    from szkarpawa.catalog.options import CHECK, FORCE
     from szkarpawa.catalog.spec import (
         API_BASE,
         Command,
         Effects,
+        Lang,
         Option,
         RangeCheck,
         RestRoute,
@@ -334,6 +353,7 @@ if TYPE_CHECKING:
         ERROR_CODES,
         CalculationError,
         ConflictError,
+        ErrorCode,
         ErrorSpec,
         ForbiddenPathError,
         InputDataError,
@@ -347,6 +367,8 @@ if TYPE_CHECKING:
     )
     from szkarpawa.guide import Flow, Guide, Step
     from szkarpawa.tool import (
+        CONFIG_GROUP,
+        META_GROUP,
         Rendered,
         Renderer,
         ResultView,

@@ -159,8 +159,13 @@ class Tool:
         The version of the tool that removes the deprecated names of its commands and
         options, named by the notice ``deprecated``; ``None`` names none.
     credentials : tuple of str, optional
-        Environment variables of credentials besides the server's key
-        ``<TOOL>_API_KEY``, which ``config show`` reports as present or missing.
+        The tool's credentials beside its server's keys, by name (``"CDSAPI_KEY"``,
+        never the variable ``CDSAPI_KEY_FILE``): :func:`~szkarpawa.credential` reads
+        each from its key file and ``config show`` reports where it comes from.
+    port : int or None, optional
+        The default port of the tool's server, the one Nogat's registry gives it
+        (HUB-2.10): the default of its setting ``port``. A tool without one has no
+        default: ``<tool> server`` then needs ``--port`` or the setting.
     guide : Guide or None, optional
         The templates and texts of the agent guides (``commands guide``).
     renderers : Mapping of str to Renderer, optional
@@ -179,11 +184,18 @@ class Tool:
         say (its provenance, its inputs); within the budget of DOC-1.7 with the rest.
     batch_refused : tuple of str, optional
         Commands that ``commands batch`` never runs, besides itself.
+    public_modules : tuple of str, optional
+        The submodules of :attr:`package` that the tool names public beside its top
+        level (Nogat AGI-7.1), each with an ``__all__`` of its own
+        (``"demo.testing"``): ``library.json`` lists them and the contract suite
+        imports their names.
 
     Raises
     ------
     ValueError
-        If ``name`` is not a tool's name or ``ref`` is not ``"<module>:<attribute>"``.
+        If ``name`` is not a tool's name, ``ref`` is not ``"<module>:<attribute>"``, an
+        entry of ``credentials`` names a file's variable or ``port`` is no whole number
+        from 1 to 65535.
 
     Examples
     --------
@@ -211,12 +223,14 @@ class Tool:
     served_lines: AttributionLike | None = None
     removed_in: str | None = None
     credentials: tuple[str, ...] = ()
+    port: int | None = None
     guide: Guide | None = None
     renderers: Mapping[str, Renderer] = field(default_factory=dict)
     interval_estimates: tuple[str, ...] = ()
     result_view: ResultView | None = None
     mcp_instructions: str = ""
     batch_refused: tuple[str, ...] = ()
+    public_modules: tuple[str, ...] = ()
     _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -228,6 +242,18 @@ class Tool:
             raise ValueError(f"Tool ref {self.ref!r} must be '<module>:<attribute>'")
         if not isinstance(self.groups, tuple):
             raise ValueError("Tool groups must be a tuple of module names")
+        for credential in self.credentials:
+            if credential.endswith("_FILE"):
+                raise ValueError(
+                    f"Tool credentials name the credential, not the variable of its "
+                    f"file: {credential.removesuffix('_FILE')!r}, not {credential!r}"
+                )
+        if self.port is not None and (
+            type(self.port) is not int or not 1 <= self.port <= 65_535
+        ):
+            raise ValueError(
+                f"Tool port {self.port!r} must be a whole number from 1 to 65535"
+            )
 
     # --- names --------------------------------------------------------------------
 
@@ -529,13 +555,13 @@ class Tool:
 
         return format_command(self, command, options, run=run)
 
-    def parse_command(self, line: str) -> ParsedCommand:
+    def parse_command(self, line: str | Sequence[str]) -> ParsedCommand:
         """Read one of the tool's command lines (AGI-2.1).
 
         Parameters
         ----------
-        line : str
-            A line of the tool's program.
+        line : str or sequence of str
+            A line of the tool's program, or its words.
 
         Returns
         -------
