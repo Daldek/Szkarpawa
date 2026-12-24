@@ -5,6 +5,10 @@
       "signature": "constant: builtins.str"
     },
     {
+      "name": "AssumedUtc",
+      "signature": "class (*message: object, **details: Any)"
+    },
+    {
       "name": "Attribution",
       "signature": "class (lines: tuple[str, ...] = (), terms_notice: tuple[str, ...] = ())"
     },
@@ -229,6 +233,10 @@
       "signature": "class (method: str, parameter: str, minimum: float | None, maximum: float | None, unit: str, source: str, source_pl: str, relative_to: str | None = None, notice: str = 'outside_applicability', verified: bool = True)"
     },
     {
+      "name": "UnknownField",
+      "signature": "class (*message: object, **details: Any)"
+    },
+    {
       "name": "UnreferencedFormula",
       "signature": "class (*message: object, **details: Any)"
     },
@@ -333,6 +341,10 @@
       "signature": "(ref: str) -> szkarpawa.tool.Tool"
     },
     {
+      "name": "notify",
+      "signature": "(warning: szkarpawa._warnings.SzkarpawaWarning) -> None"
+    },
+    {
       "name": "operation_id_of",
       "signature": "(tool: str, name: str) -> str"
     },
@@ -363,6 +375,10 @@
     {
       "name": "plan_outputs",
       "signature": "(targets: collections.abc.Mapping[str, str | os.PathLike[str] | None], *, force: bool) -> szkarpawa._outputs.OutputPlan"
+    },
+    {
+      "name": "read_field",
+      "signature": "(document: collections.abc.Mapping[str, Any], name: str, default: Any = None, *, project: str | None = None) -> Any"
     },
     {
       "name": "read_json",
@@ -411,6 +427,14 @@
     {
       "name": "typical_range_fields",
       "signature": "(fields: collections.abc.Mapping[str, str]) -> collections.abc.Iterator[None]"
+    },
+    {
+      "name": "unknown_fields",
+      "signature": "(document: collections.abc.Mapping[str, Any], known: collections.abc.Collection[str], *, project: str | None = None) -> list[str]"
+    },
+    {
+      "name": "vertical_crs",
+      "signature": "(name: str) -> str"
     },
     {
       "name": "warn_outside_applicability",
@@ -845,6 +869,10 @@
         {
           "name": "validator",
           "signature": "(name: 'str') -> 'Draft202012Validator'"
+        },
+        {
+          "name": "vocabulary",
+          "signature": "() -> dict[str, Any]"
         }
       ],
       "name": "szkarpawa.schemas"
@@ -1053,6 +1081,15 @@
         }
       ],
       "name": "szkarpawa.testing.interface"
+    },
+    {
+      "exports": [
+        {
+          "name": "with_both_names",
+          "signature": "(schema: collections.abc.Mapping[str, Any], project: str) -> dict[str, Any]"
+        }
+      ],
+      "name": "szkarpawa.testing.schemas"
     }
   ],
   "schema": "szkarpawa-library/1"
