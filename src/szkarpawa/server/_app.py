@@ -68,7 +68,6 @@ import json
 import logging
 import os
 import shutil
-import sys
 import tempfile
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
@@ -174,7 +173,8 @@ class Page:
 
     The server does not limit the requests of a GUI's visitors: one opening of a page
     may ask for a hundred files. A public GUI limits them itself, in its middleware
-    (Nogat DEV-15.9).
+    (Nogat DEV-15.9). With a file of clients' keys each key has the server's
+    `request_limit` on the routes of the API (AGI-6.9); the page's own stay outside it.
 
     Attributes
     ----------
@@ -988,13 +988,20 @@ def build_app(
     )
     if trusted_proxies is None:
         trusted_proxies = os.environ.get(TRUSTED_PROXIES, "127.0.0.1")
+
+    def is_limited(method: str, path: str) -> bool:
+        if page is None:
+            return True
+        return clients is not None and path.startswith(f"{API_BASE}/")
+
     layer = Middleware(
         Layer,
         service=service,
         clients=clients,
         run_key=run_key,
-        request_limit=request_limit if page is None else sys.maxsize,
+        request_limit=request_limit,
         request_window=request_window,
+        is_limited=is_limited,
         job_limit=job_limit,
         trusted_proxies=trusted_proxies,
         hosts=hosts,

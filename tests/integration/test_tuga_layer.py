@@ -11,6 +11,8 @@ import pytest
 
 pytest.importorskip("starlette")
 
+from starlette.responses import PlainTextResponse  # noqa: E402
+from starlette.routing import Route  # noqa: E402
 from tuga.testing import CASES, Server, assert_conforms  # noqa: E402
 
 from szkarpawa import SzkarpawaError  # noqa: E402
@@ -263,6 +265,22 @@ def test_a_gui_is_not_limited_and_answers_for_the_addresses_of_the_deployment(
     ]
 
     assert statuses == [200] * 5
+
+
+def test_with_a_key_file_a_gui_limits_each_key_on_the_api_alone(keys, make_client):
+    _write(keys / "toy-front.key", f"latarnik {FRONT}\nhydrolog {OTHER}\n")
+    files = [Route("/page.js", lambda request: PlainTextResponse("page"))]
+    client = make_client(page=Page(routes=files), request_limit=2)
+
+    def ask(path, key=FRONT):
+        return client.get(path, headers=_bearer(key))
+
+    assert [ask("/page.js").status_code for _ in range(4)] == [200] * 4
+    answers = [ask("/api/v1/server") for _ in range(3)]
+    assert [answer.status_code for answer in answers] == [200, 200, 429]
+    assert answers[2].json()["details"]["reason"] == "request_limit"
+    assert ask("/page.js").status_code == 200
+    assert ask("/api/v1/server", OTHER).status_code == 200
 
 
 def test_a_page_of_another_site_starts_no_computation(make_client):

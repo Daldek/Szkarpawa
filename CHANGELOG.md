@@ -80,8 +80,9 @@ All notable changes to Szkarpawa. The format follows
 - `create_app`: `job_limit` for `jobs_per_client`; new `request_limit`, `request_window`
   and `hosts`. A `Page`'s middleware is inside the layer: it does not see `/health`,
   `nogat-server/1` and the layer's refusals. A server
-  with a `Page` does not limit requests, which its middleware does where it is public, and
-  answers for the addresses of `[nogat] gui` too.
+  with a `Page` does not limit requests, which its middleware does where it is public; with
+  a file of clients' keys each key has the limit on `/api/v1/` (AGI-6.9), not on the page's
+  files. It answers for the addresses of `[nogat] gui` too.
 - A command that uses the network and needs the run key runs each time and is not stored;
   its answer came from the cache of a day, marked `public`.
 - The hints of the missing extras `mcp` and `server` give the Git address of Szkarpawa with
