@@ -67,6 +67,8 @@ All notable changes to Szkarpawa. The format follows
   `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
+## [0.7.0] - 2026-12-24
+
 ### Added
 
 - `szkarpawa.testing.contract`: the contract suite a tool runs on itself. A class of its
@@ -167,6 +169,7 @@ All notable changes to Szkarpawa. The format follows
   meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
   `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
   `sync` generates.
+- Tuga is pinned at its release tag `v0.1.0` (Nogat REL-5.3).
 
 ### Removed
 
