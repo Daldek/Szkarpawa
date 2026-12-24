@@ -15,7 +15,13 @@ import re
 
 import pytest
 
-from szkarpawa import Command, Option, Rendered
+from szkarpawa import (
+    Command,
+    InvalidParameterError,
+    Option,
+    Rendered,
+    error_document,
+)
 from szkarpawa.cli import render
 from szkarpawa.cli.render import (
     format_number,
@@ -984,6 +990,54 @@ class TestErrors:
             },
         )
         assert render_error(document, "pl", own).splitlines()[1:] == ["  Brak --a: x"]
+
+    @pytest.mark.parametrize(
+        ("details", "said"),
+        [
+            (
+                {"reason": "wrong_type", "expected": "number", "value": ""},
+                '  Opcja --a: "" to nie jest liczba',
+            ),
+            (
+                {
+                    "reason": "wrong_type",
+                    "expected": "number",
+                    "value": None,
+                    "index": 1,
+                },
+                "  Opcja --a, element 1 (licząc od 0): null to nie jest liczba",
+            ),
+            (
+                {"reason": "wrong_type", "expected": "JSON value"},
+                "  Opcja --a: wartość ma zły typ",
+            ),
+            (
+                {"reason": "wrong_type", "expected": "no value"},
+                "  Opcja --a nie przyjmuje wartości",
+            ),
+            (
+                {"reason": "conflict", "replacement": "a_m"},
+                "  Opcja --a to dawna nazwa opcji --a-m, a wartości obu są różne",
+            ),
+        ],
+    )
+    def test_polish_says_what_is_wrong_with_the_value(self, details, said):
+        document = {
+            "code": "validation_error",
+            "title": "T",
+            "message": "m",
+            "details": {"option": "a", **details},
+        }
+        assert render_error(document, "pl", TOOL).splitlines()[1] == said
+
+    def test_polish_explains_years_in_the_wrong_order(self):
+        option = Option("years", "years", "Years.", "Lata.")
+        with pytest.raises(InvalidParameterError) as caught:
+            option.normalize("2020-1991")
+        document = error_document(caught.value, tool="toy")
+        shown = render_error(document, "pl", TOOL).splitlines()
+        assert shown[1] == "  Opcja --years: 2020-1991 to nie jest poprawny okres"
+        assert "wcześniejszego roku" in shown[2]
 
     @pytest.mark.parametrize("lang", ["pl", "en"])
     @pytest.mark.parametrize(

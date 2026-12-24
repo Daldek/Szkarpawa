@@ -67,27 +67,33 @@ def warning_code(category: type[Warning]) -> str:
     return _WORD_START.sub("_", category.__name__).lower()
 
 
-def _shown(value: Any) -> Any:
+def _shown(value: Any, lang: str) -> Any:
     """Write a list or tuple as its items joined by ", " (the first ``MAX_LISTED``)."""
     if not isinstance(value, list | tuple):
         return value
     text = ", ".join(str(item) for item in value[:MAX_LISTED])
     hidden = len(value) - MAX_LISTED
-    return f"{text}, and {hidden} more" if hidden > 0 else text
+    if hidden <= 0:
+        return text
+    return (
+        f"{text} i jeszcze {hidden}" if lang == "pl" else f"{text}, and {hidden} more"
+    )
 
 
-def render(template: str, details: Mapping[str, Any]) -> str:
+def render(template: str, details: Mapping[str, Any], lang: str = "en") -> str:
     """Write a message from its template and details.
 
     Parameters
     ----------
     template : str
-        English message with ``str.format`` fields named after the details; a field
-        may have a conversion or a format spec (``{name!r}``, ``{tc_min:g}``).
+        Message with ``str.format`` fields named after the details; a field may have a
+        conversion or a format spec (``{name!r}``, ``{tc_min:g}``).
     details : Mapping
         The values of the fields. A list or tuple is written as its items joined by
         ``", "``, at most :data:`MAX_LISTED` of them followed by ``", and N more"``;
         any other value is formatted as it is.
+    lang : {"en", "pl"}, optional
+        Language of the template, for the words after a shortened list.
 
     Returns
     -------
@@ -108,7 +114,8 @@ def render(template: str, details: Mapping[str, Any]) -> str:
     >>> render("Years {years}", {"years": list(range(2001, 2013))})
     'Years 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, and 2 more'
     """
-    return template.format(**{key: _shown(value) for key, value in details.items()})
+    shown = {key: _shown(value, lang) for key, value in details.items()}
+    return template.format(**shown)
 
 
 class SzkarpawaWarning(UserWarning):
@@ -222,7 +229,7 @@ class SzkarpawaWarning(UserWarning):
         too.
         """
         if cls.template_pl:
-            return render(cls.template_pl, details)
+            return render(cls.template_pl, details, "pl")
         return cls.message_of(details)
 
     @classmethod
@@ -315,9 +322,9 @@ class OutsideApplicability(SzkarpawaWarning):
     def message_pl_of(cls, details: Mapping[str, Any]) -> str:
         """Return the message in Polish: of a range with both ends, or of its one."""
         if details["minimum"] is not None and details["maximum"] is not None:
-            return render(cls.template_pl, details)
+            return render(cls.template_pl, details, "pl")
         one = cls._above_pl if details["minimum"] is None else cls._below_pl
-        text = render(one, details)
+        text = render(one, details, "pl")
         if details["condition"] is not None:
             text += render(": {condition} ({source})", details)
         return f"{text}. Wyniki mogą być niewiarygodne."

@@ -88,7 +88,7 @@ class NoticeSpec:
         if self.warning is not None:
             return self.warning.message_pl_of(details)
         if self.template_pl:
-            return render(self.template_pl, details)
+            return render(self.template_pl, details, "pl")
         return self.message(details)
 
     def message(self, details: Mapping[str, Any]) -> str:
