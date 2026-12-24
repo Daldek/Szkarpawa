@@ -13,9 +13,9 @@
   },
   "$defs": {
     "command_name": {
-      "description": "`<group> <verb>` as typed in the CLI; `server` and `jobs` are reserved and never a group (AGI-6.1)",
+      "description": "`<group> <verb>` as typed in the CLI; `server` and `docs` are reserved and never a group; `jobs` is one of an `app` alone, which the checker's NC-CLI holds, since a document does not name its project's profile (AGI-6.1)",
       "type": "string",
-      "pattern": "^(?!(server|jobs) )[a-z][a-z0-9-]* [a-z][a-z0-9-]*$"
+      "pattern": "^(?!(server|docs) )[a-z][a-z0-9-]* [a-z][a-z0-9-]*$"
     },
     "effects": {
       "type": "object",
@@ -48,7 +48,7 @@
             "path": {
               "description": "The route on the tool's own server, `/api/v1/<group>/<verb>`",
               "type": "string",
-              "pattern": "^/api/v[1-9][0-9]*/(?!(server|jobs)/)[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+              "pattern": "^/api/v[1-9][0-9]*/(?!(server|docs)/)[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
             },
             "key": {"type": "boolean"}
           }
