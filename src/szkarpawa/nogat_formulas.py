@@ -4541,14 +4541,24 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
             ),
             # UCUM's `Cel` may not stand in a product; the difference is in kelvin.
             _unit("degC/m", "K/m", "K m-1", "temperature gradient", 1, _CELSIUS),
+            _unit(
+                "degC/d",
+                "K/d",
+                "K day-1",
+                "rate of temperature",
+                Fraction(1, 24 * _HOUR),
+                _CELSIUS,
+            ),
             _unit("kg/m3", "kg/m3", "kg m-3", "density", 1, _PREFIX),
             _unit("g/kg", "g/kg", "g kg-1", "salinity", 1, _PREFIX),
             _unit("dbar", "dbar", "dbar", "pressure", 1, _BAR),
+            _unit("W/m2", "W/m2", "W m-2", "power density", 1, _PREFIX),
             _unit("ms", "ms", "ms", "time", Fraction(1, 1000), _PREFIX),
             _unit("s", "s", "s", "time", 1, _PREFIX),
             _unit("min", "min", "min", "time", 60, _ACCEPTED),
             _unit("h", "h", "h", "time", _HOUR, _ACCEPTED),
             _unit("d", "d", "d", "time", 24 * _HOUR, _ACCEPTED),
+            _unit("1/h", "/h", "h-1", "number per time", Fraction(1, _HOUR), _ACCEPTED),
             # A month and a year have no fixed length: neither converts. UDUNITS' `a`
             # is the are, 100 m2.
             _unit("mo", "mo", "month", "calendar months", 1, _CALENDAR),
