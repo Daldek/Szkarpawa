@@ -9,12 +9,15 @@ first whose fields the details all have is taken. Without one the English text s
 so a missing translation hides nothing.
 
 The fields of a template are the keys of ``details`` and ``flag`` (the flag as typed,
-or that of ``option``), ``expected_pl``, ``command``, ``message`` and ``program``. A
-list is written as its items.
+or that of ``option``), ``replacement_flag``, ``expected_pl``, ``command``, ``message``
+and ``program``. A blank ``value`` is written as JSON writes it (``null``, ``""``).
+``switch`` is the flag of an option that takes no value, and ``years`` the value of
+years that cannot be. A list is written as its items.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
@@ -42,6 +45,7 @@ _EXPECTED: Final[Mapping[str, str]] = {
     ),
 }
 """What ``details.expected`` says, after „to nie jest”."""
+_YEARS: Final = "string (years: 2024, 1991-2020, 1991-, or a list of them)"
 
 ERRORS_PL: Final[ErrorTexts] = {
     # --- the reasons every tool shares (AGI-3.3) ----------------------------------
@@ -83,9 +87,18 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Opcja {flag}: {value} to nie jest {expected_pl}",
             "Przykłady poprawnych wywołań: --help",
         ),
-        ("Opcja {flag} nie przyjmuje wartości", "Podaj samą opcję {flag}"),
+        ("Opcja {switch} nie przyjmuje wartości", "Podaj samą opcję {switch}"),
+        (
+            "Opcja {flag}: wartość ma zły typ",
+            "Przykłady poprawnych wywołań: --help",
+        ),
     ),
     "out_of_range": (
+        (
+            "Opcja {flag}: {years} to nie jest poprawny okres",
+            "Zacznij zakres od wcześniejszego roku, np. 1991-2020; dla wszystkich "
+            "lat pomiń opcję",
+        ),
         (
             _WHERE + ": wartość {value} jest mniejsza niż {minimum}",
             "Podaj co najmniej {minimum}",
@@ -139,8 +152,9 @@ ERRORS_PL: Final[ErrorTexts] = {
     ),
     "conflict": (
         (
-            "Opcja {flag} to dawna nazwa opcji {replacement}, a wartości obu są różne",
-            "Podaj tylko {replacement}",
+            "Opcja {flag} to dawna nazwa opcji {replacement_flag}, a wartości obu są "
+            "różne",
+            "Podaj tylko {replacement_flag}",
         ),
         (
             "Opcja {flag} zastąpiłaby plik wejściowy opcji {input}",
@@ -181,6 +195,18 @@ ERRORS_PL: Final[ErrorTexts] = {
         (
             "Nieznany poziom dziennika {value} (z {name})",
             "Dozwolone poziomy: {allowed}",
+        ),
+    ),
+    "invalid_call": (
+        (
+            "Pozycja {line} nie jest wywołaniem komendy",
+            'Każde wywołanie to {{"command": "<grupa> <komenda>", "options": {{...}}}}',
+        ),
+    ),
+    "not_in_batch": (
+        (
+            "Pozycja {line} to wywołanie, którego seria nie uruchamia",
+            "Uruchom je osobno",
         ),
     ),
     "not_applicable": (
@@ -263,7 +289,8 @@ ERRORS_PL: Final[ErrorTexts] = {
     "gap_code": (
         (
             "Opcja {flag}: {value} to kod braku danych, a nie wartość (razem: {count})",
-            "Zastąp go brakiem: pustą komórką albo null",
+            "W pliku zostaw pustą komórkę; wśród wartości podanych wprost pomiń tę "
+            "pozycję",
         ),
     ),
     "no_values_in_period": (
@@ -323,9 +350,15 @@ def _fields(document: Mapping[str, Any], program: str) -> dict[str, Any]:
     """Return what a template may name: the details with a value, and a few more."""
     details = document.get("details") or {}
     fields = {k: value for k, value in details.items() if value not in (None, [], "")}
-    option = fields.get("option")
-    if isinstance(option, str):
-        fields.setdefault("flag", "--" + option.replace("_", "-"))
+    if "value" in details and "value" not in fields:
+        fields["value"] = json.dumps(details["value"])
+    for key, name in (("option", "flag"), ("replacement", "replacement_flag")):
+        if isinstance(fields.get(key), str):
+            fields.setdefault(name, "--" + fields[key].replace("_", "-"))
+    if fields.get("expected") == "no value" and "flag" in fields:
+        fields["switch"] = fields["flag"]
+    if fields.get("expected") == _YEARS and fields["reason"] == "out_of_range":
+        fields["years"] = fields["value"]
     if (expected := _EXPECTED.get(str(fields.get("expected")))) is not None:
         fields["expected_pl"] = expected
     if document.get("command"):
@@ -367,7 +400,7 @@ def localized_error(
     for table in (texts, ERRORS_PL):
         for message, hint in table.get(key, ()):
             try:
-                return render(message, fields), render(hint, fields)
+                return render(message, fields, "pl"), render(hint, fields, "pl")
             except KeyError:
                 continue
     return None

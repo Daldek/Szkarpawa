@@ -153,6 +153,10 @@ class TestConfigShow:
             "size_bytes": 102,
         }
 
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("TOY_ROOT", "own")
+        assert show()["store"]["root"] == str(own)
+
     def test_each_credential_says_where_it_comes_from_and_never_its_value(
         self, monkeypatch, keys, tmp_path
     ):
