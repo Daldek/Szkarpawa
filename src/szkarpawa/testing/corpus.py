@@ -90,7 +90,7 @@ import sys
 import tempfile
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 if TYPE_CHECKING:
@@ -260,16 +260,18 @@ def digest(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
-def _replaced(value: Any, directory: str) -> Any:
-    """Return ``value`` with ``directory`` written :data:`CASE_DIRECTORY` in strings.
+def _replaced(value: Any, directory: PurePath) -> Any:
+    r"""Return ``value`` with ``directory`` written :data:`CASE_DIRECTORY` in strings.
 
     A string that names the directory gets ``/`` between the parts of its paths on
-    every platform, so a corpus recorded on one holds on another.
+    every platform, so a corpus recorded on one holds on another. On Windows a string
+    names it with ``\``, or with ``/`` where a result holds a ``Path``.
     """
     if isinstance(value, str):
-        if directory not in value:
-            return value
-        return value.replace(directory, CASE_DIRECTORY).replace(os.sep, "/")
+        native, posix = str(directory), directory.as_posix()
+        if native != posix and native in value:
+            value = value.replace("\\", "/")
+        return value.replace(posix, CASE_DIRECTORY)
     if isinstance(value, Mapping):
         return {key: _replaced(item, directory) for key, item in value.items()}
     if isinstance(value, list):
@@ -350,7 +352,7 @@ def run_case(
             document = tool.run_command(command, dict(options)).to_dict()
         except Exception as exc:
             document = error_document(exc, command, tool=tool.name)
-        form: dict[str, Any] = _replaced(canonical(document), str(work))
+        form: dict[str, Any] = _replaced(canonical(document), work)
         return form
 
 
