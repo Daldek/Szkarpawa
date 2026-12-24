@@ -4,7 +4,7 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-24
 
 ### Added
 
@@ -106,6 +106,7 @@ All notable changes to Szkarpawa. The format follows
   meanings of `forbidden` and `unauthorized`), `server-1`, `handoff-1`, `record-1`,
   `nogat_interface.py` and `nogat_logging.py`; the list of the copies is the one Nogat's
   `sync` generates.
+- Tuga is pinned at its release tag `v0.1.0` (Nogat REL-5.3).
 
 ### Removed
 
