@@ -63,7 +63,7 @@ class TestFiles:
         error = failure(lambda: read(path), NotFoundError)
 
         assert error.code == "not_found"
-        assert error.details == {"path": str(path)}
+        assert error.details == {"path": str(path), "reason": "path_missing"}
 
     def test_directory_is_not_a_file(self, read, tmp_path):
         error = failure(lambda: read(tmp_path))

@@ -139,6 +139,48 @@ The framework adds its own groups to every catalog: `config show` (DEV-18.6) and
 - Agents: a tool's `Guide` (templates and texts, `Tool.guide`) gives its `AGENTS.md`,
   `llms.txt` and consumer block through `commands guide`.
 
+## The command line
+
+The framework gives a tool the convention of Nogat AGI §3; what the tool declares:
+
+| Declare | For |
+|---|---|
+| `Option("years", "years", ...)` | years as `2024`, `1991-2020`, `1991-` or a list; the operation gets the text, and `year_bounds(years)` the first and last year of one period |
+| `Option(..., split=False)` | a list of texts that may hold a comma, such as providers' lines: a text per flag, or a JSON array |
+| `Option(..., format="date")` | an ISO 8601 date (`date-time` for one with an hour) |
+| `Option(..., deprecated_names=("old",))`, `Command(..., deprecated_names=("group old",))` | a renamed option or command |
+| `Option(..., merges=MergedOptions((FIRST_YEAR, LAST_YEAR), year_range))` | several old options that one new one replaces: their old declarations and the function that makes its value |
+| `Tool.removed_in` | the version that removes the old names |
+
+An old name does what the new one does, in every interface, and says so: the notice
+`deprecated` in the result, a line in the help of the command and of its group, and a line
+on stderr of a failed run. No list names it.
+
+A list is given with commas, by its flag again, or both; an option of one value is given
+once. `details.reason` of a wrong call is one of `unknown_command`, `unknown_option`,
+`missing_option`, `repeated_option`, `wrong_type`, `out_of_range` and `not_allowed` where
+one applies, `path_missing` for a missing file; `details.option` is the option's name and
+`details.flag` the flag as typed.
+
+A tool's tests run its program against the convention with Nogat's module:
+
+```python
+import pytest
+
+from szkarpawa.nogat_cli import CHECKS, Program, problems
+
+PROGRAM = Program(
+    tool="demo",
+    call=("series", "mean", "--values", "1,2,4.5"),
+    single=("--values", "1,2,4.5"),
+)
+
+
+@pytest.mark.parametrize("check", CHECKS)
+def test_the_program_keeps_the_convention(check: str) -> None:
+    assert problems(PROGRAM, check) == []
+```
+
 ## The server
 
 What every server of the ecosystem shares comes from
@@ -222,7 +264,7 @@ szkarpawa` loads none of them, and each has its own `__all__`:
 | `szkarpawa.mcp` | the MCP server: `main` (a `<tool>-mcp` script), `create_server`, `run_stdio` (extra `mcp`) |
 | `szkarpawa.server` | the REST server: `create_app`, `serve`; the hooks of a tool's GUI: `Page` (given to `create_app`), `ServerState` (`app.state.server`; a host that mounts the app calls its `runner.start()` and `close()`), and the problem documents of the page's own routes, `error_response`, `problem`, `rest_problem`, `problem_response`, `language_of` (extra `server`) |
 | `szkarpawa.guide` | the agent guides: `agent_guide`, `block_markers` |
-| `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` | Nogat's reference modules of formula specs and of the servers' logs |
+| `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging`, `szkarpawa.nogat_cli` | Nogat's reference modules of formula specs, of the servers' logs and of the checks of a program |
 | `szkarpawa.schemas` | Nogat's schemas and error registry: `validator`, `load`, `error_registry` |
 | `szkarpawa.testing.contract`, `.corpus`, `.formulas`, `.interface` | the helpers of a tool's tests (below) |
 
@@ -371,7 +413,8 @@ A tool lists the others in its own README and `.env.example` (DEV-18.3).
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and
-`error_registry.json`; `szkarpawa.nogat_formulas` and `szkarpawa.nogat_logging` are
+`error_registry.json`; `szkarpawa.nogat_formulas`, `szkarpawa.nogat_logging` and
+`szkarpawa.nogat_cli` are
 Nogat's reference modules, and `szkarpawa.nogat_interface`, which is not public, the one
 behind `szkarpawa.testing.interface`. All are byte-for-byte copies (DEV-15.6), listed
 with their Nogat commit in

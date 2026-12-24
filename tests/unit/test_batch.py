@@ -98,7 +98,10 @@ class TestBatch:
             "toy-error/1",
             "toy-error/1",
         ]
-        assert [d["code"] for d in documents[3:]] == ["calculation_error", "not_found"]
+        assert [d["code"] for d in documents[3:]] == [
+            "calculation_error",
+            "not_found",
+        ]
 
     def test_a_failed_call_does_not_stop_the_batch_and_makes_it_partial(self, station):
         path = write_calls(
@@ -122,7 +125,7 @@ class TestBatch:
             {"line": 2, "command": None, "code": "validation_error"},
             {"line": 3, "command": None, "code": "validation_error"},
             {"line": 4, "command": "calc add", "code": "validation_error"},
-            {"line": 5, "command": "calc nothing", "code": "not_found"},
+            {"line": 5, "command": "calc nothing", "code": "validation_error"},
             {"line": 6, "command": "view serve", "code": "validation_error"},
             {"line": 7, "command": "commands batch", "code": "validation_error"},
             {"line": 8, "command": "calc divide", "code": "validation_error"},
@@ -132,7 +135,7 @@ class TestBatch:
             "invalid_call",
             "invalid_call",
             "invalid_call",
-            None,
+            "unknown_command",
             "not_in_batch",
             "not_in_batch",
         ]
@@ -147,7 +150,8 @@ class TestBatch:
         assert envelope["items"][4] == {
             "id": 5,
             "status": "failed",
-            "code": "not_found",
+            "code": "validation_error",
+            "reason": "unknown_command",
             "message": documents[4]["message"],
         }
 
@@ -350,7 +354,7 @@ class TestBatch:
         assert both.value.details["reason"] == "one_of"
         with pytest.raises(InvalidParameterError) as neither:
             TOOL.run_command("commands batch", {"output": str(station / "r.jsonl")})
-        assert neither.value.details["reason"] == "one_of"
+        assert neither.value.details["reason"] == "missing_option"
 
     @pytest.mark.parametrize("calls", [[], "calc add", {"command": "calc add"}])
     def test_inline_calls_are_a_non_empty_list(self, calls):

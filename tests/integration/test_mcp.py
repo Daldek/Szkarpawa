@@ -594,7 +594,7 @@ class TestCalls:
         assert error["command"] == "calc mean"
         assert error["hint"]
         assert error["details"]["option"] == "mode"
-        assert error["details"]["reason"] == "choice"
+        assert error["details"]["reason"] == "not_allowed"
         assert error["details"]["allowed"] == ["arithmetic", "geometric"]
 
     def test_an_unknown_option_is_a_validation_error_not_a_protocol_error(self):
@@ -1014,7 +1014,7 @@ class TestFamilies:
             create_server(TOOL, families=["calcs"])
 
         error = caught.value
-        assert error.details["reason"] == "choice"
+        assert error.details["reason"] == "not_allowed"
         assert error.details["value"] == ["calcs"]
         assert error.details["allowed"] == [
             "calc",
@@ -1031,14 +1031,14 @@ class TestFamilies:
         with pytest.raises(InvalidParameterError) as caught:
             create_server(TOOL, families=["legacy"])
 
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
         assert "legacy" not in caught.value.details["allowed"]
 
     def test_a_command_that_is_no_tool_is_no_family(self):
         with pytest.raises(InvalidParameterError) as caught:
             create_server(TOOL, families=["view"])
 
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
 
     def test_an_empty_list_of_families_is_refused(self):
         with pytest.raises(InvalidParameterError) as caught:
@@ -1111,7 +1111,7 @@ class TestCommandLine:
             run_arguments(TOOL, ["--tools", "bogus"])
 
         assert usage.value.details["reason"] == "usage"
-        assert family.value.details["reason"] == "choice"
+        assert family.value.details["reason"] == "not_allowed"
         assert capsys.readouterr() == ("", "")
 
     @pytest.mark.parametrize("launcher", LAUNCHERS)

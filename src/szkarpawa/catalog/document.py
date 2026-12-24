@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from szkarpawa._serialization import to_jsonable
+from szkarpawa._years import YEARS_PATTERN
 from szkarpawa.catalog.spec import Command, Lang, Option, RangeCheck
 from szkarpawa.exceptions import InvalidParameterError
 
@@ -59,6 +60,7 @@ _STANDARD_TYPES: Final[Mapping[str, str]] = {
     "number_or_list": "number",
     "string_list": "array",
     "object_list": "array",
+    "years": "string",
     "path": "string",
     "object": "object",
 }
@@ -193,6 +195,10 @@ def _option(command: Command, option: Option, alternatives: set[str]) -> dict[st
         entry["exclusive_minimum"] = option.exclusive_minimum
     if option.exclusive_maximum is not None:
         entry["exclusive_maximum"] = option.exclusive_maximum
+    if option.type == "years":
+        entry["pattern"] = YEARS_PATTERN
+    if option.format is not None:
+        entry["format"] = option.format
     examples = _example_values(command, option)
     if examples:
         entry["examples"] = examples

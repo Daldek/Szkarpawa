@@ -21,7 +21,12 @@ Conventions of the command line
   positional arguments and abbreviations are not accepted (a growing catalog must not
   change what a script means).
 * A ``boolean`` option is the pair ``--flag`` (true) and ``--no-flag`` (false); it
-  takes no value.
+  takes no value. ``--check``, ``--force`` and ``--yes`` are given or not: the help
+  has no ``--no-`` form of them, which is still read.
+* A list is given with commas, by its flag again, or both, and the values add up; an
+  option of one value is given once (AGI-3.12), a switch as often as one likes.
+* A former name of an option is a flag that the help names below its options, with the
+  name to use (AGI-3.20).
 * A negative number is accepted after a flag (``--offset -5``, ``--values -1,2``).
 * The global flags ``--json``, ``--schema``, ``--lang``, ``-v/--verbose``,
   ``-q/--quiet`` and ``-V/--version`` are accepted before the group and after the
@@ -38,14 +43,14 @@ import shutil
 import textwrap
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, NoReturn
 
 from szkarpawa.catalog.lines import option_arguments
-from szkarpawa.catalog.spec import Command, Lang, Option
+from szkarpawa.catalog.spec import SWITCHES, Command, Lang, Option
 from szkarpawa.cli.texts import lang_variable, text
-from szkarpawa.cli.values import parse_option_value
-from szkarpawa.exceptions import InvalidParameterError
+from szkarpawa.cli.values import LIST_TYPES, parse_option_values
+from szkarpawa.exceptions import InvalidParameterError, SzkarpawaError
 
 if TYPE_CHECKING:
     from szkarpawa.tool import Tool
@@ -62,7 +67,12 @@ __all__ = [
     "build_server_parser",
     "by_group",
     "join_negative_values",
+    "missing_value",
+    "option_name",
     "parse_command_line",
+    "repeated_option",
+    "tcp_port",
+    "with_flag",
 ]
 
 GLOBAL_FLAGS: Final = (
@@ -95,6 +105,7 @@ _METAVARS: Final = {
     "number_list": "N1,N2,...",
     "number_or_list": "N[,N2,...]",
     "string_list": "S1,S2,...",
+    "years": "YEARS",
     "object": "JSON",
     "object_list": "JSON",
 }
@@ -152,6 +163,55 @@ class UsageError(InvalidParameterError):
         self.command = command
 
 
+def option_name(flag: str) -> str:
+    """Return the option a flag names: ``no_such`` of ``--no-such=5``."""
+    return flag.partition("=")[0].lstrip("-").replace("-", "_")
+
+
+def missing_value(
+    flag: str, *, prog: str | None = None, command: str | None = None
+) -> UsageError:
+    """Return the error of a flag without the value it takes (``missing_value``)."""
+    return UsageError(
+        f"The option {flag} needs a value",
+        prog=prog,
+        command=command,
+        details={
+            "option": option_name(flag),
+            "flag": flag,
+            "reason": "missing_value",
+        },
+    )
+
+
+def repeated_option(
+    name: str, flag: str, *, prog: str | None = None, command: str | None = None
+) -> UsageError:
+    """Return the error of an option of one value given twice (``repeated_option``)."""
+    return UsageError(
+        f"The option {flag} takes one value and is given more than once",
+        prog=prog,
+        command=command,
+        details={"option": name, "flag": flag, "reason": "repeated_option"},
+        hint=f"Give {flag} once.",
+    )
+
+
+def with_flag(error: SzkarpawaError, flags: Mapping[str, str]) -> None:
+    """Name the flag as typed beside ``details.option`` of an error (AGI-3.3).
+
+    Parameters
+    ----------
+    error : SzkarpawaError
+        The error; its details get ``flag`` where a flag gave the option.
+    flags : Mapping[str, str]
+        The flags of a command line by option (:attr:`CommandLine.flags`).
+    """
+    flag = flags.get(str(error.details.get("option")))
+    if flag is not None:
+        error.details.setdefault("flag", flag)
+
+
 class CatalogParser(argparse.ArgumentParser):
     """``ArgumentParser`` that reports usage errors as :class:`UsageError`.
 
@@ -177,6 +237,7 @@ class CatalogParser(argparse.ArgumentParser):
         headline: str | None = None,
         **kwargs: Any,
     ) -> None:
+        kwargs["exit_on_error"] = False  # parse_known_args words those errors
         super().__init__(*args, **kwargs)
         self.command = command
         self.headline = headline
@@ -185,6 +246,32 @@ class CatalogParser(argparse.ArgumentParser):
         """Return the help text; it starts with the headline, if there is one."""
         body = super().format_help()
         return f"{self.headline}\n\n{body}" if self.headline else body
+
+    def parse_known_args(  # type: ignore[override]
+        self,
+        args: Sequence[str] | None = None,
+        namespace: argparse.Namespace | None = None,
+    ) -> tuple[argparse.Namespace, list[str]]:
+        """Parse the words; a flag with a wrong number of values is a usage error."""
+        command = self.command.name if self.command else None
+        try:
+            return super().parse_known_args(args, namespace)
+        except argparse.ArgumentError as exc:
+            flag = str(exc.argument_name).rpartition("/")[2]
+            if "explicit argument" not in exc.message:
+                raise missing_value(flag, prog=self.prog, command=command) from None
+            flag = str(exc.argument_name).partition("/")[0]
+            raise UsageError(
+                f"The option {flag} takes no value",
+                prog=self.prog,
+                command=command,
+                details={
+                    "option": option_name(flag),
+                    "flag": flag,
+                    "reason": "wrong_type",
+                    "expected": "no value",
+                },
+            ) from None
 
     def error(self, message: str) -> NoReturn:
         """Raise :class:`UsageError` instead of printing and exiting."""
@@ -214,6 +301,11 @@ class _Formatter(argparse.HelpFormatter):
         prefix: str | None = None,
     ) -> None:
         super().add_usage(usage, actions, groups, self.usage_prefix)
+
+    def _format_action_invocation(self, action: argparse.Action) -> str:
+        if isinstance(action, _BooleanAction):
+            return ", ".join(action.listed)
+        return super()._format_action_invocation(action)
 
     def _split_lines(self, text: str, width: int) -> list[str]:
         return textwrap.wrap(
@@ -289,19 +381,29 @@ def _example_line(command: Command, example: Mapping[str, object]) -> str:
 # --- general flags --------------------------------------------------------------------
 
 
-class _BooleanAction(argparse.Action):
-    """The pair ``--flag`` / ``--no-flag`` that stores ``True`` / ``False``.
+def _collect(
+    namespace: argparse.Namespace, dest: str, flag: str | None, value: str | bool
+) -> None:
+    """Add a value to those of an option, each with the flag that gave it."""
+    setattr(namespace, dest, [*getattr(namespace, dest, ()), (flag, value)])
 
-    The negative spelling is the one this action adds, not any flag that starts with
-    ``--no-``: ``--no-browser`` is the flag of ``no_browser`` and stores ``True``.
+
+class _ValueAction(argparse.Action):
+    """An option that takes a text; each time it is given is kept.
+
+    ``old_names`` maps a former flag to the one that replaces it, for the readers of
+    the parser (:mod:`szkarpawa.nogat_interface`).
     """
 
-    def __init__(self, option_strings: Sequence[str], dest: str, **kwargs: Any) -> None:
-        strings: list[str] = []
-        for flag in option_strings:
-            strings.extend((flag, "--no-" + flag[2:]))
-        self.negative = frozenset(strings[1::2])
-        super().__init__(strings, dest, nargs=0, **kwargs)
+    def __init__(
+        self,
+        option_strings: Sequence[str],
+        dest: str,
+        old_names: Mapping[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        self.old_names = dict(old_names or {})
+        super().__init__(option_strings, dest, **kwargs)
 
     def __call__(
         self,
@@ -310,7 +412,40 @@ class _BooleanAction(argparse.Action):
         values: Any,
         option_string: str | None = None,
     ) -> None:
-        setattr(namespace, self.dest, option_string not in self.negative)
+        _collect(namespace, self.dest, option_string, values)
+
+
+class _BooleanAction(argparse.BooleanOptionalAction):
+    """The pair ``--flag`` / ``--no-flag`` that stores ``True`` / ``False``.
+
+    The negative spelling is the one this action adds, not any flag that starts with
+    ``--no-``: ``--no-browser`` is the flag of ``no_browser`` and stores ``True``.
+    ``listed`` are the spellings the help shows, ``old_names`` as in
+    :class:`_ValueAction`.
+    """
+
+    def __init__(
+        self,
+        option_strings: Sequence[str],
+        dest: str,
+        old_names: Mapping[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        (flag,) = option_strings
+        negative = "--no-" + flag[2:]
+        self.negative = negative
+        self.listed = (flag,) if option_name(flag) in SWITCHES else (flag, negative)
+        self.old_names = dict(old_names or {})
+        argparse.Action.__init__(self, (flag, negative), dest, nargs=0, **kwargs)
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        _collect(namespace, self.dest, option_string, option_string != self.negative)
 
 
 def _add_general_arguments(
@@ -376,14 +511,11 @@ def _option_dest(option: Option) -> str:
     return f"option:{option.name}"
 
 
-def _deprecated_dest(name: str) -> str:
-    """Namespace attribute of a former name of an option (hidden from the help)."""
-    return f"deprecated:{name}"
-
-
 def _metavar(option: Option) -> str:
     if option.type == "choice":
         return "{" + ",".join(option.choices) + "}"
+    if not option.split:
+        return "TEXT"
     return _METAVARS[option.type]
 
 
@@ -452,7 +584,32 @@ def _values_block(command: Command, lang: Lang) -> str:
     return "\n".join(lines)
 
 
-def _command_epilog(command: Command, lang: Lang) -> str:
+def _former_block(
+    names: Sequence[tuple[str, str]], lang: Lang, removed_in: str | None
+) -> str:
+    """Return the former names with the names to use (AGI-3.20), empty without one."""
+    if not names:
+        return ""
+    key = "former_name" if removed_in is None else "former_name_removed"
+    lines = [text("former_title", lang)]
+    lines.extend(
+        "  " + text(key, lang, old=old, new=new, version=removed_in)
+        for old, new in names
+    )
+    return "\n".join(lines)
+
+
+def _former_commands(commands: Iterable[Command]) -> list[tuple[str, str]]:
+    """Return the former names of commands and those another program replaces."""
+    names: list[tuple[str, str]] = []
+    for command in commands:
+        if command.replaced_by is not None:
+            names.append((command.name, command.replaced_by))
+        names.extend((old, command.name) for old in command.deprecated_names)
+    return names
+
+
+def _command_epilog(command: Command, lang: Lang, removed_in: str | None) -> str:
     """Return the notes after the options; the examples come last (AGI-3.7)."""
     blocks: list[str] = []
     if command.one_of:
@@ -467,6 +624,11 @@ def _command_epilog(command: Command, lang: Lang) -> str:
         blocks.append(_values_block(command, lang))
     if any(option.type in _NUMERIC for option in command.options):
         blocks.append(text("negative_values", lang))
+    former = _former_commands((command,)) + [
+        (old.flag, option.flag) for option in command.options for old in option.former
+    ]
+    if former:
+        blocks.append(_former_block(former, lang, removed_in))
     if command.examples:
         lines = [text("examples", lang)]
         lines.extend("  " + _example_line(command, item) for item in command.examples)
@@ -474,7 +636,9 @@ def _command_epilog(command: Command, lang: Lang) -> str:
     return "\n\n".join(blocks)
 
 
-def build_command_parser(command: Command, lang: Lang = "pl") -> CatalogParser:
+def build_command_parser(
+    command: Command, lang: Lang = "pl", removed_in: str | None = None
+) -> CatalogParser:
     """Build the parser of one catalog command.
 
     Parameters
@@ -482,10 +646,12 @@ def build_command_parser(command: Command, lang: Lang = "pl") -> CatalogParser:
     command : Command
         The command; each option becomes a flag (``--length-km``), a ``boolean``
         option the pair ``--flag``/``--no-flag``. A former name of an option
-        (``Option.deprecated_names``) is a flag too, left out of the help. The program
-        is the name of the command's tool (``<tool> <group> <command>``).
+        (``Option.former``) is a flag too, which the help names after the options. The
+        program is the name of the command's tool (``<tool> <group> <command>``).
     lang : {"pl", "en"}, optional
         Language of the help.
+    removed_in : str or None, optional
+        The version that removes the former names (``Tool.removed_in``), for the help.
 
     Returns
     -------
@@ -504,7 +670,7 @@ def build_command_parser(command: Command, lang: Lang = "pl") -> CatalogParser:
         prog=f"{command.tool} {command.name}",
         usage=_command_usage(command, lang),
         description=command.describe(lang),
-        epilog=_command_epilog(command, lang),
+        epilog=_command_epilog(command, lang, removed_in),
         formatter_class=_formatter_for(lang),
         add_help=False,
         allow_abbrev=False,
@@ -541,26 +707,26 @@ def build_command_parser(command: Command, lang: Lang = "pl") -> CatalogParser:
                 *([option.short_flag] if option.short_flag else []),
                 option.flag,
                 dest=_option_dest(option),
+                action=_ValueAction,
                 metavar=_metavar(option),
                 default=argparse.SUPPRESS,
                 help=_option_help(command, option, lang),
             )
-        for old, flag in zip(
-            option.deprecated_names, option.deprecated_flags, strict=True
-        ):
-            if flag in taken:
+        for old in option.former:
+            if old.flag in taken:
                 raise ValueError(
-                    f"The former name {old!r} of option {option.name!r} of command "
-                    f"{command.name!r} collides with the flag {flag}"
+                    f"The former name {old.name!r} of option {option.name!r} of "
+                    f"command {command.name!r} collides with the flag {old.flag}"
                 )
-            taken.add(flag)
+            taken.add(old.flag)
             target.add_argument(
-                flag,
-                dest=_deprecated_dest(old),
+                old.flag,
+                dest=_option_dest(old),
+                old_names={old.flag: option.flag},
                 **(
                     {"action": _BooleanAction}
-                    if option.type == "boolean"
-                    else {"metavar": _metavar(option)}
+                    if old.type == "boolean"
+                    else {"action": _ValueAction, "metavar": _metavar(old)}
                 ),
                 default=argparse.SUPPRESS,
                 help=argparse.SUPPRESS,
@@ -587,6 +753,9 @@ class CommandLine:
     version : bool
         ``-V/--version`` was given: the caller prints the tool's version, and
         ``options`` is empty (nothing else was read).
+    flags : dict
+        The flag as typed of each option that was given, by the option's name and by
+        the former name it was given under (:func:`with_flag`).
 
     Notes
     -----
@@ -600,6 +769,7 @@ class CommandLine:
     verbose: bool = False
     quiet: bool = False
     version: bool = False
+    flags: dict[str, str] = field(default_factory=dict)
 
 
 def join_negative_values(arguments: Sequence[str], command: Command) -> list[str]:
@@ -669,7 +839,8 @@ def _unrecognized(
         command=command.name,
         details={
             "reason": "unknown_option",
-            "option": flag,
+            "option": option_name(flag),
+            "flag": flag,
             "allowed": [option.flag for option in command.options],
         },
         hint=hint,
@@ -677,7 +848,10 @@ def _unrecognized(
 
 
 def parse_command_line(
-    command: Command, arguments: Sequence[str], lang: Lang = "pl"
+    command: Command,
+    arguments: Sequence[str],
+    lang: Lang = "pl",
+    removed_in: str | None = None,
 ) -> CommandLine:
     """Parse the words after ``<tool> <group> <command>``.
 
@@ -689,6 +863,8 @@ def parse_command_line(
         Command-line words, e.g. ``["--length-km", "8.2", "--json"]``.
     lang : {"pl", "en"}, optional
         Language of the help that ``--help`` prints.
+    removed_in : str or None, optional
+        The version that removes the former names, for that help.
 
     Returns
     -------
@@ -701,14 +877,15 @@ def parse_command_line(
     Raises
     ------
     UsageError
-        For an unknown option, a flag without its value or an unexpected word.
+        For an unknown option, a flag without its value, an option of one value given
+        twice (``repeated_option``) or an unexpected word.
     InvalidParameterError
         If the text of an option does not have the syntax of its type
-        (``reason="type"``).
+        (``reason="wrong_type"``).
     SystemExit
         After ``--help``, which prints the help to stdout (status 0).
     """
-    parser = build_command_parser(command, lang)
+    parser = build_command_parser(command, lang, removed_in)
     namespace, extras = parser.parse_known_args(
         join_negative_values(arguments, command)
     )
@@ -720,19 +897,32 @@ def parse_command_line(
         "quiet": bool(given.get(DEST_QUIET, False)),
     }
     if given.get(DEST_VERSION, False):
-        return CommandLine(options={}, version=True, **flags)
+        return CommandLine(options={}, version=True, flags={}, **flags)
     if extras:
         raise _unrecognized(parser, command, extras)
     options: dict[str, Any] = {}
+    typed: dict[str, str] = {}
     for option in command.options:
-        key = _option_dest(option)
-        if key in given:
-            options[option.name] = parse_option_value(option, given[key])
-        for old in option.deprecated_names:
-            key = _deprecated_dest(old)
-            if key in given:
-                options[old] = parse_option_value(option, given[key])
-    return CommandLine(options=options, **flags)
+        for declared in (option, *option.former):
+            found = given.get(_option_dest(declared))
+            if found is None:
+                continue
+            flag = found[0][0]
+            typed[declared.name] = flag
+            typed.setdefault(option.name, flag)
+            values = [value for _, value in found]
+            switch = declared.type == "boolean" and len(set(values)) == 1
+            if len(found) > 1 and declared.type not in LIST_TYPES and not switch:
+                raise repeated_option(
+                    declared.name, flag, prog=parser.prog, command=command.name
+                )
+            try:
+                value = parse_option_values(declared, values[:1] if switch else values)
+            except InvalidParameterError as exc:
+                with_flag(exc, typed)
+                raise
+            options[declared.name] = value
+    return CommandLine(options=options, flags=typed, **flags)
 
 
 # --- root, group, mcp and server parsers ----------------------------------------------
@@ -859,6 +1049,11 @@ def build_root_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     return parser
 
 
+def _joined(*blocks: str) -> str:
+    """Return the blocks that are not empty, a blank line apart."""
+    return "\n\n".join(block for block in blocks if block)
+
+
 def build_group_parser(tool: Tool, group: str, lang: Lang = "pl") -> CatalogParser:
     """Build the parser that prints ``<tool> <group> --help`` (it parses nothing).
 
@@ -874,14 +1069,20 @@ def build_group_parser(tool: Tool, group: str, lang: Lang = "pl") -> CatalogPars
     Returns
     -------
     CatalogParser
-        Parser whose help lists the commands of the group with their summaries.
+        Parser whose help lists the commands of the group with their summaries and,
+        below, the former names that still work and the commands another program
+        replaces, each with the name to use (AGI-3.20).
     """
     name = tool.name
+    former = _former_commands(c for c in tool.commands() if c.group == group)
     parser = _help_parser(
         f"{name} {group}",
         f"{name} {group} {text('group_usage_suffix', lang)}",
         "",
-        text("group_footer", lang, tool=name, group=group),
+        _joined(
+            text("group_footer", lang, tool=name, group=group),
+            _former_block(former, lang, tool.removed_in),
+        ),
         lang,
         headline=text("group_description", lang, group=group, title=tool.title),
     )
@@ -939,13 +1140,26 @@ def build_mcp_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     return parser
 
 
-def _port(value: str) -> int:
-    """Return a TCP port of ``--port``: a whole number from 0 to 65535."""
-    if not value.isdigit() or int(value) > 65535:
-        raise argparse.ArgumentTypeError(
-            f"invalid port {value!r}: a whole number from 0 to 65535"
-        )
-    return int(value)
+def tcp_port(value: str, prog: str) -> int:
+    """Return the port of ``--port``: a whole number from 0 to 65535.
+
+    Raises
+    ------
+    UsageError
+        ``wrong_type`` for another text, ``out_of_range`` for a larger number.
+    """
+    if value.isdigit() and int(value) <= 65535:
+        return int(value)
+    raise UsageError(
+        f"The port {value!r} is no whole number from 0 to 65535",
+        prog=prog,
+        details={
+            "option": "port",
+            "flag": "--port",
+            "reason": "out_of_range" if value.isdigit() else "wrong_type",
+            "value": value,
+        },
+    )
 
 
 def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
@@ -989,8 +1203,7 @@ def build_server_parser(tool: Tool, lang: Lang = "pl") -> CatalogParser:
     )
     group.add_argument(
         "--port",
-        type=_port,
-        default=int(port) if port else None,
+        default=port or None,
         help=text("server_port" if port else "server_port_none", lang, port=port),
     )
     return parser

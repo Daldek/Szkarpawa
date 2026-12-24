@@ -406,8 +406,9 @@ class Tool:
 
         Raises
         ------
-        NotFoundError
-            If no command has this name; ``details.suggestions`` lists similar names.
+        InvalidParameterError
+            If no command has this name (``details.reason`` ``unknown_command``);
+            ``details.suggestions`` lists similar names.
         """
         from szkarpawa.catalog.dispatch import get_command
 

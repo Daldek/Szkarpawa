@@ -19,25 +19,34 @@ option type           accepted text
 ``boolean``           no text: ``--flag`` is ``true``, ``--no-flag`` is ``false``
 ``number_list``       ``1.5,2,3`` (spaces around items allowed) or a JSON array
 ``number_or_list``    ``0.95`` (a number), ``0.95,0.68`` (a list) or a JSON array
-``string_list``       ``a,b,c`` (spaces around items allowed) or a JSON array
+``string_list``       ``a,b,c`` (spaces around items allowed) or a JSON array; one
+                      whole text where the option is never split (``split=False``)
+``years``             ``2024``, ``1991-2020``, ``1991-`` or a list of them
 ``object``            JSON text: ``'{"name": "A", "value": 2}'``
 ``object_list``       JSON array of objects
 ====================  ==========================================================
 
 A list whose text starts with ``[`` is read as JSON; this is the way to give a
-``string_list`` item that contains a comma.
+``string_list`` item that contains a comma. The values of a list given by its flag more
+than once add up (:func:`parse_option_values`, AGI-3.12).
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from typing import Any, Final
 
 from szkarpawa.catalog.spec import Option
 from szkarpawa.exceptions import InvalidParameterError
 
-__all__ = ["parse_option_value"]
+__all__ = ["LIST_TYPES", "parse_option_value", "parse_option_values"]
+
+LIST_TYPES: Final = frozenset(
+    {"number_list", "number_or_list", "string_list", "object_list", "years"}
+)
+"""The option types whose flag may be given again: the values add up."""
 
 _NUMBER: Final = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 _INTEGER: Final = re.compile(r"[+-]?\d+")
@@ -92,7 +101,7 @@ def _fail(
         message += f" ({problem})"
     details: dict[str, object] = {
         "option": option.name,
-        "reason": "type",
+        "reason": "wrong_type",
         "expected": expected,
         "value": _shown(text),
     }
@@ -151,7 +160,7 @@ def _number_or_list(option: Option, text: str) -> Any:
 def _string_list(option: Option, text: str) -> Any:
     if text.lstrip().startswith("["):
         return _json(option, text)
-    items = _items(text)
+    items = _items(text) if option.split else [text]
     for index, item in enumerate(items):
         if not item:
             raise _fail(option, "string", item, index=index, problem="empty item")
@@ -181,7 +190,7 @@ def parse_option_value(option: Option, raw: str | bool) -> Any:
     ------
     InvalidParameterError
         If the text does not have the syntax of the option type. ``details`` hold
-        ``option``, ``reason="type"``, ``expected``, the (bounded) ``value`` and,
+        ``option``, ``reason="wrong_type"``, ``expected``, the (bounded) ``value`` and,
         for list items, the ``index`` -- the shape of the catalog's own type errors.
 
     Examples
@@ -207,3 +216,42 @@ def parse_option_value(option: Option, raw: str | bool) -> Any:
     if kind in ("object", "object_list"):
         return _json(option, raw)
     return raw
+
+
+def parse_option_values(option: Option, given: Sequence[str | bool]) -> Any:
+    """Convert every text a command line gives an option into its one value.
+
+    Parameters
+    ----------
+    option : Option
+        Declaration of the option.
+    given : sequence of str or bool
+        The texts in order, at least one; more than one only for :data:`LIST_TYPES`.
+
+    Returns
+    -------
+    object
+        The value of one text (:func:`parse_option_value`); of several, a list with
+        the items of each, or for ``years`` their texts joined by commas.
+
+    Raises
+    ------
+    InvalidParameterError
+        As :func:`parse_option_value`.
+
+    Examples
+    --------
+    >>> from szkarpawa import Option
+    >>> option = Option("values", "number_list", "Values.", "Wartości.")
+    >>> parse_option_values(option, ["1,2", "3"])
+    [1.0, 2.0, 3.0]
+    """
+    if len(given) == 1:
+        return parse_option_value(option, given[0])
+    if option.type == "years":
+        return ",".join(map(str, given))
+    values: list[Any] = []
+    for raw in given:
+        value = parse_option_value(option, raw)
+        values.extend(value if isinstance(value, list) else [value])
+    return values

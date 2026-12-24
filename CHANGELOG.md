@@ -6,6 +6,33 @@ All notable changes to Szkarpawa. The format follows
 
 ## [Unreleased]
 
+### The command line: one convention (Nogat AGI §3)
+
+| Before | Now | To do |
+|---|---|---|
+| an unknown group or command: `not_found`, exit 3 | `validation_error`, exit 2, `details.reason` `unknown_command`, in every interface; `get_command` raises `InvalidParameterError` | branch on the reason, not on exit 3 |
+| the last value of a repeated flag won in silence | the values of a list add up; an option of one value given twice is `validation_error`, `repeated_option` | give it once |
+| `--attribution` split at commas | `Option(split=False)`: a text per flag, or a JSON array | declare it for texts that may hold a comma |
+| reasons `required`, `type`, `minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `choice`, `repeated` | the shared `missing_option`, `wrong_type`, `out_of_range` (the bound beside it), `not_allowed`, `repeated_option`; no complete group of `one_of` is `missing_option` | read the new reasons |
+| `details.option` of an unknown flag was the flag | `option` is the name, `flag` the flag as typed, also beside other errors of an option | read `flag` |
+| a flag without its value: `usage` | `missing_value` | |
+| a missing file had no reason | `path_missing` | |
+| `--check, --no-check` in the help | `--check`, `--force` and `--yes` are given or not; `--no-check` and `--no-force` are read and not shown, and a canonical line leaves them out | |
+| `--json` and the error document with blanks | compact JSON, one line | |
+
+- Old names warn everywhere (Nogat AGI-3.20): in `notices` as before, in the help of the
+  command and of its group, and on stderr of a failed run, before the error document. The
+  group of a command another program replaces has a help too. `cli.json` marks them
+  `deprecated` with `replaced_by`. An option that names a path may have old names.
+- `MergedOptions` (`Option.merges`): several old options that together are one new one,
+  each with its own check and warning: `first_year` and `last_year`, now `years`.
+- The option type `years` (`2024`, `1991-2020`, `1991-`, `2001,2010-2012`), with
+  `year_bounds` for a command of one period, `year_range`, `parse_years` and `YearRange`.
+- `Option.format` (`date`, `date-time`), published in the catalog.
+- `szkarpawa.nogat_cli`, Nogat's checks of a program against the convention, for a tool's
+  `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again.
+- `commands schema` has computation version 3 and `commands batch` 2: their errors change.
+
 ### Added
 
 - `szkarpawa.testing.contract`: the contract suite a tool runs on itself. A class of its

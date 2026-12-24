@@ -4324,15 +4324,76 @@ class Unit:
     """A unit of the units table (CMP-4.3).
 
     A value ``v`` in this unit is ``factor * v + offset`` in the reference unit of
-    its quantity: square metre, metre, cubic metre per second, second or kelvin.
-    Factors and offsets are exact.
+    its quantity, a unit whose factor is one. Factors and offsets are exact.
+
+    Attributes
+    ----------
+    name : str
+        Its key in :data:`UNITS` (``m3_per_s``).
+    text : str
+        How a document, a form and a docstring write it (``m3/s``).
+    suffix : str | None
+        How a name ends that carries it (``m3_per_s`` in ``discharge_m3_per_s``),
+        ``None`` for a unit no name ends in.
+    ucum, cf : str | None
+        Its UCUM code and its CF (UDUNITS) name, ``None`` where the system has none.
+    quantity : str
+        What it measures; only units of one quantity convert into each other.
     """
 
     name: str
+    text: str
+    suffix: str | None
+    ucum: str | None
+    cf: str | None
     quantity: str
     factor: Fraction
     source: Source
     offset: Fraction = Fraction(0)
+
+
+_SUFFIX_WORDS: Final[Mapping[str, str | None]] = {
+    "%": "percent",
+    "d": "days",
+    "mo": "months",
+    "a": "years",
+    "B": "bytes",
+    "in": None,  # an English word
+    "s/m^(1/3)": None,  # the name is `manning_n`
+}
+
+
+def _unit(
+    text: str,
+    ucum: str | None,
+    cf: str | None,
+    quantity: str,
+    factor: Fraction | int,
+    source: Source,
+    *,
+    name: str | None = None,
+    offset: Fraction = Fraction(0),
+) -> Unit:
+    """Return a row; its key and its suffix follow from its text.
+
+    ``/`` is read as ``_per_`` and a leading ``1/`` as ``per_``; the suffix is in
+    lower case, or a word.
+    """
+    if name is None:
+        name = f"per_{text[2:]}" if text.startswith("1/") else text
+        name = name.replace("/", "_per_")
+    suffix = _SUFFIX_WORDS[text] if text in _SUFFIX_WORDS else name.lower()
+    return Unit(
+        name=name,
+        text=text,
+        suffix=suffix,
+        ucum=ucum,
+        cf=cf,
+        quantity=quantity,
+        factor=Fraction(factor),
+        source=source,
+        offset=offset,
+    )
 
 
 _SI = "BIPM (2019), The International System of Units (SI), 9th edition, version 4.01"
@@ -4353,92 +4414,163 @@ _FACTORS = Source(
     locator="Appendix B.8, factors in bold are exact (international foot, inch, mile)",
     url=_SP811_URL,
 )
+_ACRE = Source(
+    citation="NIST Handbook 44 (2024), Appendix C, General Tables of Units of "
+    "Measurement",
+    locator="acre = 43 560 square feet of the international foot, the U.S. survey "
+    "foot deprecated from 2023-01-01",
+    url="https://www.nist.gov/document/"
+    "nist-hb-44-2024-appendix-c-general-tables-units-measurement",
+)
+_CELSIUS = Source(
+    citation=_SI, locator="section 2.3.1, t/°C = T/K - 273.15", url=_SI_URL
+)
+_FAHRENHEIT = Source(
+    citation=_SP811,
+    locator="Appendix B.8, t/°C = (t/°F - 32)/1.8, with section 2.3.1 of the SI "
+    "Brochure",
+    url=_SP811_URL,
+)
+_PERCENT = Source(
+    citation=_SI, locator="section 5.4.7, percent is the number 0.01", url=_SI_URL
+)
+_BAR = Source(
+    citation=_SP811, locator="Appendix B.8, bar = 1.0 E+05 Pa, exact", url=_SP811_URL
+)
+_CALENDAR = Source(
+    citation="ISO 8601-1:2019, Date and time, Representations for information "
+    "interchange, Part 1: Basic rules",
+    locator="terms calendar month and calendar year: neither has a fixed length",
+)
+_UCUM = Source(
+    citation="Schadow, G. and McDonald, C. J., The Unified Code for Units of Measure",
+    locator="byte, By = 8 bit",
+    url="https://ucum.org/ucum",
+)
+_MANNING = Source(
+    citation="Arcement, G.J. and Schneider, V.R. (1989). Guide for selecting Manning's "
+    "roughness coefficients for natural channels and flood plains, US Geological "
+    "Survey Water-Supply Paper 2339",
+    locator="Introduction, eq. 1: V = 1.486/n R^(2/3) Se^(1/2) in feet, so 1/n in "
+    "metres and seconds",
+    url="https://pubs.usgs.gov/wsp/2339/report.pdf",
+)
 _FOOT = Fraction(3048, 10_000)
+_HOUR = 3600
 
+# Text, UCUM code, CF name, quantity, factor, source.
 UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
     {
         unit.name: unit
         for unit in (
-            Unit(name="m2", quantity="area", factor=Fraction(1), source=_PREFIX),
-            Unit(name="km2", quantity="area", factor=Fraction(10**6), source=_PREFIX),
-            Unit(name="ha", quantity="area", factor=Fraction(10**4), source=_ACCEPTED),
-            Unit(
-                name="acre",
-                quantity="area",
-                factor=43_560 * _FOOT**2,
-                source=Source(
-                    citation="NIST Handbook 44 (2024), Appendix C, General Tables of "
-                    "Units of Measurement",
-                    locator="acre = 43 560 square feet of the international foot, "
-                    "the U.S. survey foot deprecated from 2023-01-01",
-                    url="https://www.nist.gov/document/"
-                    "nist-hb-44-2024-appendix-c-general-tables-units-measurement",
-                ),
+            _unit("m2", "m2", "m2", "area", 1, _PREFIX),
+            _unit("km2", "km2", "km2", "area", 10**6, _PREFIX),
+            _unit("ha", "har", "ha", "area", 10**4, _ACCEPTED),
+            # UCUM's `[acr_us]` and UDUNITS' `acre` are the survey acre.
+            _unit(
+                "acre",
+                "43560.[ft_i]2",
+                "43560 ft2",
+                "area",
+                43_560 * _FOOT**2,
+                _ACRE,
             ),
-            Unit(name="m", quantity="length", factor=Fraction(1), source=_PREFIX),
-            Unit(
-                name="mm", quantity="length", factor=Fraction(1, 1000), source=_PREFIX
+            _unit("m", "m", "m", "length", 1, _PREFIX),
+            _unit("mm", "mm", "mm", "length", Fraction(1, 1000), _PREFIX),
+            _unit("cm", "cm", "cm", "length", Fraction(1, 100), _PREFIX),
+            _unit("km", "km", "km", "length", 1000, _PREFIX),
+            _unit("in", "[in_i]", "in", "length", Fraction(254, 10_000), _FACTORS),
+            _unit("ft", "[ft_i]", "ft", "length", _FOOT, _FACTORS),
+            _unit("mi", "[mi_i]", "mi", "length", 5280 * _FOOT, _FACTORS),
+            _unit("m3", "m3", "m3", "volume", 1, _PREFIX),
+            _unit("m3/s", "m3/s", "m3 s-1", "discharge", 1, _PREFIX),
+            _unit("l/s", "l/s", "l s-1", "discharge", Fraction(1, 1000), _ACCEPTED),
+            _unit("ft3/s", "[ft_i]3/s", "ft3 s-1", "discharge", _FOOT**3, _FACTORS),
+            _unit(
+                "m3/s/mm",
+                "m3/s/mm",
+                "m3 s-1 mm-1",
+                "discharge per depth of rain",
+                1,
+                _PREFIX,
             ),
-            Unit(name="cm", quantity="length", factor=Fraction(1, 100), source=_PREFIX),
-            Unit(name="km", quantity="length", factor=Fraction(1000), source=_PREFIX),
-            Unit(
-                name="in",
-                quantity="length",
-                factor=Fraction(254, 10_000),
-                source=_FACTORS,
+            _unit("m/s", "m/s", "m s-1", "velocity", 1, _PREFIX),
+            _unit(
+                "mm/h",
+                "mm/h",
+                "mm h-1",
+                "velocity",
+                Fraction(1, 1000 * _HOUR),
+                _ACCEPTED,
             ),
-            Unit(name="ft", quantity="length", factor=_FOOT, source=_FACTORS),
-            Unit(name="mi", quantity="length", factor=5280 * _FOOT, source=_FACTORS),
-            Unit(
-                name="m3_per_s",
-                quantity="discharge",
-                factor=Fraction(1),
-                source=_PREFIX,
+            _unit("m/m", "m/m", "1", "ratio", 1, _PREFIX),
+            _unit("m/km", "m/km", "m km-1", "ratio", Fraction(1, 1000), _PREFIX),
+            _unit(
+                "%", "%", "percent", "ratio", Fraction(1, 100), _PERCENT, name="percent"
             ),
-            Unit(
-                name="l_per_s",
-                quantity="discharge",
-                factor=Fraction(1, 1000),
-                source=_ACCEPTED,
+            _unit("1/m", "/m", "m-1", "number per length", 1, _PREFIX),
+            _unit("1/m2", "/m2", "m-2", "number per area", 1, _PREFIX),
+            _unit(
+                "1/km2",
+                "/km2",
+                "km-2",
+                "number per area",
+                Fraction(1, 10**6),
+                _PREFIX,
             ),
-            Unit(
-                name="ft3_per_s",
-                quantity="discharge",
-                factor=_FOOT**3,
-                source=_FACTORS,
-            ),
-            Unit(name="s", quantity="time", factor=Fraction(1), source=_PREFIX),
-            Unit(name="min", quantity="time", factor=Fraction(60), source=_ACCEPTED),
-            Unit(name="h", quantity="time", factor=Fraction(3600), source=_ACCEPTED),
-            Unit(name="d", quantity="time", factor=Fraction(86_400), source=_ACCEPTED),
-            Unit(name="K", quantity="temperature", factor=Fraction(1), source=_PREFIX),
-            Unit(
-                name="degC",
-                quantity="temperature",
-                factor=Fraction(1),
+            # The factor from the radian is irrational, so the degree is the reference.
+            _unit("deg", "deg", "degree", "angle", 1, _ACCEPTED),
+            _unit("K", "K", "K", "temperature", 1, _PREFIX),
+            _unit(
+                "degC",
+                "Cel",
+                "degree_Celsius",
+                "temperature",
+                1,
+                _CELSIUS,
                 offset=Fraction(27_315, 100),
-                source=Source(
-                    citation=_SI,
-                    locator="section 2.3.1, t/°C = T/K - 273.15",
-                    url=_SI_URL,
-                ),
             ),
-            Unit(
-                name="degF",
-                quantity="temperature",
-                factor=Fraction(5, 9),
+            _unit(
+                "degF",
+                "[degF]",
+                "degF",
+                "temperature",
+                Fraction(5, 9),
+                _FAHRENHEIT,
                 offset=Fraction(45_967, 180),
-                source=Source(
-                    citation=_SP811,
-                    locator="Appendix B.8, t/°C = (t/°F - 32)/1.8, with section 2.3.1 "
-                    "of the SI Brochure",
-                    url=_SP811_URL,
-                ),
+            ),
+            # UCUM's `Cel` may not stand in a product; the difference is in kelvin.
+            _unit("degC/m", "K/m", "K m-1", "temperature gradient", 1, _CELSIUS),
+            _unit("kg/m3", "kg/m3", "kg m-3", "density", 1, _PREFIX),
+            _unit("g/kg", "g/kg", "g kg-1", "salinity", 1, _PREFIX),
+            _unit("dbar", "dbar", "dbar", "pressure", 1, _BAR),
+            _unit("ms", "ms", "ms", "time", Fraction(1, 1000), _PREFIX),
+            _unit("s", "s", "s", "time", 1, _PREFIX),
+            _unit("min", "min", "min", "time", 60, _ACCEPTED),
+            _unit("h", "h", "h", "time", _HOUR, _ACCEPTED),
+            _unit("d", "d", "d", "time", 24 * _HOUR, _ACCEPTED),
+            # A month and a year have no fixed length: neither converts. UDUNITS' `a`
+            # is the are, 100 m2.
+            _unit("mo", "mo", "month", "calendar months", 1, _CALENDAR),
+            _unit("a", "a", "year", "calendar years", 1, _CALENDAR),
+            _unit("B", "By", "byte", "size of data", 1, _UCUM),
+            _unit(
+                "s/m^(1/3)",
+                None,
+                None,
+                "roughness",
+                1,
+                _MANNING,
+                name="s/m^(1/3)",
             ),
         )
     }
 )
-"""The units table: every conversion a formula makes (CMP-4.3), exact."""
+"""The units table: every unit and every conversion a formula makes (CMP-4.3), exact."""
+
+_UNITS_BY_TEXT: Final[Mapping[str, Unit]] = MappingProxyType(
+    {unit.text: unit for unit in UNITS.values()}
+)
 
 
 def _convert_number(number: float, factor: Fraction, offset: Fraction) -> float:
@@ -4467,19 +4599,20 @@ def convert(
 ) -> float | NDArray[np.float64]:
     """Convert a value between units of the units table (CMP-4.3).
 
-    The result is the exact conversion correctly rounded to float64, so a round
-    trip returns the value within one unit in the last place; an affine one
-    (temperature) within one unit in the last place of the value plus one of the
-    converted value.
+    A unit is given by its key or its text (``m3_per_s``, ``m3/s``). The result is
+    the exact conversion correctly rounded to float64, so a round trip returns the
+    value within one unit in the last place; an affine one (temperature) within one
+    unit in the last place of the value plus one of the converted value.
 
     Raises
     ------
     KeyError
-        If a unit is not in :data:`UNITS`.
+        If :data:`UNITS` has neither the key nor the text.
     ValueError
         If the units measure different quantities.
     """
-    source, target = UNITS[from_unit], UNITS[to_unit]
+    source = UNITS.get(from_unit) or _UNITS_BY_TEXT[from_unit]
+    target = UNITS.get(to_unit) or _UNITS_BY_TEXT[to_unit]
     if source.quantity != target.quantity:
         raise ValueError(
             f"{from_unit} measures {source.quantity}, {to_unit} {target.quantity}"

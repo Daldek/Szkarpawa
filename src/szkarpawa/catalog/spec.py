@@ -30,6 +30,8 @@ type                accepted value              normalized value
                     list of numbers             (bounds per item)
 ``string_list``     non-empty list of strings   ``list[str]``
 ``object_list``     non-empty list of objects   ``list[dict]`` (JSON-native)
+``years``           a year, a range or a list   the same years in one form, ``str``
+                    of them (AGI-3.13), ``str`` (:mod:`szkarpawa._years`)
 ``path``            non-blank ``str`` or        ``str`` (resolved later by
                     ``os.PathLike``             :func:`~szkarpawa.run_command`)
 ``object``          JSON object                 ``dict`` (JSON-native deep copy)
@@ -52,9 +54,12 @@ Deprecated names
 A command and an option may keep the names they had before a rename
 (:attr:`Command.deprecated_names`, :attr:`Option.deprecated_names`; Nogat ECO-101): a
 call by an old name runs the command, or takes the option, as the new one, and the
-envelope carries the notice ``deprecated``. The catalog documents, the help, the MCP
-tools and OpenAPI name only the current names, and the tool's ``removed_in`` names the
-version that removes the old ones.
+envelope carries the notice ``deprecated``. Several former options that together make
+one new option (``first_year`` and ``last_year``, now ``years``) are its
+:attr:`Option.merges`. The catalog documents, the lists of the help, the MCP tools and
+OpenAPI name only the current names; the help of a command and of a group say below
+which former names still work, and the tool's ``removed_in`` names the version that
+removes them (AGI-3.20).
 
 Replaced commands
 -----------------
@@ -83,9 +88,10 @@ import numbers
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal, NoReturn, get_args
 
+from szkarpawa._years import YEARS_PATTERN, YearsError, format_years, parse_years
 from szkarpawa.exceptions import COMMAND_ERRORS, InvalidParameterError
 
 OptionType = Literal[
@@ -98,6 +104,7 @@ OptionType = Literal[
     "number_or_list",
     "string_list",
     "object_list",
+    "years",
     "path",
     "object",
 ]
@@ -125,8 +132,11 @@ SCALAR_TYPES: Final[tuple[str, ...]] = (
     "string",
     "boolean",
     "choice",
+    "years",
 )
 """Option types a URL query carries: a command with no other option is a ``GET``."""
+SWITCHES: Final = frozenset({"check", "force", "yes"})
+"""Boolean options that are given or not, so without a ``--no-`` flag (AGI-3.11)."""
 ERROR_CODE_NAMES: Final[tuple[str, ...]] = COMMAND_ERRORS
 """Registry codes a command can declare in :attr:`Command.errors`."""
 
@@ -148,6 +158,7 @@ _EXPECTED: Final[Mapping[str, str]] = {
     "number_or_list": "number or array of numbers",
     "string_list": "array of strings",
     "object_list": "array of objects",
+    "years": "string (years: 2024, 1991-2020, 1991-, or a list of them)",
     "path": "string (path)",
     "object": "object",
 }
@@ -236,7 +247,7 @@ def _fail_type(option: Option, value: object, index: int | None = None) -> NoRet
     _fail(
         option,
         index,
-        "type",
+        "wrong_type",
         f"expected {expected}, got {_text(value)}",
         expected=expected,
         value=_shown(value),
@@ -249,8 +260,9 @@ def _check_bounds(option: Option, number: float, index: int | None) -> None:
         _fail(
             option,
             index,
-            "minimum",
+            "out_of_range",
             f"must be >= {option.minimum:g}, got {number:g}",
+            hint=f"Give a value of at least {option.minimum:g}.",
             minimum=option.minimum,
             value=number,
         )
@@ -258,8 +270,9 @@ def _check_bounds(option: Option, number: float, index: int | None) -> None:
         _fail(
             option,
             index,
-            "maximum",
+            "out_of_range",
             f"must be <= {option.maximum:g}, got {number:g}",
+            hint=f"Give a value of at most {option.maximum:g}.",
             maximum=option.maximum,
             value=number,
         )
@@ -267,8 +280,9 @@ def _check_bounds(option: Option, number: float, index: int | None) -> None:
         _fail(
             option,
             index,
-            "exclusive_minimum",
+            "out_of_range",
             f"must be > {option.exclusive_minimum:g}, got {number:g}",
+            hint=f"Give a value above {option.exclusive_minimum:g}.",
             exclusive_minimum=option.exclusive_minimum,
             value=number,
         )
@@ -276,8 +290,9 @@ def _check_bounds(option: Option, number: float, index: int | None) -> None:
         _fail(
             option,
             index,
-            "exclusive_maximum",
+            "out_of_range",
             f"must be < {option.exclusive_maximum:g}, got {number:g}",
+            hint=f"Give a value below {option.exclusive_maximum:g}.",
             exclusive_maximum=option.exclusive_maximum,
             value=number,
         )
@@ -343,13 +358,29 @@ def _choice(option: Option, value: object, index: int | None = None) -> str:
         _fail(
             option,
             index,
-            "choice",
+            "not_allowed",
             f"{value!r} is not one of: {allowed}",
             hint=f"Allowed values: {allowed}.",
             allowed=list(option.choices),
             value=_shown(value),
         )
     return value
+
+
+def _years(option: Option, value: object, index: int | None = None) -> str:
+    text = _string(option, value, index)
+    try:
+        return format_years(parse_years(text))
+    except YearsError as exc:
+        _fail(
+            option,
+            index,
+            exc.reason,
+            str(exc),
+            hint="Give years as 2024, 1991-2020, 1991- or 2001,2010-2012.",
+            expected=_EXPECTED["years"],
+            value=_shown(value),
+        )
 
 
 def _path(option: Option, value: object, index: int | None = None) -> str:
@@ -364,7 +395,7 @@ def _path(option: Option, value: object, index: int | None = None) -> str:
 
 
 def _native(option: Option, value: object, where: str) -> Any:
-    """Deep copy of a JSON-native value; everything else is a ``type`` error."""
+    """Deep copy of a JSON-native value; everything else is a ``wrong_type`` error."""
     if value is None or isinstance(value, bool | str):
         return value
     if isinstance(value, numbers.Integral):
@@ -389,7 +420,7 @@ def _native(option: Option, value: object, where: str) -> Any:
                 _fail(
                     option,
                     None,
-                    "type",
+                    "wrong_type",
                     f"{where} has a non-string key {_shown(key)!r}",
                     expected="object with string keys",
                     value=_shown(key),
@@ -399,7 +430,7 @@ def _native(option: Option, value: object, where: str) -> Any:
     _fail(
         option,
         None,
-        "type",
+        "wrong_type",
         f"{where} holds a value that is not JSON-native: {type(value).__name__}",
         expected="JSON value",
         got=type(value).__name__,
@@ -455,6 +486,7 @@ _NORMALIZERS: Final[Mapping[str, Callable[..., Any]]] = {
     "number_or_list": _number_or_list,
     "string_list": _string_list,
     "object_list": _object_list,
+    "years": _years,
     "path": _path,
     "object": _object,
 }
@@ -487,6 +519,35 @@ class Effects:
     idempotent: bool
     network: bool
     destructive: bool
+
+
+@dataclass(frozen=True)
+class MergedOptions:
+    """Former options that one option of the command replaces together.
+
+    A call that gives any of them gives the option (Nogat AGI-3.20): each value is
+    checked by its own declaration, ``merge`` makes the option's value of them, and each
+    name gives the notice ``deprecated``.
+
+    Parameters
+    ----------
+    options : tuple of Option
+        The former options as they were declared; none is required.
+    merge : callable
+        Called with the value of each in order, ``None`` for one that is not given;
+        returns the value of the option (:func:`szkarpawa.year_range`).
+
+    Examples
+    --------
+    >>> first = Option("first_year", "integer", "First year.", "Pierwszy rok.")
+    >>> last = Option("last_year", "integer", "Last year.", "Ostatni rok.")
+    >>> from szkarpawa import year_range
+    >>> years = Option("years", "years", "The years.", "Lata.",
+    ...                merges=MergedOptions((first, last), year_range))
+    """
+
+    options: tuple[Option, ...]
+    merge: Callable[..., object]
 
 
 @dataclass(frozen=True)
@@ -533,7 +594,17 @@ class Option:
         taken as giving this option, with the notice ``deprecated``; given beside the
         option it must have the same value (``validation_error``, reason
         ``conflict``). Never listed: the catalog documents, the help, MCP and OpenAPI
-        name only :attr:`name`. A path option has none.
+        name only :attr:`name`.
+    merges : MergedOptions or None, optional
+        Former options that together are now this one.
+    split : bool, optional
+        Whether the command line splits the text of a ``string_list`` at its commas, by
+        default ``True``. ``False`` for texts that may hold a comma, such as the lines
+        of a data provider: each flag gives one text, or a JSON array all of them
+        (AGI-3.12).
+    format : {"date", "date-time"} or None, optional
+        The form of a ``string`` (AGI-2.3): an ISO 8601 date, or a date-time. It is
+        published, and the operation checks the value.
 
     Raises
     ------
@@ -557,6 +628,9 @@ class Option:
     meanings: Mapping[str, str] = field(default_factory=dict)
     meanings_pl: Mapping[str, str] = field(default_factory=dict)
     deprecated_names: tuple[str, ...] = ()
+    merges: MergedOptions | None = None
+    split: bool = True
+    format: Literal["date", "date-time"] | None = None
 
     def __post_init__(self) -> None:
         """Validate the field values."""
@@ -654,8 +728,15 @@ class Option:
             raise bad("deprecated_names must be a tuple of snake_case names")
         if name in old or len(set(old)) != len(old):
             raise bad("deprecated_names must be unique and other than the name")
-        if old and self.type == "path":
-            raise bad("a path option has no deprecated names")
+        if self.merges is not None and not all(
+            isinstance(item, Option) and not item.required and item.type != "path"
+            for item in self.merges.options
+        ):
+            raise bad("merges holds options that are neither required nor paths")
+        if not self.split and self.type != "string_list":
+            raise bad("only a string_list has split=False")
+        if self.format is not None and self.type != "string":
+            raise bad("format is allowed only for type 'string'")
 
     @property
     def flag(self) -> str:
@@ -663,9 +744,34 @@ class Option:
         return "--" + self.name.replace("_", "-")
 
     @property
+    def names(self) -> tuple[str, ...]:
+        """Tuple of str: :attr:`name` and :attr:`deprecated_names`."""
+        return (self.name, *self.deprecated_names)
+
+    @property
+    def former(self) -> tuple[Option, ...]:
+        """Tuple of Option: a declaration of each former option this one replaces.
+
+        This option under each of :attr:`deprecated_names`, then those it
+        :attr:`merges`.
+        """
+        renamed = tuple(
+            replace(
+                self,
+                name=old,
+                required=False,
+                default=None,
+                deprecated_names=(),
+                merges=None,
+            )
+            for old in self.deprecated_names
+        )
+        return renamed if self.merges is None else (*renamed, *self.merges.options)
+
+    @property
     def deprecated_flags(self) -> tuple[str, ...]:
-        """Tuple of str: the command-line flags of :attr:`deprecated_names`."""
-        return tuple("--" + old.replace("_", "-") for old in self.deprecated_names)
+        """Tuple of str: the command-line flags of :attr:`former`."""
+        return tuple(option.flag for option in self.former)
 
     @property
     def short_flag(self) -> str | None:
@@ -713,10 +819,10 @@ class Option:
         ------
         InvalidParameterError
             If the value has the wrong type or violates a bound, the choices or an
-            emptiness rule. ``details`` hold ``option``, ``reason`` (``type``,
-            ``not_finite``, ``minimum``, ``maximum``, ``exclusive_minimum``,
-            ``exclusive_maximum``, ``choice``, ``empty``, ``invalid_path``), the
-            offending ``value`` and, for list items, the ``index``.
+            emptiness rule. ``details`` hold ``option``, ``reason`` (``wrong_type``,
+            ``not_finite``, ``out_of_range`` with the bound, ``not_allowed``,
+            ``empty``, ``invalid_path``), the offending ``value`` and, for list
+            items, the ``index``.
         """
         return _NORMALIZERS[self.type](self, value)
 
@@ -756,6 +862,10 @@ class Option:
             schema = {"type": self.type, **bounds}
         elif self.type == "string":
             schema = {"type": "string", "minLength": 1}
+            if self.format is not None:
+                schema["format"] = self.format
+        elif self.type == "years":
+            schema = {"type": "string", "pattern": YEARS_PATTERN}
         elif self.type == "boolean":
             schema = {"type": "boolean"}
         elif self.type == "choice":
@@ -1062,9 +1172,7 @@ class Command:
         names = [option.name for option in self.options]
         if len(set(names)) != len(names):
             raise bad("option names must be unique")
-        every = names + [
-            old for option in self.options for old in option.deprecated_names
-        ]
+        every = names + [old.name for option in self.options for old in option.former]
         if len(set(every)) != len(every):
             raise bad("the deprecated names of the options must be unique names")
         self._check_deprecated(bad)
@@ -1297,7 +1405,8 @@ class Command:
         """Return the options under their current names and the former names used.
 
         A value given under a former name of an option (:attr:`Option.deprecated_names`,
-        Nogat ECO-101) is the option's value; given under both names, the two values
+        Nogat ECO-101) is the option's value, and the former options it
+        :attr:`~Option.merges` make its value; given beside the option, the two values
         must be equal. Other keys are kept as given.
 
         Parameters
@@ -1333,30 +1442,45 @@ class Command:
         """
         renamed = dict(options)
         former: list[tuple[str, str]] = []
+
+        def take(option: Option, old: str, value: object) -> None:
+            current = renamed.get(option.name)
+            if current is not None and option.normalize(current) != option.normalize(
+                value
+            ):
+                raise InvalidParameterError(
+                    f"Options {old!r} and {option.name!r} of command "
+                    f"{self.name!r} give different values; {old!r} is the "
+                    f"deprecated name of {option.name!r}",
+                    details={
+                        "option": old,
+                        "reason": "conflict",
+                        "replacement": option.name,
+                    },
+                    hint=f"Give only {option.name!r}.",
+                )
+            renamed[option.name] = value
+
         for option in self.options:
             for old in option.deprecated_names:
-                if old not in renamed:
-                    continue
-                value = renamed.pop(old)
-                if value is None:
-                    continue
-                current = renamed.get(option.name)
-                if current is not None and option.normalize(
-                    current
-                ) != option.normalize(value):
-                    raise InvalidParameterError(
-                        f"Options {old!r} and {option.name!r} of command "
-                        f"{self.name!r} give different values; {old!r} is the "
-                        f"deprecated name of {option.name!r}",
-                        details={
-                            "option": old,
-                            "reason": "conflict",
-                            "replacement": option.name,
-                        },
-                        hint=f"Give only {option.name!r}.",
-                    )
-                renamed[option.name] = value
-                former.append((old, option.name))
+                value = renamed.pop(old, None)
+                if value is not None:
+                    take(option, old, value)
+                    former.append((old, option.name))
+            if option.merges is None:
+                continue
+            parts = option.merges.options
+            given = {part.name: renamed.pop(part.name, None) for part in parts}
+            used = [name for name, value in given.items() if value is not None]
+            if used:
+                values = [
+                    None
+                    if (value := given[part.name]) is None
+                    else part.normalize(value)
+                    for part in parts
+                ]
+                take(option, used[0], option.merges.merge(*values))
+                former.extend((name, option.name) for name in used)
         return renamed, tuple(former)
 
     def summarize(self, lang: Lang = "en") -> str:

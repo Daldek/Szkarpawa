@@ -89,14 +89,18 @@ class TestToolSnapshot:
             interface.write(tmp_path, TOOL)
 
     def test_the_command_line_has_every_command_mcp_and_server(self, written):
-        commands = {
-            c["name"]: {o["name"] for o in c["options"]}
-            for c in _read(written, "cli.json")["programs"][0]["commands"]
-        }
+        read = _read(written, "cli.json")["programs"][0]["commands"]
+        commands = {c["name"]: {o["name"] for o in c["options"]} for c in read}
+        replaced = {c["name"]: c["replaced_by"] for c in read if c.get("deprecated")}
 
-        assert {c.name for c in TOOL.commands()} | {"toy", "mcp", "server"} == set(
-            commands
+        assert {c.name for c in TOOL.listed_commands()} | {"toy", "mcp", "server"} == (
+            set(commands) - set(replaced)
         )
+        assert replaced == {
+            "calc plus": "calc add",
+            "calc sum": "abacus calc add",
+            "legacy mean": "abacus series mean",
+        }
         assert {"--host", "--port", "--json"} <= commands["server"]
         assert {"--numerator", "--denominator", "--json"} <= commands["calc divide"]
 

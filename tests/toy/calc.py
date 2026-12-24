@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from szkarpawa import Command, Option, RangeCheck
+from szkarpawa import Command, MergedOptions, Option, RangeCheck, year_range
+
+FIRST_YEAR = Option(
+    "first_year", "integer", "The first year.", "Pierwszy rok.", minimum=1
+)
+LAST_YEAR = Option("last_year", "integer", "The last year.", "Ostatni rok.", minimum=1)
 
 COMMANDS: tuple[Command, ...] = (
     Command(
@@ -199,5 +204,27 @@ COMMANDS: tuple[Command, ...] = (
         result_schema="toy-calc-sum/1",
         errors=("validation_error",),
         replaced_by="abacus calc add",
+    ),
+    Command(
+        name="calc period",
+        operation_id="toy_calc_period",
+        summary="Return the bounds of a period of years.",
+        summary_pl="Podaj granice okresu lat.",
+        description="Returns the first and the last year of `years`, one period.",
+        description_pl="Podaje pierwszy i ostatni rok z `years`, jednego okresu.",
+        function="tests.toy.operations.calc_period",
+        options=(
+            Option(
+                "years",
+                "years",
+                "The years; without it every year.",
+                "Lata; bez nich każdy rok.",
+                merges=MergedOptions((FIRST_YEAR, LAST_YEAR), year_range),
+            ),
+        ),
+        examples=({"years": "1991-2020"},),
+        example_results=({"first_year": 1991, "last_year": 2020},),
+        result_schema="toy-calc-period/1",
+        errors=("validation_error",),
     ),
 )

@@ -158,7 +158,11 @@ def _resolved_dirs(
         if not path.exists():
             raise NotFoundError(
                 f"The allowed directory {str(path)!r} does not exist",
-                details={"option": "allow_dir", "path": str(path)},
+                details={
+                    "option": "allow_dir",
+                    "reason": "path_missing",
+                    "path": str(path),
+                },
                 hint="Give an existing directory.",
             )
         if not path.is_dir():
@@ -524,5 +528,6 @@ def main(tool: Tool, argv: Sequence[str] | None = None) -> int:
         return EXIT_INTERRUPTED
     except SzkarpawaError as exc:
         document = error_document(exc, tool=tool.name)
-        print(json.dumps(document, ensure_ascii=False), file=sys.stderr)
+        text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+        print(text, file=sys.stderr)
         return int(document["exit_code"])

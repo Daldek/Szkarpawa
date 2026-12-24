@@ -14,8 +14,10 @@ every tool on it (ECO-106):
   command (a replaced one too: it still runs), ``<tool> mcp`` and ``<tool> server``,
   read from their parsers (its values are checked after parsing, so every value
   option is a ``string``; ``catalog.json`` has their types), each option with the
-  unit its catalog declares; beside it ``<tool>-mcp`` where the package installs that
-  console script (any other script of the package is an error: it has no parser here);
+  unit its catalog declares, and each name kept after a renaming ``deprecated`` with
+  the name that replaces it (AGI-3.20); beside it ``<tool>-mcp`` where the package
+  installs that console script (any other script of the package is an error: it has no
+  parser here);
 * ``mcp.json``: the tool list an in-memory MCP client sees of ``<tool> mcp`` with its
   defaults (needs the ``mcp`` extra);
 * ``openapi.json`` and ``routes.json``: the OpenAPI document and every route of the
@@ -94,6 +96,7 @@ PUBLIC_MODULES: Final = (
     "szkarpawa.cli",
     "szkarpawa.guide",
     "szkarpawa.mcp",
+    "szkarpawa.nogat_cli",
     "szkarpawa.nogat_formulas",
     "szkarpawa.nogat_logging",
     "szkarpawa.schemas",
@@ -188,16 +191,28 @@ def _cli(tool: Tool) -> dict[str, Any]:
     for command in tool.commands():
         # The parser takes strings; the unit of each option is the catalog's.
         units = {
-            flag: option.unit
+            declared.flag: declared.unit
             for option in command.options
-            if option.unit
-            for flag in (option.flag, *option.deprecated_flags)
+            for declared in (option, *option.former)
+            if declared.unit
         }
         read = options(build_command_parser(command, "en"))
         for entry in read:
             if entry["name"] in units:
                 entry["unit"] = units[entry["name"]]
-        commands.append({"name": command.name, "options": read})
+        entry = {"name": command.name, "options": read}
+        if command.replaced_by is not None:
+            entry |= {"deprecated": True, "replaced_by": command.replaced_by}
+        commands.append(entry)
+        commands.extend(
+            {
+                "name": old,
+                "options": [],
+                "deprecated": True,
+                "replaced_by": command.name,
+            }
+            for old in command.deprecated_names
+        )
     programs: list[dict[str, Any]] = [
         {
             "name": tool.name,

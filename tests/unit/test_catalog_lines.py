@@ -15,7 +15,7 @@ import pytest
 from szkarpawa import Command, Option
 from szkarpawa.catalog.lines import format_command, option_arguments, parse_command
 from szkarpawa.cli.parser import UsageError, parse_command_line
-from szkarpawa.exceptions import InvalidParameterError, NotFoundError
+from szkarpawa.exceptions import InvalidParameterError
 from tests.toy import TOOL
 
 
@@ -250,12 +250,12 @@ class TestFormatCommand:
     @pytest.mark.parametrize(
         ("command", "options", "option", "reason"),
         [
-            ("calc add", {"a": "8.2"}, "a", "type"),
-            ("calc add", {"a": True}, "a", "type"),
+            ("calc add", {"a": "8.2"}, "a", "wrong_type"),
+            ("calc add", {"a": True}, "a", "wrong_type"),
             ("calc add", {"a": float("nan")}, "a", "not_finite"),
-            ("calc mean", {"mode": 3}, "mode", "type"),
-            ("calc scale", {"record": [1]}, "record", "type"),
-            ("commands batch", {"calls": {"command": "x"}}, "calls", "type"),
+            ("calc mean", {"mode": 3}, "mode", "wrong_type"),
+            ("calc scale", {"record": [1]}, "record", "wrong_type"),
+            ("commands batch", {"calls": {"command": "x"}}, "calls", "wrong_type"),
             ("files write", {"text": " "}, "text", "empty"),
         ],
     )
@@ -275,9 +275,9 @@ class TestFormatCommand:
         ("run", "option", "reason"),
         [
             ({"check": True}, "check", "unknown_option"),
-            ({"lang": "de"}, "lang", "choice"),
-            ({"json": "yes"}, "json", "type"),
-            ({"quiet": 1}, "quiet", "type"),
+            ({"lang": "de"}, "lang", "not_allowed"),
+            ({"json": "yes"}, "json", "wrong_type"),
+            ({"quiet": 1}, "quiet", "wrong_type"),
         ],
     )
     def test_wrong_run_flags_are_refused(self, run, option, reason):
@@ -294,8 +294,8 @@ class TestFormatCommand:
         assert options.value.details["option"] == "options"
         assert run.value.details["option"] == "run"
 
-    def test_an_unknown_command_is_not_found_with_suggestions(self):
-        with pytest.raises(NotFoundError) as caught:
+    def test_an_unknown_command_is_refused_with_suggestions(self):
+        with pytest.raises(InvalidParameterError) as caught:
             format_command(TOOL, "calc ad", {})
         assert "calc add" in caught.value.details["suggestions"]
 
@@ -320,9 +320,13 @@ class TestParseCommand:
         assert parse_command(TOOL, "toy config show") == expected
         assert parse_command(TOOL, "config show") == expected
 
-    def test_a_later_value_wins_and_a_value_may_follow_an_equals_sign(self):
-        parsed = parse_command(TOOL, "toy calc add --a=8.2 --a 9 --b=0.01")
-        assert parsed.options == {"a": 9.0, "b": 0.01}
+    def test_a_value_may_follow_an_equals_sign(self):
+        parsed = parse_command(TOOL, "toy calc add --a=8.2 --b=0.01")
+        assert parsed.options == {"a": 8.2, "b": 0.01}
+
+    def test_former_options_read_back_into_the_one_that_replaces_them(self):
+        parsed = parse_command(TOOL, "toy calc period --first-year 1991")
+        assert format_command(TOOL, *parsed) == "toy calc period --years 1991-"
 
     def test_any_line_reads_back_into_its_canonical_form(self):
         line = "toy --json calc add --b=0.023 --a 8.20 -q"
@@ -356,8 +360,8 @@ class TestParseCommand:
         assert "calc add" in caught.value.details["allowed"]
 
     @pytest.mark.parametrize("line", ["toy cal add", "toy calc ad"])
-    def test_an_unknown_group_or_command_is_not_found(self, line):
-        with pytest.raises(NotFoundError):
+    def test_an_unknown_group_or_command_is_refused(self, line):
+        with pytest.raises(InvalidParameterError):
             parse_command(TOOL, line)
 
     @pytest.mark.parametrize(
@@ -383,17 +387,17 @@ class TestParseCommand:
         with pytest.raises(InvalidParameterError) as caught:
             parse_command(TOOL, "toy calc add --a eight")
         assert not isinstance(caught.value, UsageError)
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
     def test_an_unknown_language_is_refused(self):
         with pytest.raises(InvalidParameterError) as caught:
             parse_command(TOOL, "toy config show --lang de")
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
 
     def test_a_line_must_be_text_or_words(self):
         with pytest.raises(InvalidParameterError) as caught:
             parse_command(TOOL, 5)  # type: ignore[arg-type]
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
 
 @pytest.mark.parametrize(("command", "number"), _examples())
