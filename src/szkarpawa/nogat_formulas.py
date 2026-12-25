@@ -4506,6 +4506,8 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
             _unit("ft", "[ft_i]", "ft", "length", _FOOT, _FACTORS),
             _unit("mi", "[mi_i]", "mi", "length", 5280 * _FOOT, _FACTORS),
             _unit("m3", "m3", "m3", "volume", 1, _PREFIX),
+            _unit("dam3", "dam3", "dam3", "volume", 10**3, _PREFIX),
+            _unit("hm3", "hm3", "hm3", "volume", 10**6, _PREFIX),
             _unit("m3/s", "m3/s", "m3 s-1", "discharge", 1, _PREFIX),
             _unit("l/s", "l/s", "l s-1", "discharge", Fraction(1, 1000), _ACCEPTED),
             _unit("ft3/s", "[ft_i]3/s", "ft3 s-1", "discharge", _FOOT**3, _FACTORS),
