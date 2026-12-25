@@ -354,6 +354,16 @@ class TestParseCommand:
         assert caught.value.details["option"] == flag
         assert caught.value.details["reason"] == "usage"
 
+    @pytest.mark.parametrize("flags", ["-qh", "-hq", "-h5", "-qV", "-V5"])
+    def test_a_description_joined_to_a_flag_neither_prints_nor_exits(
+        self, flags, capsys
+    ):
+        """argparse printed the help and ended the program that read the line."""
+        with pytest.raises(UsageError) as caught:
+            parse_command(TOOL, f"toy calc add --a 2 {flags}")
+        assert caught.value.details["reason"] == "usage"
+        assert capsys.readouterr() == ("", "")
+
     def test_a_group_alone_is_refused_with_its_commands(self):
         with pytest.raises(UsageError) as caught:
             parse_command(TOOL, "toy calc")

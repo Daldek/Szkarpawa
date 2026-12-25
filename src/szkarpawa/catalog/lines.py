@@ -422,20 +422,15 @@ def parse_command(tool: Tool, line: str | Sequence[str]) -> ParsedCommand:
     ParsedCommand(command='tc kirpich', options={'length_km': 8.2}, run={'json': True})
     """  # noqa: E501
     from szkarpawa.cli.args import peek, resolve_lang, split_arguments
-    from szkarpawa.cli.parser import UsageError, parse_command_line
+    from szkarpawa.cli.parser import not_a_call, parse_command_line
 
     words = _words(tool, line)
     describing = next((word for word in words if word in _DESCRIBING), None)
     if describing is not None:
-        raise UsageError(
-            f"The line asks for {describing}, which describes a command instead of "
-            "calling it",
-            details={"option": describing},
-            hint="Leave out --help, --version and --schema.",
-        )
+        raise not_a_call(describing)
     invocation = split_arguments(words)
     command = _command(tool, invocation.words)
-    parsed = parse_command_line(command, invocation.rest, "en")
+    parsed = parse_command_line(command, invocation.rest, "en", reads_call=True)
     run: dict[str, Any] = {}
     flags = invocation.flags
     if flags.json or parsed.json:
