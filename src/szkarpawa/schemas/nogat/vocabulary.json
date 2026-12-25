@@ -580,7 +580,7 @@
     },
     {
       "name": "interval",
-      "meaning": "the day of a daily value: `zone`, `start`, `length`, `label`, or `known: false`",
+      "meaning": "the day of a daily value: `zone`, `start`, `length`, `label`, or `known: false`, with `periods` where it changed",
       "old": [],
       "rule": "DAT-3.3"
     },
