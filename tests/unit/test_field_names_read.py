@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 from szkarpawa import (
     AssumedUtc,
     Command,
+    InputDataError,
     UnknownField,
     notify,
     read_field,
@@ -35,12 +36,54 @@ class TestReadField:
     def test_the_present_and_every_old_name_are_read(self, document, name, value):
         assert read_field(document, name) == value
 
-    def test_the_present_name_wins_where_both_stand(self):
-        """Also when it says the value is missing: the writer knows it."""
-        assert read_field({"station": "a", "station_code": "b"}, "station_code") == "b"
-        assert (
-            read_field({"station": "a", "station_code": None}, "station_code") is None
-        )
+    @pytest.mark.parametrize(
+        ("document", "name", "value"),
+        [
+            ({"station": "a", "station_code": "a"}, "station_code", "a"),
+            ({"station": "a", "station_code": None}, "station_code", "a"),
+            ({"station": None, "station_code": None}, "station_code", None),
+            (
+                {"datum": "Kronsztad86", "vertical_crs": "EPSG:9650"},
+                "vertical_crs",
+                "EPSG:9650",
+            ),
+            (
+                {"vertical_epoch": 2000.0, "datum_epoch": "2000.0"},
+                "vertical_epoch",
+                2000.0,
+            ),
+            (
+                {"computed_with": {"tool": "x"}, "hydrolog_version": "0.22.0"},
+                "computed_with",
+                {"tool": "x"},
+            ),
+        ],
+    )
+    def test_the_present_name_counts_and_a_null_hides_nothing(
+        self, document, name, value
+    ):
+        assert read_field(document, name, "absent") == value
+
+    @pytest.mark.parametrize(
+        ("document", "name", "former"),
+        [
+            ({"station": "0201", "station_code": "201"}, "station_code", "station"),
+            (
+                {"datum": "PL-KRON86-NH", "vertical_crs": "EPSG:9651"},
+                "vertical_crs",
+                "datum",
+            ),
+        ],
+    )
+    def test_two_names_with_different_values_are_refused(self, document, name, former):
+        with pytest.raises(InputDataError) as caught:
+            read_field(document, name)
+
+        assert caught.value.details == {
+            "reason": "names_disagree",
+            "field": name,
+            "former": former,
+        }
 
     def test_an_absent_field_gives_the_default(self):
         assert read_field({}, "station_code") is None
