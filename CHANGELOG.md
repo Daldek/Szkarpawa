@@ -78,6 +78,16 @@ All notable changes to Szkarpawa. The format follows
   repeated flag and a repeated name of a query were refused already.
 - **Years of fewer than four digits are refused** (`out_of_range`): `91-` was the whole
   record and `91-2020` all of it up to 2020.
+- The command that installs a missing extra (`mcp`, `server`) is right in a development version too: it
+  names the commit that is installed, or `uv sync --all-extras` in a checkout; it named the
+  tag of a release that did not exist.
+
+### Changed
+
+- The code between two releases carries the development version `0.8.0.dev0` (Nogat REL-1.1); it
+  called itself 0.7.0, a release it is not. The install commands of the documents name the
+  last release until the next one, and the contract suite accepts that: its tag from the CHANGELOG, or a
+  commit.
 
 ## [0.7.0] - 2026-12-24
 

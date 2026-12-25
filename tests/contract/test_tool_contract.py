@@ -450,15 +450,36 @@ class TestInstallFaults:
         assert "README.md: installs Toy at v1.2.3, not at v1.3.0" in found
         assert "docs/USAGE.md: installs Toy at v1.2.3" in found
 
-    def test_a_development_version_is_installed_from_a_commit(self, tmp_path):
+    @pytest.mark.parametrize("changelog", ["CHANGELOG.md", "docs/CHANGELOG.md"])
+    def test_a_development_version_names_the_last_release_or_a_commit(
+        self, tmp_path, changelog
+    ):
         root = _repository(tmp_path)
+        headings = ("[Unreleased]", "[1.2.4] - Unreleased", "[1.2.3] - 2026-01-02")
+        released = "\n\n".join(f"## {heading}\n" for heading in headings)
+        (root / changelog).write_text(released, encoding="utf-8")
         readme = TOY_INSTALL.replace("v1.2.3", COMMIT)
         (root / "README.md").write_text(readme, encoding="utf-8")
+        tool = dataclasses.replace(TOOL, version="1.3.0.dev0")
 
+        class Development(ToolContract):
+            pass
+
+        Development.tool, Development.root = tool, root
+        Development().test_install_commands_are_exact(None)  # type: ignore[arg-type]
+
+        old = TOY_INSTALL.replace("v1.2.3", "v1.2.2")
+        (root / "README.md").write_text(old, encoding="utf-8")
         found = self._problems(root, version="1.3.0.dev0")
+        assert "README.md: installs Toy at v1.2.2, not at v1.2.3 or a commit" in found
+        assert "docs/USAGE.md: " not in found
 
-        assert "docs/USAGE.md: installs Toy at v1.2.3, not at a commit" in found
-        assert "README.md: " not in found
+    def test_a_development_version_before_the_first_release_names_a_commit(
+        self, tmp_path
+    ):
+        found = self._problems(_repository(tmp_path), version="0.1.0.dev0")
+
+        assert "README.md: installs Toy at v1.2.3, not at a commit" in found
 
     def test_a_document_without_a_command_is_named(self, tmp_path):
         root = _repository(tmp_path)
