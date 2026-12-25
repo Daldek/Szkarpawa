@@ -1,8 +1,26 @@
-"""Options shared by the commands that write a file (AGI-1.3, DEV-19.9, DEV-19.10)."""
+"""The options that commands share and their labels (AGI-1.3, AGI-2.3, DEV-19.9)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Final
+
 from szkarpawa.catalog.spec import Option
+
+OPTION_LABELS: Final[Mapping[str, tuple[str, str]]] = {
+    "calls": ("Calls", "Wywołania"),
+    "check": ("Plan only", "Tylko plan"),
+    "command": ("Command", "Polecenie"),
+    "commands batch input_file": ("File of the calls", "Plik z wywołaniami"),
+    "commands guide format": ("Kind of guide", "Rodzaj przewodnika"),
+    "cursor": ("Next page", "Następna strona"),
+    "force": ("Replace existing files", "Zastąp istniejące pliki"),
+    "inject": ("Put into AGENTS.md", "Wstaw do AGENTS.md"),
+    "limit": ("Page size", "Liczba pozycji na stronie"),
+    "output": ("Output file", "Plik wynikowy"),
+}
+"""The labels of the options the framework declares or shares, English and Polish, as
+:attr:`szkarpawa.Tool.option_labels` gives a tool's own."""
 
 FORCE = Option(
     name="force",

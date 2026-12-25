@@ -164,6 +164,14 @@ class Tool:
     notices : NoticeRegistry, optional
         Every notice code the tool emits; :data:`~szkarpawa.FRAMEWORK_NOTICES`
         extended with the tool's own.
+    option_labels : Mapping of str to tuple of str, optional
+        The names of the options for a person, English and Polish, a few words each:
+        ``label`` and ``i18n.pl.label`` of the catalog (AGI-2.3), which a form shows in
+        place of the option's name. The key is an option's name
+        (``"length_km": ("Length", "Długość")``), or a command and an option whose
+        name means something else there (``"stats baseflow alpha"``). The framework
+        labels the options of its own commands; an option without a label has none in
+        the catalog.
     ranges : tuple of TypicalRange, optional
         The tool's table of typical ranges, which :class:`~szkarpawa.RangeCheck`
         declarations name.
@@ -225,8 +233,8 @@ class Tool:
     ------
     ValueError
         If ``name`` is not a tool's name, ``ref`` is not ``"<module>:<attribute>"``, an
-        entry of ``credentials`` names a file's variable or ``port`` is no whole number
-        from 1 to 65535.
+        entry of ``credentials`` names a file's variable, ``port`` is no whole number
+        from 1 to 65535 or a label of ``option_labels`` is no pair of texts.
 
     Examples
     --------
@@ -248,6 +256,7 @@ class Tool:
     summary_pl: str
     groups: tuple[str, ...]
     notices: NoticeRegistry = field(default_factory=lambda: FRAMEWORK_NOTICES)
+    option_labels: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     ranges: tuple[TypicalRange, ...] = ()
     formula_modules: tuple[str, ...] = ()
     attribution: AttributionFactory = Attribution.from_lines
@@ -280,6 +289,13 @@ class Tool:
                 raise ValueError(
                     f"Tool credentials name the credential, not the variable of its "
                     f"file: {credential.removesuffix('_FILE')!r}, not {credential!r}"
+                )
+        for key, label in self.option_labels.items():
+            if len(label) != 2 or not all(
+                isinstance(text, str) and text.strip() for text in label
+            ):
+                raise ValueError(
+                    f"The label of {key!r} must be two texts, English and Polish"
                 )
         if self.port is not None and (
             type(self.port) is not int or not 1 <= self.port <= 65_535
@@ -345,7 +361,8 @@ class Tool:
         ValueError
             If a group is malformed (``collect_commands``), a command's prefix is not
             the tool's name, a typical range a command checks is not in
-            :attr:`ranges`, or a command of :data:`REQUIRED_COMMANDS` is missing.
+            :attr:`ranges`, a key of :attr:`option_labels` is no option of the
+            catalog, or a command of :data:`REQUIRED_COMMANDS` is missing.
         """
         cached = self._cache.get("commands")
         if cached is None:
@@ -373,6 +390,30 @@ class Tool:
             self._cache["listed"] = cached
         return cached
 
+    def option_label(self, command: str, option: str) -> tuple[str, str] | None:
+        """Return the label of an option, English and Polish (AGI-2.3).
+
+        Parameters
+        ----------
+        command : str
+            The command's name.
+        option : str
+            The option's name.
+
+        Returns
+        -------
+        tuple of str or None
+            Of :attr:`option_labels`, or of the framework for an option it shares; the
+            label for the command first. ``None`` for an option without one.
+        """
+        from szkarpawa.catalog.options import OPTION_LABELS
+
+        for key in (f"{command} {option}", option):
+            for labels in (self.option_labels, OPTION_LABELS):
+                if key in labels:
+                    return labels[key]
+        return None
+
     def _collect(self) -> tuple[Command, ...]:
         from szkarpawa.catalog.groups import collect_commands
 
@@ -389,6 +430,15 @@ class Tool:
                         f"Command {command.name!r}: no typical range "
                         f"{check.method}.{check.parameter} in the tool's table"
                     )
+        known = {
+            key
+            for command in commands
+            for option in command.options
+            for key in (option.name, f"{command.name} {option.name}")
+        }
+        strange = sorted(set(self.option_labels) - known)
+        if strange:
+            raise ValueError(f"Tool {self.name!r}: labels of no option: {strange}")
         names = {command.name for command in commands}
         missing = [name for name in REQUIRED_COMMANDS if name not in names]
         if missing:
