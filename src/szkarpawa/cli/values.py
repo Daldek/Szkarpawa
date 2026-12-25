@@ -38,6 +38,7 @@ import re
 from collections.abc import Sequence
 from typing import Any, Final
 
+from szkarpawa._inputs import parse_json
 from szkarpawa.catalog.spec import Option
 from szkarpawa.exceptions import InvalidParameterError
 
@@ -130,15 +131,17 @@ def _integer(option: Option, text: str) -> int | float:
 
 
 def _json(option: Option, text: str) -> Any:
-    """Parse JSON text; a syntax error is a ``validation_error`` of the option."""
+    """Parse JSON text; what is no JSON is a ``validation_error`` of the option."""
     try:
-        return json.loads(text)
-    except json.JSONDecodeError as exc:
+        return parse_json(text)
+    except ValueError as exc:
+        problem = (
+            f"{exc.msg}, column {exc.colno}"
+            if isinstance(exc, json.JSONDecodeError)
+            else str(exc)
+        )
         raise _fail(
-            option,
-            _EXPECTED[option.type],
-            text,
-            problem=f"invalid JSON: {exc.msg}, column {exc.colno}",
+            option, _EXPECTED[option.type], text, problem=f"invalid JSON: {problem}"
         ) from exc
 
 

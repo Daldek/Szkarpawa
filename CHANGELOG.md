@@ -60,6 +60,15 @@ All notable changes to Szkarpawa. The format follows
   tool without a call that writes, reads a file or takes a box says why in `waits`.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
+### Fixed
+
+- **A name given twice in a JSON object is refused** (`invalid_json`, of an option
+  `wrong_type`): in the options of a command, the body of a request, a line of
+  `commands batch` and the files of `read_json`. The last value won in silence, while a
+  repeated flag and a repeated name of a query were refused already.
+- **Years of fewer than four digits are refused** (`out_of_range`): `91-` was the whole
+  record and `91-2020` all of it up to 2020.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

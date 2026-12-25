@@ -83,8 +83,8 @@ def _range(item: str) -> YearRange:
         int(first) if first else None,
         (int(last) if last else None) if dash else int(first),
     )
-    if 0 in (found.first, found.last):
-        raise YearsError(f"{item!r}: there is no year 0", "out_of_range")
+    if any(year is not None and year < 1000 for year in (found.first, found.last)):
+        raise YearsError(f"{item!r}: give a year with four digits", "out_of_range")
     if found.first is not None and found.last is not None and found.first > found.last:
         raise YearsError(f"{item!r} ends before it starts", "out_of_range")
     return found
