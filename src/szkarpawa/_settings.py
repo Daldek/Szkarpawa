@@ -61,6 +61,7 @@ __all__ = [
     "load_file",
     "operator_table",
     "resolve_setting",
+    "settings_file_problem",
     "server_credentials",
     "server_port",
     "tuga_errors",
@@ -172,13 +173,43 @@ def load_file(path: Path) -> dict[str, Any]:
     -------
     dict
         The parsed TOML, or ``{}`` when the file is missing, unreadable, not UTF-8 or
-        not valid TOML (a broken settings file must not stop a calculation).
+        not valid TOML (a broken settings file must not stop a calculation). A command
+        that reads a broken file while it runs has the notice
+        ``settings_file_ignored``.
     """
+    data, problem = _parsed(path)
+    if problem is not None:
+        from szkarpawa._warnings import SettingsFileIgnored, is_noting, notify
+
+        if is_noting():
+            notify(SettingsFileIgnored(problem=problem))
+    return data
+
+
+def settings_file_problem(environ: Mapping[str, str] | None = None) -> str | None:
+    """Return why ``nogat.toml`` is ignored, ``None`` when it is read or missing.
+
+    Parameters
+    ----------
+    environ : Mapping, optional
+        Environment to read; defaults to ``os.environ``.
+    """
+    return _parsed(config_path(os.environ if environ is None else environ))[1]
+
+
+def _parsed(path: Path) -> tuple[dict[str, Any], str | None]:
+    """Return the settings of a file and why there are none (``None``: no file)."""
     try:
         with path.open("rb") as stream:
-            return tomllib.load(stream)
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return {}
+            return tomllib.load(stream), None
+    except FileNotFoundError:
+        return {}, None
+    except UnicodeDecodeError:
+        return {}, "it is not UTF-8"
+    except tomllib.TOMLDecodeError as exc:
+        return {}, f"it is not valid TOML: {exc}"
+    except OSError as exc:
+        return {}, f"it cannot be read: {exc.strerror}"
 
 
 def default_data_dir() -> str:

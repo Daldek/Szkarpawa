@@ -228,9 +228,13 @@ class TestConfigShow:
         path = tmp_path / "nogat.toml"
         path.write_text("not = [toml", encoding="utf-8")
         monkeypatch.setenv("NOGAT_CONFIG", str(path))
-        result = _show()
+        document = TOOL.run_command("config show", {}).to_dict()
+        result = document["result"]
         assert result["config_file"]["exists"] is True
         assert {s["source"] for s in result["settings"]} == {"default"}
+        (told,) = document["notices"]
+        assert told["code"] == "settings_file_ignored"
+        assert str(path) not in told["message"]
 
     def test_a_command_line_option_is_not_part_of_the_report(self):
         """``--lang`` applies to a call only; the command takes no such option."""

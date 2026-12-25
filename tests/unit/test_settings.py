@@ -26,6 +26,7 @@ from szkarpawa._settings import (
     operator_table,
     resolve_setting,
     server_credentials,
+    settings_file_problem,
 )
 
 
@@ -254,6 +255,22 @@ class TestFile:
         assert load_file(path) == {}
         monkeypatch.setenv("NOGAT_CONFIG", str(path))
         assert resolve_setting("lang", tool="toy").source == "default"
+
+    @pytest.mark.parametrize(
+        ("content", "problem"),
+        [
+            (b"[toy\nlang = ", "it is not valid TOML: "),
+            (b'[toy]\nlang = "\xff\xfe"\n', "it is not UTF-8"),
+            (b"[toy]\n", None),
+            (None, None),
+        ],
+    )
+    def test_why_the_file_is_ignored(self, tmp_path, content, problem):
+        path = tmp_path / "nogat.toml"
+        if content is not None:
+            path.write_bytes(content)
+        found = settings_file_problem({"NOGAT_CONFIG": str(path)})
+        assert found == problem if problem is None else found.startswith(problem)
 
     def test_a_directory_instead_of_a_file_is_ignored(self, tmp_path):
         assert load_file(tmp_path) == {}

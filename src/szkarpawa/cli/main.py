@@ -39,8 +39,9 @@ On an error stdout stays empty and the **last line of stderr** is the compact
 ``<tool>-error/1`` document, in English, with and without ``--json`` (AGI-3.3).
 Without ``--json`` a readable explanation in the language of ``--lang`` comes before
 it, and in both modes first a line for each former name the call used (the notice
-``deprecated``, AGI-3.20), which the envelope carries on success. Ctrl-C prints only a
-short text (an outcome, not an error).
+``deprecated``, AGI-3.20) and for a ``nogat.toml`` that cannot be read
+(``settings_file_ignored``), which the envelope carries on success. Ctrl-C prints only
+a short text (an outcome, not an error).
 
 Logs
 ----
@@ -68,7 +69,7 @@ from typing import TYPE_CHECKING, Any, Final, NoReturn, TextIO
 
 from szkarpawa._errors import OUTCOMES
 from szkarpawa._progress import reporting as progress_to
-from szkarpawa._settings import resolve_setting
+from szkarpawa._settings import resolve_setting, settings_file_problem
 from szkarpawa.catalog.dispatch import replaced_notice, run_command
 from szkarpawa.catalog.document import catalog_document
 from szkarpawa.catalog.spec import Command, Lang
@@ -136,7 +137,7 @@ class _Reporting:
     json: bool
     lang: Lang
     command: str | None = None
-    deprecated: list[Notice] = field(default_factory=list)
+    told: list[Notice] = field(default_factory=list)
     log_handler: logging.Handler | None = None
     log_levels: dict[str, int] = field(default_factory=dict)
 
@@ -349,6 +350,14 @@ def _find_command(
     )
 
 
+def _settings_notices(tool: Tool) -> list[Notice]:
+    """Return the notice of a ``nogat.toml`` that cannot be read, if it is one."""
+    problem = settings_file_problem()
+    if problem is None:
+        return []
+    return [tool.notice("settings_file_ignored", problem=problem)]
+
+
 def _deprecations(
     tool: Tool, command: Command, former: str | None, words: Sequence[str]
 ) -> list[Notice]:
@@ -390,7 +399,11 @@ def _run_command(
     lang = reporting.lang
     if flags.help:
         return _print_help(build_command_parser(command, lang, tool.removed_in))
-    reporting.deprecated = _deprecations(tool, command, former, invocation.rest)
+    settings = _settings_notices(tool)
+    reporting.told = [
+        *settings,
+        *_deprecations(tool, command, former, invocation.rest),
+    ]
     line = parse_command_line(command, invocation.rest, lang, tool.removed_in)
     if line.version:
         return _print_version(tool)
@@ -413,6 +426,9 @@ def _run_command(
         with_flag(exc, line.flags)
         raise
     LOG.debug("Finished %s", command.name)
+    # a run that reads a setting says it itself
+    known = {notice["code"] for notice in data["notices"]}
+    data["notices"][:0] = [n.to_dict() for n in settings if n.code not in known]
     _harden_stdout()
     if reporting.json:
         _write(sys.stdout, _json_text(data, sys.stdout) + "\n")
@@ -495,7 +511,7 @@ def _run_server(tool: Tool, invocation: Invocation, reporting: _Reporting) -> in
     host = str(values["host"])
     given = values["port"]
     port = server_port(tool) if given is None else tcp_port(given, parser.prog)
-    warnings: list[tuple[str, str]] = []
+    warnings = [(notice.code, notice.message) for notice in _settings_notices(tool)]
     front = server_credentials(tool.name)[0]
     if not loopback(host) and credential_source(tool.name, front).source is None:
         exposed = tool.notice("exposed_without_auth", host=host, url=url_of(host, port))
@@ -560,8 +576,8 @@ def _fail(tool: Tool, exc: BaseException, reporting: _Reporting) -> int:
         command = exc.command
     LOG.debug("The command failed", exc_info=exc)
     document = error_document(exc, command, "en", tool=tool.name)
-    if reporting.deprecated:
-        used = {"notices": [notice.to_dict() for notice in reporting.deprecated]}
+    if reporting.told:
+        used = {"notices": [notice.to_dict() for notice in reporting.told]}
         shown: Lang = "en" if reporting.json else reporting.lang
         _write(sys.stderr, render_notices(tool, used, shown) + "\n")
     if not reporting.json:
