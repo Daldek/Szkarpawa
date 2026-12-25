@@ -277,6 +277,13 @@ ERRORS_PL: Final[ErrorTexts] = {
         ),
         ("Czas {value} nie ma strefy", "Podaj czas w UTC, z literą Z"),
     ),
+    "names_disagree": (
+        (
+            "Pola {field} i {former} to jedno pole pod dwiema nazwami, a mają różne "
+            "wartości",
+            "Zostaw tylko pole {field}",
+        ),
+    ),
     "dates_not_increasing": (
         (
             "Plik {path}, wiersz {row}: data {value} nie jest późniejsza od "

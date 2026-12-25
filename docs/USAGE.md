@@ -303,8 +303,9 @@ if unknown := unknown_fields(document, {"schema", "station_code", "level_m"}):
     notify(UnknownField(fields=unknown))
 ```
 
-- `read_field` takes the present name where both stand (DAT-1.1). With `project="Hydrolog"`
-  it also knows the fields of that project that only changed their unit suffix.
+- `read_field` takes the present name, or an old one where the present is absent or `null`
+  (DAT-1.1). Two that hold different values are `data_error`, `names_disagree`; labels of
+  one system of heights are the same value. With `project="Hydrolog"` it also knows the fields of that project that only changed their unit suffix.
 - `notify` puts a warning among the notices of the running command, from any reader, and
   issues it as a Python warning outside a run. Two of them are the framework's:
   `unknown_field`, for a file a person wrote (DAT-6.1), and `assumed_utc`, for its times

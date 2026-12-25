@@ -216,6 +216,15 @@ def with_flag(error: SzkarpawaError, flags: Mapping[str, str]) -> None:
         error.details.setdefault("flag", flag)
 
 
+def not_a_call(flag: str) -> UsageError:
+    """Return the error of a line that asks for a description where a call is read."""
+    return UsageError(
+        f"The line asks for {flag}, which describes a command instead of calling it",
+        details={"option": flag},
+        hint="Leave out --help, --version and --schema.",
+    )
+
+
 class CatalogParser(argparse.ArgumentParser):
     """``ArgumentParser`` that reports usage errors as :class:`UsageError`.
 
@@ -232,7 +241,15 @@ class CatalogParser(argparse.ArgumentParser):
         ``mcp`` and ``server``).
     headline : str, optional
         One sentence printed before the usage line (AGI-3.7): what the command does.
+
+    Attributes
+    ----------
+    reads_call : bool
+        The words come from a caller of the library, not from a terminal: ``--help``
+        is a usage error; nothing is printed and the process goes on.
     """
+
+    reads_call: bool = False
 
     def __init__(
         self,
@@ -245,6 +262,12 @@ class CatalogParser(argparse.ArgumentParser):
         super().__init__(*args, **kwargs)
         self.command = command
         self.headline = headline
+
+    def print_help(self, file: Any = None) -> None:
+        """Print the help; refuse it where a call is read."""
+        if self.reads_call:
+            raise not_a_call("--help")
+        super().print_help(file)
 
     def format_help(self) -> str:
         """Return the help text; it starts with the headline, if there is one."""
@@ -879,6 +902,8 @@ def parse_command_line(
     arguments: Sequence[str],
     lang: Lang = "pl",
     removed_in: str | None = None,
+    *,
+    reads_call: bool = False,
 ) -> CommandLine:
     """Parse the words after ``<tool> <group> <command>``.
 
@@ -892,6 +917,10 @@ def parse_command_line(
         Language of the help that ``--help`` prints.
     removed_in : str or None, optional
         The version that removes the former names, for that help.
+    reads_call : bool, optional
+        The words are a call that a caller of the library gave: ``--help``,
+        ``--version`` and ``--schema`` are a usage error, also joined to another
+        short flag (``-qh``).
 
     Returns
     -------
@@ -910,15 +939,19 @@ def parse_command_line(
         If the text of an option does not have the syntax of its type
         (``reason="wrong_type"``).
     SystemExit
-        After ``--help``, which prints the help to stdout (status 0).
+        After ``--help``, which prints the help to stdout (status 0); never with
+        ``reads_call``.
     """
     parser = build_command_parser(command, lang, removed_in)
+    parser.reads_call = reads_call
     namespace, extras = parser.parse_known_args(
         join_negative_values(arguments, command)
     )
     given = vars(namespace)
     flags = general_flags(given)
     if flags["version"]:
+        if reads_call:
+            raise not_a_call("--version")
         return CommandLine(options={}, flags={}, **flags)
     if extras:
         raise _unrecognized(parser, command, extras)

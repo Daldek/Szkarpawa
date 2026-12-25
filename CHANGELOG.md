@@ -18,6 +18,7 @@ All notable changes to Szkarpawa. The format follows
 
 - `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of
   the data model: the present name first, then the ones it replaces (DAT-1.1, DAT-5.2).
+  Two names that hold different values are `data_error`, `names_disagree`.
 - `notify` puts a warning among the notices of the running command, from any reader of a
   tool. New notices: `unknown_field` (DAT-6.1) and `assumed_utc` (DAT-3.2).
 - `szkarpawa.testing.schemas`, public: `with_both_names` makes the schema that accepts a
@@ -48,6 +49,9 @@ All notable changes to Szkarpawa. The format follows
 | `mcp` and `server` refused `--lang`, and an unknown flag was `usage` | they take every general flag; `unknown_option` | |
 | a progress callback took `done`, `total` | `done`, `total`, `unit` | take a third argument |
 
+- `parse_command` refuses `--help` and `--version` joined to another short flag too
+  (`-qh`, `-qV`): it printed the help and ended the program, or read a call without its
+  options.
 - `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
   the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
   `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
