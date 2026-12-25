@@ -28,6 +28,14 @@ All notable changes to Szkarpawa. The format follows
 - `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
   are those of standard 1.14; `nogat-handoff/1` takes both forms.
 
+### The catalog: labels of the options (Nogat AGI-2.3)
+
+- `Tool.option_labels` gives the options names for a person, English and Polish, by option
+  or by command and option. `commands schema` writes them as `label` and `i18n.pl.label`,
+  which a form shows in place of the option's name. The framework labels its own options. A
+  label of no option of the catalog is a `ValueError`.
+- The copy of Nogat's `commands-1` knows the field.
+
 ### The command line: one convention (Nogat AGI §3)
 
 | Before | Now | To do |
