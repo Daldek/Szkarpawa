@@ -60,6 +60,12 @@ All notable changes to Szkarpawa. The format follows
   tool without a call that writes, reads a file or takes a box says why in `waits`.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
+### Fixed
+
+- The command that installs a missing extra (`mcp`, `server`) is right in a development version too: it
+  names the commit that is installed, or `uv sync --all-extras` in a checkout; it named the
+  tag of a release that did not exist.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
