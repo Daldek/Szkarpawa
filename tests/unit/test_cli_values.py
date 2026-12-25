@@ -226,6 +226,12 @@ class TestJson:
         assert details["value"] == "{not json"
         assert caught.value.hint
 
+    def test_a_name_given_twice_is_refused(self):
+        with pytest.raises(InvalidParameterError) as caught:
+            parse_option_value(_option("object"), '{"n": 55, "n": 69}')
+        assert caught.value.details["reason"] == "wrong_type"
+        assert "'n' is given 2 times" in str(caught.value)
+
     def test_wrong_json_shape_is_left_to_the_catalog(self):
         option = _option("object")
         value = parse_option_value(option, "[1, 2]")

@@ -37,6 +37,8 @@ def test_a_text_has_one_form(text, form):
         ("nineties", "wrong_type"),
         ("2020-1991", "out_of_range"),
         ("0-10", "out_of_range"),
+        ("91-", "out_of_range"),
+        ("91-2020", "out_of_range"),
         ("-2000,1990-", "out_of_range"),
     ],
 )
