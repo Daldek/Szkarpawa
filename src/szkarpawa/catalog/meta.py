@@ -200,6 +200,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 },
             ),
             result_schema=f"{tool}-commands-batch/1",
+            computation_version=2,
             cardinality="bounded",
             rules=(
                 "Read `status`: `partial` or `failed` lists the failed calls in "
@@ -349,7 +350,7 @@ def commands(tool: str) -> tuple[Command, ...]:
             examples=({"command": "commands list"}, {"command": "config show"}),
             result_schema=f"{tool}-commands/1",
             cardinality="bounded",
-            computation_version=2,
+            computation_version=3,
             rules=(
                 "Give `command` to get one command instead of a page of the catalog.",
                 "Take option names, units, bounds and enum meanings from `options`.",
@@ -359,7 +360,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "Nazwy opcji, jednostki, zakresy i znaczenia wartości czytaj z "
                 "`options`.",
             ),
-            errors=("validation_error", "not_found"),
+            errors=("validation_error",),
             core=True,
             example_results=({"tool": tool}, {"tool": tool}),
         ),
@@ -494,9 +495,11 @@ def _refusal(tool: Tool, command: Command, options: dict[str, Any]) -> str | Non
     if command.network:
         return "it uses the network and a batch runs offline"
     written = [
-        option.name
+        name
         for option in command.options
-        if option.writes and options.get(option.name) not in (None, "")
+        if option.writes
+        for name in option.names
+        if options.get(name) not in (None, "")
     ]
     if written:
         return (
@@ -563,10 +566,9 @@ def commands_schema(
 
     Raises
     ------
-    NotFoundError
-        If ``command`` does not exist.
     InvalidParameterError
-        If ``cursor`` is not a cursor of this collection.
+        If ``command`` does not exist, or ``cursor`` is not a cursor of this
+        collection.
     """
     tool = _tool()
     if command is not None:
@@ -699,7 +701,7 @@ def commands_guide(
             f"Option 'format': {format!r} is not one of: {allowed}",
             details={
                 "option": "format",
-                "reason": "choice",
+                "reason": "not_allowed",
                 "allowed": list(GUIDE_FORMATS),
                 "value": str(format),
             },
@@ -827,9 +829,8 @@ def _call_of(
         If the call is not ``{"command": str, "options": object}`` (``reason``
         ``invalid_call``) or is a call that a batch does not run (``not_in_batch``):
         ``commands batch``, a command of ``Tool.batch_refused``, a command that uses
-        the network, a call that gives an output option.
-    NotFoundError
-        If no command has the name.
+        the network, a call that gives an output option; or if no command has the
+        name (``unknown_command``).
     """
     if isinstance(item, ValueError):
         raise _bad_line(origin, number, f"not JSON ({item})")
@@ -874,21 +875,22 @@ def _against(
     if base is None:
         return options
     resolved = dict(options)
-    for option in command.options:
-        value = resolved.get(option.name)
+    for name in [n for o in command.options if o.type == "path" for n in o.names]:
+        value = resolved.get(name)
         if (
-            option.type == "path"
-            and isinstance(value, str)
+            isinstance(value, str)
             and value.strip()
             and not Path(os.path.expanduser(value)).is_absolute()
         ):
-            resolved[option.name] = str(base / value)
+            resolved[name] = str(base / value)
     return resolved
 
 
 def _line_text(document: dict[str, Any]) -> str:
     """Return a document as the CLI prints it with ``--json``: a line of UTF-8 JSON."""
-    return json.dumps(document, ensure_ascii=False, allow_nan=False)
+    return json.dumps(
+        document, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    )
 
 
 def _run_line(
@@ -941,7 +943,7 @@ def _inline_calls(calls: object) -> list[object]:
     if isinstance(calls, str | bytes | Mapping) or not isinstance(calls, Sequence):
         raise InvalidParameterError(
             "Option 'calls': must be a list of calls",
-            details={"option": "calls", "reason": "type"},
+            details={"option": "calls", "reason": "wrong_type"},
             hint='Give [{"command": "<group> <verb>", "options": {...}}, ...].',
         )
     if not calls:
@@ -1049,8 +1051,8 @@ def commands_batch(
     items: list[Item] = []
 
     def run_all() -> Iterator[tuple[dict[str, Any], str]]:
-        _progress.report(0, total)
         for number, item in enumerate(listed, start=1):
+            _progress.report(number - 1, total, _named(item))
             # a call's own progress is not the batch's: the runner sees calls done
             with _progress.reporting(None):
                 document, line, failure, outcome = _run_line(
@@ -1060,7 +1062,7 @@ def commands_batch(
             if failure is not None:
                 failed.append(failure)
             yield document, line
-            _progress.report(number, total)
+        _progress.report(total, total)
 
     results: list[dict[str, Any]] | None = None
     files: tuple[Path, ...] = ()

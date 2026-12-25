@@ -12,7 +12,7 @@ from pathlib import Path
 import platformdirs
 import pytest
 
-from szkarpawa import SzkarpawaError
+from szkarpawa import InvalidParameterError, SzkarpawaError
 from szkarpawa._settings import (
     DEFAULTS,
     KEYS,
@@ -66,7 +66,7 @@ class TestPrecedence:
         }
         for key in KEYS:
             setting = resolve_setting(key, tool="toy", environ={}, file_data={})
-            assert (setting.value, setting.source, setting.detail) == (
+            assert (setting.value, setting.source, setting.name) == (
                 expected[key],
                 "default",
                 None,
@@ -80,7 +80,7 @@ class TestPrecedence:
             environ={"TOY_LANG": "pl", "NOGAT_LANG": "pl"},
             file_data=self.FILE,
         )
-        assert (setting.value, setting.source, setting.detail) == (
+        assert (setting.value, setting.source, setting.name) == (
             "en",
             "option",
             "--lang",
@@ -93,9 +93,9 @@ class TestPrecedence:
             environ={"TOY_LANG": "en", "NOGAT_LANG": "pl"},
             file_data=self.FILE,
         )
-        assert (setting.value, setting.source, setting.detail) == (
+        assert (setting.value, setting.source, setting.name) == (
             "en",
-            "environment",
+            "env",
             "TOY_LANG",
         )
 
@@ -112,11 +112,11 @@ class TestPrecedence:
             environ={"NOGAT_LANG": "en"},
             file_data={"toy": {"lang": "pl"}},
         )
-        assert (setting.value, setting.detail) == ("en", "NOGAT_LANG")
+        assert (setting.value, setting.name) == ("en", "NOGAT_LANG")
 
     def test_the_tool_section_wins_over_the_shared_section(self):
         setting = resolve_setting("lang", tool="toy", environ={}, file_data=self.FILE)
-        assert (setting.value, setting.source, setting.detail) == (
+        assert (setting.value, setting.source, setting.name) == (
             "en",
             "file",
             "[toy] lang",
@@ -135,7 +135,7 @@ class TestPrecedence:
             environ={},
             file_data={"toy": {"log_level": "info"}, "nogat": {"lang": "en"}},
         )
-        assert (setting.value, setting.detail) == ("en", "[nogat] lang")
+        assert (setting.value, setting.name) == ("en", "[nogat] lang")
 
     def test_each_key_is_resolved_on_its_own(self):
         environ = {"TOY_LOG_LEVEL": "debug"}
@@ -156,7 +156,7 @@ class TestPrecedence:
 
     def test_the_process_environment_is_used_by_default(self, monkeypatch):
         monkeypatch.setenv("TOY_LANG", "en")
-        assert resolve_setting("lang", tool="toy", file_data={}).detail == "TOY_LANG"
+        assert resolve_setting("lang", tool="toy", file_data={}).name == "TOY_LANG"
 
 
 class TestLenientValues:
@@ -178,7 +178,7 @@ class TestLenientValues:
         setting = resolve_setting(
             "lang", tool="toy", environ={"TOY_LANG": raw}, file_data={}
         )
-        assert (setting.value, setting.source) == (expected, "environment")
+        assert (setting.value, setting.source) == (expected, "env")
 
     @pytest.mark.parametrize("raw", ["de", "C", "POSIX", "", "   ", "english"])
     def test_an_unsupported_language_is_ignored(self, raw):
@@ -189,7 +189,7 @@ class TestLenientValues:
             environ={"TOY_LANG": raw, "NOGAT_LANG": "en"},
             file_data={},
         )
-        assert (setting.value, setting.detail) == ("en", "NOGAT_LANG")
+        assert (setting.value, setting.name) == ("en", "NOGAT_LANG")
 
     def test_an_unsupported_value_everywhere_gives_the_default(self):
         setting = resolve_setting(
@@ -208,11 +208,17 @@ class TestLenientValues:
         assert setting.value == raw.strip().lower()
 
     @pytest.mark.parametrize("raw", ["verbose", "critical", "10"])
-    def test_an_unknown_log_level_is_ignored(self, raw):
-        setting = resolve_setting(
-            "log_level", tool="toy", environ={"TOY_LOG_LEVEL": raw}, file_data={}
-        )
-        assert (setting.value, setting.source) == ("warning", "default")
+    def test_an_unknown_log_level_is_an_error(self, raw):
+        for environ, section, name in (
+            ({"TOY_LOG_LEVEL": raw}, {}, "TOY_LOG_LEVEL"),
+            ({}, {"nogat": {"log_level": raw}}, "[nogat] log_level"),
+        ):
+            with pytest.raises(InvalidParameterError) as caught:
+                resolve_setting(
+                    "log_level", tool="toy", environ=environ, file_data=section
+                )
+            assert caught.value.details["reason"] == "invalid_level"
+            assert caught.value.details["name"] == name
 
     @pytest.mark.parametrize("raw", [5, True, ["en"], {"a": 1}])
     def test_a_file_value_of_the_wrong_type_is_ignored(self, raw):
@@ -228,7 +234,7 @@ class TestLenientValues:
             environ={},
             file_data={"toy": "en", "nogat": {"lang": "en"}},
         )
-        assert setting.detail == "[nogat] lang"
+        assert setting.name == "[nogat] lang"
 
 
 class TestFile:
@@ -300,7 +306,7 @@ class TestDirectories:
         ):
             setting = resolve_setting(key, tool="toy", environ=environ, file_data={})
             expected = str(Path("/Dane/Nogat"))
-            assert (setting.value, setting.source) == (expected, "environment")
+            assert (setting.value, setting.source) == (expected, "env")
 
     def test_the_home_directory_is_expanded(self, home, key, variable):
         setting = resolve_setting(
@@ -313,7 +319,7 @@ class TestDirectories:
             key, tool="toy", environ={}, file_data={"nogat": {key: "/srv/Nogat"}}
         )
         expected = str(Path("/srv/Nogat"))
-        assert (setting.value, setting.detail) == (expected, f"[nogat] {key}")
+        assert (setting.value, setting.name) == (expected, f"[nogat] {key}")
 
 
 class TestCredentials:
@@ -342,7 +348,6 @@ class TestCredentials:
         assert credentials("toy", [name], environ) == [
             {
                 "name": name,
-                "present": True,
                 "state": "present",
                 "files": [f"keys/{file}", f"{name}_FILE"],
                 "source": f"keys/{file}",
@@ -355,7 +360,6 @@ class TestCredentials:
         assert credentials("toy", ["TOY_ADMIN_KEY"]) == [
             {
                 "name": "TOY_ADMIN_KEY",
-                "present": False,
                 "state": "missing",
                 "files": ["keys/toy-admin.key", "TOY_ADMIN_KEY_FILE"],
                 "source": None,
@@ -411,7 +415,7 @@ class TestServerSettings:
         own = resolve_setting(
             "port", tool="toy", environ={}, file_data={**shared, "toy": {"port": 9002}}
         )
-        assert (own.value, own.detail) == ("9002", "[toy] port")
+        assert (own.value, own.name) == ("9002", "[toy] port")
 
     @pytest.mark.parametrize(
         ("environ", "table"),
@@ -469,7 +473,7 @@ class TestRequestLimit:
     whole numbers, a TOML integer or digits; anything else is ignored (DEV-15.9)."""
 
     @pytest.mark.parametrize(
-        ("key", "environ", "detail"),
+        ("key", "environ", "name"),
         [
             ("request_limit", {"TOY_REQUEST_LIMIT": "500"}, "TOY_REQUEST_LIMIT"),
             ("request_limit", {"NOGAT_REQUEST_LIMIT": "500"}, "NOGAT_REQUEST_LIMIT"),
@@ -485,21 +489,21 @@ class TestRequestLimit:
             ),
         ],
     )
-    def test_the_variables_give_it(self, key, environ, detail):
+    def test_the_variables_give_it(self, key, environ, name):
         setting = resolve_setting(
             key, tool="toy", environ=environ, file_data={"toy": {key: 7}}
         )
-        assert (setting.value, setting.source, setting.detail) == (
+        assert (setting.value, setting.source, setting.name) == (
             "500",
-            "environment",
-            detail,
+            "env",
+            name,
         )
 
     @pytest.mark.parametrize("key", ["request_limit", "request_window"])
     def test_the_tool_section_wins_over_the_shared_one(self, key):
         data = {"toy": {key: 120}, "nogat": {key: 30}}
         setting = resolve_setting(key, tool="toy", environ={}, file_data=data)
-        assert (setting.value, setting.detail) == ("120", f"[toy] {key}")
+        assert (setting.value, setting.name) == ("120", f"[toy] {key}")
 
     @pytest.mark.parametrize(
         ("raw", "expected"),
@@ -556,7 +560,7 @@ class TestRequestLimit:
         environ = {f"TOY_{key.upper()}": raw} if isinstance(raw, str) else {}
         data = {"toy": {key: raw}, "nogat": {key: 42}}
         setting = resolve_setting(key, tool="toy", environ=environ, file_data=data)
-        assert (setting.value, setting.detail) == ("42", f"[nogat] {key}")
+        assert (setting.value, setting.name) == ("42", f"[nogat] {key}")
 
 
 class TestOperatorTable:

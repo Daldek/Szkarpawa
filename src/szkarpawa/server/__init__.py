@@ -261,7 +261,7 @@ def create_app(
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise InvalidParameterError(
                 f"{name} must be an integer >= 1, got {count!r}",
-                details={"option": name, "reason": "minimum", "minimum": 1},
+                details={"option": name, "reason": "out_of_range", "minimum": 1},
             )
     for name, seconds in (
         ("run_timeout_s", run_timeout_s),
@@ -273,7 +273,7 @@ def create_app(
                 f"{name} must be > 0, got {seconds!r}",
                 details={
                     "option": name,
-                    "reason": "exclusive_minimum",
+                    "reason": "out_of_range",
                     "exclusive_minimum": 0,
                 },
             )

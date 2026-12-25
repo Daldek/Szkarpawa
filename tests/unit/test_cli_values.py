@@ -61,7 +61,7 @@ class TestNumbers:
         assert error.code == "validation_error"
         assert error.details == {
             "option": "value",
-            "reason": "type",
+            "reason": "wrong_type",
             "expected": "number",
             "value": text,
         }
@@ -77,12 +77,12 @@ class TestNumbers:
         # ... and refuses a fraction exactly as it does for JSON input.
         with pytest.raises(InvalidParameterError) as caught:
             option.normalize(parse_option_value(option, "2.5"))
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
     def test_malformed_integer(self):
         with pytest.raises(InvalidParameterError) as caught:
             parse_option_value(_option("integer"), "five")
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
         assert caught.value.details["expected"] == "integer"
 
     def test_long_offending_text_is_shortened_in_details(self):
@@ -105,7 +105,7 @@ class TestTextTypes:
         assert parse_option_value(option, "zzz") == "zzz"
         with pytest.raises(InvalidParameterError) as caught:
             option.normalize("zzz")
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
 
 
 class TestBoolean:
@@ -136,7 +136,7 @@ class TestLists:
             parse_option_value(_option("number_list"), text)
         details = caught.value.details
         assert details["option"] == "value"
-        assert details["reason"] == "type"
+        assert details["reason"] == "wrong_type"
         assert details["expected"] == "number"
         assert details["index"] == index
 
@@ -164,7 +164,7 @@ class TestLists:
     def test_broken_json_array(self):
         with pytest.raises(InvalidParameterError) as caught:
             parse_option_value(_option("number_list"), "[1, 2")
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
         assert caught.value.details["expected"] == "array of numbers"
         assert "index" not in caught.value.details
 
@@ -198,7 +198,7 @@ class TestLists:
         with pytest.raises(InvalidParameterError) as caught:
             parse_option_value(_option("number_or_list"), text)
         details = caught.value.details
-        assert (details["reason"], details["expected"]) == ("type", expected)
+        assert (details["reason"], details["expected"]) == ("wrong_type", expected)
         assert details.get("index") == index
 
 
@@ -221,17 +221,23 @@ class TestJson:
         with pytest.raises(InvalidParameterError) as caught:
             parse_option_value(_option(kind), "{not json")
         details = caught.value.details
-        assert details["reason"] == "type"
+        assert details["reason"] == "wrong_type"
         assert details["option"] == "value"
         assert details["value"] == "{not json"
         assert caught.value.hint
+
+    def test_a_name_given_twice_is_refused(self):
+        with pytest.raises(InvalidParameterError) as caught:
+            parse_option_value(_option("object"), '{"n": 55, "n": 69}')
+        assert caught.value.details["reason"] == "wrong_type"
+        assert "'n' is given 2 times" in str(caught.value)
 
     def test_wrong_json_shape_is_left_to_the_catalog(self):
         option = _option("object")
         value = parse_option_value(option, "[1, 2]")
         with pytest.raises(InvalidParameterError) as caught:
             option.normalize(value)
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
 
 def test_parsed_values_validate_like_json_input():

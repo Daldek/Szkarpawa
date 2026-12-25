@@ -60,7 +60,7 @@ class Served:
     types : Mapping
         The type of each option, also under each of its former names.
     paths : frozenset of str
-        The options with a ``path_role`` (refused).
+        The options with a ``path_role`` (refused), their former names too.
     """
 
     command: Command
@@ -103,14 +103,15 @@ def served_commands(tool: Tool) -> tuple[Served, ...]:
                 command=command,
                 rest=rest,
                 types={
-                    name: option.type
+                    declared.name: declared.type
                     for option in command.options
-                    for name in (option.name, *option.deprecated_names)
+                    for declared in (option, *option.former)
                 },
                 paths=frozenset(
-                    option.name
+                    name
                     for option in command.options
                     if option.path_role is not None
+                    for name in option.names
                 ),
             )
         )
@@ -193,23 +194,22 @@ def refuse_paths(served: Served, options: Mapping[str, object]) -> None:
         that give the same data inline (input files), or the hint that the server
         answers inline (output files).
     """
-    for name in served.command.options:
-        if name.path_role is None or name.name not in options:
-            continue
-        if options[name.name] is None:
+    for option in served.command.options:
+        given = next((n for n in option.names if options.get(n) is not None), None)
+        if option.path_role is None or given is None:
             continue
         details: dict[str, object] = {
             "reason": "local_option",
-            "option": name.name,
-            "path_role": name.path_role,
+            "option": given,
+            "path_role": option.path_role,
         }
-        if name.path_role == "output":
+        if option.writes:
             hint = (
                 "Leave the option out: the server writes no file and answers the "
                 "result inline."
             )
         else:
-            groups = _inline_groups(served.command, name.name)
+            groups = _inline_groups(served.command, option.name)
             details["inline"] = groups
             hint = (
                 "Give the data inline instead: "
@@ -220,7 +220,7 @@ def refuse_paths(served: Served, options: Mapping[str, object]) -> None:
                 f"'{served.command.name}')."
             )
         raise ForbiddenPathError(
-            f"The option {name.name!r} names a file on the computer that runs the "
+            f"The option {given!r} names a file on the computer that runs the "
             "command; the server takes no path",
             details=details,
             hint=hint,
@@ -252,7 +252,7 @@ def query_options(
     Raises
     ------
     InvalidParameterError
-        A name given more than once (reason ``repeated``).
+        A name given more than once (reason ``repeated_option``).
     """
     counts = Counter(name for name, _ in items)
     options: dict[str, object] = {}
@@ -260,7 +260,11 @@ def query_options(
         if counts[name] > 1:
             raise InvalidParameterError(
                 f"The query gives {name!r} {counts[name]} times; give it once",
-                details={"option": name, "reason": "repeated", "count": counts[name]},
+                details={
+                    "option": name,
+                    "reason": "repeated_option",
+                    "count": counts[name],
+                },
             )
         options[name] = _query_value(served.types.get(name), text)
     return options

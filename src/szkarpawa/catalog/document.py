@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from szkarpawa._serialization import to_jsonable
+from szkarpawa._years import YEARS_PATTERN
 from szkarpawa.catalog.spec import Command, Lang, Option, RangeCheck
 from szkarpawa.exceptions import InvalidParameterError
 
@@ -59,6 +60,7 @@ _STANDARD_TYPES: Final[Mapping[str, str]] = {
     "number_or_list": "number",
     "string_list": "array",
     "object_list": "array",
+    "years": "string",
     "path": "string",
     "object": "object",
 }
@@ -69,6 +71,16 @@ _ITEM_TYPES: Final[Mapping[str, str]] = {
 }
 _ALTERNATIVES: Final = "alternatives"
 """``one_of`` identifier of the options that are alternatives (see :func:`_option`)."""
+
+
+def _groups(command: Command) -> dict[str, str]:
+    """Return the ``one_of`` identifier of each option of a group (AGI-2.3)."""
+    groups = {name: _ALTERNATIVES for group in command.one_of for name in group}
+    for group in command.exclusive:
+        groups.update(dict.fromkeys(group, "target" if "root" in group else group[0]))
+    return groups
+
+
 _EXAMPLE_VALUES: Final = 3
 
 
@@ -151,10 +163,6 @@ def paginate[T](
 # --- options --------------------------------------------------------------------------
 
 
-def _alternative_options(command: Command) -> set[str]:
-    return {name for group in command.one_of for name in group}
-
-
 def _example_values(command: Command, option: Option) -> list[Any]:
     values: list[Any] = []
     for example in command.examples:
@@ -167,7 +175,9 @@ def _example_values(command: Command, option: Option) -> list[Any]:
     return values[:_EXAMPLE_VALUES]
 
 
-def _option(command: Command, option: Option, alternatives: set[str]) -> dict[str, Any]:
+def _option(
+    command: Command, option: Option, groups: Mapping[str, str]
+) -> dict[str, Any]:
     """One entry of ``options`` (AGI-2.3)."""
     entry: dict[str, Any] = {
         "name": option.name,
@@ -193,12 +203,16 @@ def _option(command: Command, option: Option, alternatives: set[str]) -> dict[st
         entry["exclusive_minimum"] = option.exclusive_minimum
     if option.exclusive_maximum is not None:
         entry["exclusive_maximum"] = option.exclusive_maximum
+    if option.type == "years":
+        entry["pattern"] = YEARS_PATTERN
+    if option.format is not None:
+        entry["format"] = option.format
     examples = _example_values(command, option)
     if examples:
         entry["examples"] = examples
     entry["description"] = option.description
-    if option.name in alternatives:
-        entry["one_of"] = _ALTERNATIVES
+    if option.name in groups:
+        entry["one_of"] = groups[option.name]
     if option.path_role is not None:
         entry["path_role"] = option.path_role
     polish: dict[str, Any] = {"description": option.description_pl}
@@ -282,14 +296,14 @@ def command_entry(
     """
     from szkarpawa.catalog.lines import format_command
 
-    alternatives = _alternative_options(command)
+    groups = _groups(command)
     entry: dict[str, Any] = {
         "name": command.name,
         "operation_id": command.operation_id,
         "function": command.function,
         "summary": command.summary,
         "description": command.description,
-        "options": [_option(command, item, alternatives) for item in command.options],
+        "options": [_option(command, item, groups) for item in command.options],
         "result": {
             "schema": command.result_schema,
             "cardinality": command.cardinality,

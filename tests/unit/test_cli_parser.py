@@ -102,7 +102,8 @@ class TestParsing:
         with pytest.raises(UsageError) as caught:
             parse_command_line(command, ["--length", "5"])
         assert caught.value.details["reason"] == "unknown_option"
-        assert caught.value.details["option"] == "--length"
+        assert caught.value.details["option"] == "length"
+        assert caught.value.details["flag"] == "--length"
         assert "--length-km" in caught.value.hint
 
     def test_boolean_takes_no_value(self):
@@ -112,18 +113,18 @@ class TestParsing:
         with pytest.raises(UsageError):
             parse_command_line(command, ["--flag=yes"])
 
-    def test_last_occurrence_wins(self):
+    def test_an_option_of_one_value_is_given_once(self):
         command = _command(_option("a"))
-        assert parse_command_line(command, ["--a", "1", "--a", "2"]).options == {
-            "a": 2.0
-        }
+        with pytest.raises(UsageError) as caught:
+            parse_command_line(command, ["--a", "1", "--a", "2"])
+        assert caught.value.details["reason"] == "repeated_option"
 
     def test_a_type_error_is_a_validation_error_not_a_usage_error(self):
         command = _command(_option("a"))
         with pytest.raises(InvalidParameterError) as caught:
             parse_command_line(command, ["--a", "x"])
         assert not isinstance(caught.value, UsageError)
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
     def test_usage_error_names_the_command(self):
         with pytest.raises(UsageError) as caught:
@@ -227,8 +228,6 @@ class TestHelpParsers:
         line = TOOL.format_command(first, first.examples[0])
         help_text = build_root_parser(TOOL, "pl").format_help()
         assert f"  {line}\n" in help_text
-        assert f"  {line} --json\n" in help_text
-        assert f"  toy {first.name} --schema\n" in help_text
 
     def test_required_boolean_is_spelled_without_a_value_in_the_usage(self):
         command = _command(_option("flag", "boolean", required=True), _option("a"))
@@ -301,11 +300,13 @@ class TestHelpParsers:
             in help_text
         )
 
-    def test_a_former_option_name_is_left_out_of_the_help(self):
+    def test_the_help_names_a_former_option_below_the_options(self):
         command = _command(_option("b", deprecated_names=("addend",)))
         help_text = build_command_parser(command, "en").format_help()
         assert "--b NUMBER" in help_text
-        assert "addend" not in help_text
+        options, _, former = help_text.partition(text("former_title", "en"))
+        assert "addend" not in options
+        assert text("former_name", "en", old="--addend", new="--b") in former
 
 
 class TestCommandHelp:

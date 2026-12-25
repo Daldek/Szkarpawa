@@ -37,7 +37,6 @@ from szkarpawa import (
     ForbiddenPathError,
     InvalidParameterError,
     Item,
-    NotFoundError,
     Notice,
     OperationOutput,
     Option,
@@ -385,14 +384,12 @@ class TestOptionDeclaration:
             _opt("n", "number", unit="")
 
     def test_former_names_are_other_snake_case_names(self):
-        """A former name (ECO-101) is a name of its own; a path keeps its one name."""
+        """A former name (ECO-101) is a name of its own."""
         option = _opt("new_name", "number", deprecated_names=("old_name", "older"))
         assert option.deprecated_flags == ("--old-name", "--older")
         for old in (["old_name"], ("Old",), ("new_name",), ("old", "old"), ("class",)):
             with pytest.raises(ValueError):
                 _opt("new_name", "number", deprecated_names=old)
-        with pytest.raises(ValueError):
-            _opt("p", "path", deprecated_names=("old_path",))
 
 
 class TestCommandDeclaration:
@@ -917,17 +914,18 @@ class TestLookup:
     def test_lookup_ignores_extra_whitespace(self):
         assert TOOL.get_command("  commands   schema ").name == "commands schema"
 
-    def test_unknown_command_is_not_found_with_suggestions(self):
-        with pytest.raises(NotFoundError) as caught:
+    def test_unknown_command_is_refused_with_suggestions(self):
+        with pytest.raises(InvalidParameterError) as caught:
             TOOL.get_command("commands lst")
         error = caught.value
-        assert error.code == "not_found"
+        assert error.code == "validation_error"
+        assert error.details["reason"] == "unknown_command"
         assert error.details["command"] == "commands lst"
         assert "commands list" in error.details["suggestions"]
         assert error.hint
 
     def test_unknown_command_without_similar_names(self):
-        with pytest.raises(NotFoundError) as caught:
+        with pytest.raises(InvalidParameterError) as caught:
             TOOL.get_command("zzzzzz qqqqqq")
         assert caught.value.details["suggestions"] == []
         assert caught.value.hint
@@ -935,7 +933,7 @@ class TestLookup:
     def test_non_string_name_is_a_validation_error(self):
         with pytest.raises(InvalidParameterError) as caught:
             TOOL.get_command(42)  # type: ignore[arg-type]
-        assert caught.value.details["reason"] == "type"
+        assert caught.value.details["reason"] == "wrong_type"
 
     @pytest.mark.parametrize(
         ("old", "current"),
@@ -989,10 +987,10 @@ class TestLookup:
         )
 
     def test_an_unknown_name_is_never_answered_by_a_replaced_one(self):
-        with pytest.raises(NotFoundError) as caught:
+        with pytest.raises(InvalidParameterError) as caught:
             TOOL.get_command("calc sums")
         assert "calc sum" not in caught.value.details["suggestions"]
-        with pytest.raises(NotFoundError) as caught:
+        with pytest.raises(InvalidParameterError) as caught:
             TOOL.get_command("legacy means")
         assert "legacy mean" not in caught.value.details["suggestions"]
 
@@ -1018,8 +1016,8 @@ class TestCommandSchema:
         assert TOOL.command_schema("toy_calc_add").to_dict() == by_name
         assert TOOL.command_schema(TOOL.get_command("calc add")).to_dict() == by_name
 
-    def test_unknown_command_is_not_found(self):
-        with pytest.raises(NotFoundError):
+    def test_unknown_command_is_refused(self):
+        with pytest.raises(InvalidParameterError):
             TOOL.command_schema("no such")
 
     def test_machine_output_has_no_language_parameter(self):
@@ -1369,7 +1367,7 @@ class TestValidateCommand:
         error = _invalid(RICH, [1, 2])
         assert error.details == {
             "option": "options",
-            "reason": "type",
+            "reason": "wrong_type",
             "expected": "object",
         }
 
@@ -1377,7 +1375,10 @@ class TestValidateCommand:
         """A required option that is absent (or ``None``) fails."""
         for options in ({}, {"distance_km": None}):
             error = _invalid(RICH, options)
-            assert error.details == {"option": "distance_km", "reason": "required"}
+            assert error.details == {
+                "option": "distance_km",
+                "reason": "missing_option",
+            }
 
     @pytest.mark.parametrize(
         ("option", "value", "expected"),
@@ -1404,14 +1405,14 @@ class TestValidateCommand:
         """Wrong JSON types are ``type`` errors naming the expected type."""
         error = _invalid(RICH, {"distance_km": 1, option: value})
         assert error.details["option"] == option
-        assert error.details["reason"] == "type"
+        assert error.details["reason"] == "wrong_type"
         assert error.details["expected"] == expected
         assert "got" in error.details
 
     def test_bool_is_not_a_number(self):
-        assert _invalid(RICH, {"distance_km": True}).details["reason"] == "type"
+        assert _invalid(RICH, {"distance_km": True}).details["reason"] == "wrong_type"
         error = _invalid(RICH, {"distance_km": 1, "count": True})
-        assert error.details["reason"] == "type"
+        assert error.details["reason"] == "wrong_type"
 
     def test_integer_accepts_integral_float_and_returns_int(self):
         """JSON ``75.0`` is an integer in JSON Schema; it normalizes to ``int``."""
@@ -1454,7 +1455,7 @@ class TestValidateCommand:
         error = _invalid(RICH, {"distance_km": 0})
         assert error.details == {
             "option": "distance_km",
-            "reason": "exclusive_minimum",
+            "reason": "out_of_range",
             "exclusive_minimum": 0,
             "value": 0.0,
         }
@@ -1466,7 +1467,7 @@ class TestValidateCommand:
         error = _invalid(command, {"levels": [50, 100]})
         assert error.details == {
             "option": "levels",
-            "reason": "exclusive_maximum",
+            "reason": "out_of_range",
             "index": 1,
             "exclusive_maximum": 100,
             "value": 100.0,
@@ -1479,15 +1480,18 @@ class TestValidateCommand:
         high = TOOL.validate_command(RICH, {"distance_km": 1, "count": 100})
         assert high["count"] == 100
         low = _invalid(RICH, {"distance_km": 1, "count": -1})
-        assert (low.details["reason"], low.details["minimum"]) == ("minimum", 0)
+        assert (low.details["reason"], low.details["minimum"]) == ("out_of_range", 0)
         above = _invalid(RICH, {"distance_km": 1, "count": 101})
-        assert (above.details["reason"], above.details["maximum"]) == ("maximum", 100)
+        assert (above.details["reason"], above.details["maximum"]) == (
+            "out_of_range",
+            100,
+        )
         assert above.details["value"] == 101
 
     def test_choice(self):
         """A value outside the choices lists the allowed values."""
         error = _invalid(RICH, {"distance_km": 1, "method": "Fast"})
-        assert error.details["reason"] == "choice"
+        assert error.details["reason"] == "not_allowed"
         assert error.details["allowed"] == ["fast", "exact"]
         assert error.details["value"] == "Fast"
 
@@ -1524,10 +1528,10 @@ class TestValidateCommand:
         result = TOOL.validate_command(RICH, {"distance_km": 1, "values": (0, 1.5)})
         assert result["values"] == [0.0, 1.5]
         low = _invalid(RICH, {"distance_km": 1, "values": [1, 2, -3]})
-        assert low.details["reason"] == "minimum"
+        assert low.details["reason"] == "out_of_range"
         assert low.details["index"] == 2
         wrong = _invalid(RICH, {"distance_km": 1, "values": [1, "x"]})
-        assert (wrong.details["reason"], wrong.details["index"]) == ("type", 1)
+        assert (wrong.details["reason"], wrong.details["index"]) == ("wrong_type", 1)
         assert wrong.details["expected"] == "number"
         empty = _invalid(RICH, {"distance_km": 1, "values": []})
         assert empty.details["reason"] == "empty"
@@ -1544,9 +1548,9 @@ class TestValidateCommand:
         assert result["dates"] == ["2020-01-01"]
         assert result["items"] == [{"name": "a", "x": 1}]
         error = _invalid(RICH, {"distance_km": 1, "dates": ["2020-01-01", 5]})
-        assert (error.details["reason"], error.details["index"]) == ("type", 1)
+        assert (error.details["reason"], error.details["index"]) == ("wrong_type", 1)
         error = _invalid(RICH, {"distance_km": 1, "items": [{"a": 1}, 7]})
-        assert (error.details["reason"], error.details["index"]) == ("type", 1)
+        assert (error.details["reason"], error.details["index"]) == ("wrong_type", 1)
         assert error.details["expected"] == "object"
 
     def test_objects_are_deep_copied_json(self):
@@ -1568,7 +1572,7 @@ class TestValidateCommand:
         ):
             error = _invalid(RICH, {"distance_km": 1, "record": bad})
             assert error.details["option"] == "record"
-            assert error.details["reason"] in ("type", "not_finite")
+            assert error.details["reason"] in ("wrong_type", "not_finite")
 
     def test_one_of_accepts_each_complete_group(self):
         assert TOOL.validate_command(SERIES, {"values": [1], "dates": ["2020-01-01"]})
@@ -1579,7 +1583,7 @@ class TestValidateCommand:
     def test_one_of_none_given(self):
         """No complete group: the error names the groups and the missing option."""
         error = _invalid(SERIES, {})
-        assert error.details["reason"] == "one_of"
+        assert error.details["reason"] == "missing_option"
         assert error.details["groups"] == [
             ["values", "dates"],
             ["input_file", "value_column"],
@@ -1632,7 +1636,7 @@ class TestValidateCommand:
         assert TOOL.validate_command("toy_commands_schema", {"limit": 2}) == {
             "limit": 2
         }
-        with pytest.raises(NotFoundError):
+        with pytest.raises(InvalidParameterError):
             TOOL.validate_command("nope nope", {})
 
     def test_a_former_option_name_is_taken_as_the_option(self):
@@ -1653,7 +1657,33 @@ class TestValidateCommand:
 
     def test_a_former_option_name_set_to_none_is_not_given(self):
         error = _invalid("calc add", {"a": 1, "addend": None})
-        assert error.details == {"option": "b", "reason": "required"}
+        assert error.details == {"option": "b", "reason": "missing_option"}
+
+
+class TestAtMostOne:
+    """Options that exclude each other, the two places of a store among them."""
+
+    def test_two_of_a_group_are_refused_and_one_or_none_passes(self):
+        command = _command(
+            options=(_opt("a", "integer"), _opt("b", "integer")),
+            at_most_one=(("a", "b"),),
+        )
+        for options in ({}, {"a": 1}, {"b": 1}):
+            TOOL.validate_command(command, options)
+        assert _invalid(command, {"a": 1, "b": 2}).details["reason"] == "one_of"
+
+    def test_a_store_and_an_output_directory_exclude_each_other(self):
+        command = _command(
+            options=(
+                _opt("root", "path", path_role="root"),
+                _opt("output_dir", "path", path_role="output"),
+                _opt("force", "boolean", default=False),
+                _opt("check", "boolean", default=False),
+            )
+        )
+        error = _invalid(command, {"root": "a", "output_dir": "b"})
+        assert error.details["reason"] == "one_of"
+        assert command.exclusive == (("root", "output_dir"),)
 
 
 class TestNumberOrList:
@@ -1670,13 +1700,10 @@ class TestNumberOrList:
 
     def test_the_bounds_hold_for_the_number_and_for_each_item(self):
         high = _invalid(LEVELS, {"levels": 1})
-        assert high.details["reason"] == "exclusive_maximum"
+        assert high.details["reason"] == "out_of_range"
         assert "index" not in high.details
         low = _invalid(LEVELS, {"levels": [0.5, 0]})
-        assert (low.details["reason"], low.details["index"]) == (
-            "exclusive_minimum",
-            1,
-        )
+        assert (low.details["reason"], low.details["index"]) == ("out_of_range", 1)
         nan = _invalid(LEVELS, {"levels": [float("nan")]})
         assert nan.details["reason"] == "not_finite"
 
@@ -1692,7 +1719,7 @@ class TestNumberOrList:
     )
     def test_anything_else_is_a_type_error(self, value, expected, index):
         error = _invalid(LEVELS, {"levels": value})
-        assert error.details["reason"] == "type"
+        assert error.details["reason"] == "wrong_type"
         assert error.details["expected"] == expected
         assert error.details.get("index") == index
 
@@ -1755,8 +1782,8 @@ class TestRunCommand:
         assert names == ["calc add"]
         assert [notice.code for notice in result.notices] == ["deprecated"]
 
-    def test_commands_schema_unknown_command_is_not_found(self):
-        with pytest.raises(NotFoundError):
+    def test_commands_schema_refuses_an_unknown_command(self):
+        with pytest.raises(InvalidParameterError):
             TOOL.run_command("commands schema", {"command": "calc addd"})
 
     def test_run_by_command_instance_calls_the_function_with_keywords(self):

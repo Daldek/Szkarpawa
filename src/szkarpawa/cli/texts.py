@@ -4,9 +4,9 @@ Catalog texts (summaries, option descriptions) come from the catalog itself; thi
 module holds only the words the CLI adds around them: help headings, section titles of
 the summary, labels of errors. No text names a tool: where one needs the tool's name,
 title or one of its variables it has a ``{placeholder}`` that the caller fills from the
-:class:`~szkarpawa.Tool` at run time. Machine output is English (AGI-9.2), so error
-*messages* and *hints* in the error document stay English; the readable explanation
-before it follows ``--lang`` (registry title, the explanation of a conflict).
+:class:`~szkarpawa.Tool` at run time. Machine output is English (AGI-9.2), the error
+document too; the readable explanation before it follows ``--lang`` (the registry's
+title and the wordings of :mod:`szkarpawa._polish`).
 """
 
 from __future__ import annotations
@@ -60,8 +60,8 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "Show diagnostic messages (debug level) on stderr.",
     ),
     "help_quiet": (
-        "Pokaż na stderr tylko błędy (poziom error).",
-        "Show only errors on stderr (error level).",
+        "Pokaż na stderr tylko błędy (poziom error), bez uwag i postępu.",
+        "Show only errors on stderr (error level), no notices and no progress.",
     ),
     "default_note": ("domyślnie: {value}", "default: {value}"),
     "one_of_title": (
@@ -69,6 +69,15 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "Exactly one of these option groups is required:",
     ),
     "values_title": ("Wartości opcji:", "Option values:"),
+    "former_title": (
+        "Dawne nazwy, jeszcze przyjmowane (deprecated):",
+        "Former names, still accepted (deprecated):",
+    ),
+    "former_name": ("{old}: użyj {new}", "{old}: use {new}"),
+    "former_name_removed": (
+        "{old}: użyj {new}; usunie ją wersja {version}",
+        "{old}: use {new}; version {version} removes it",
+    ),
     "examples": ("Przykłady:", "Examples:"),
     "negative_values": (
         "Wartości ujemne: --opcja -5 i --opcja=-5 są równoważne.",
@@ -175,7 +184,6 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     # --- summary of a result -------------------------------------------------------
     "input": ("Wejście", "Input"),
     "result": ("Wynik", "Result"),
-    "notices": ("Uwagi", "Notices"),
     "sources": ("Źródła danych", "Data sources"),
     "files": ("Pliki", "Files"),
     "none": ("brak", "n/a"),
@@ -261,6 +269,7 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     "config_file_absent": ("brak pliku", "no such file"),
     "config_credentials": ("Dane uwierzytelniające", "Credentials"),
     "config_store": ("Magazyn danych", "Data store"),
+    "config_store_absent": ("jeszcze nie istnieje", "does not exist yet"),
     "config_present": ("jest, z {source}", "present, from {source}"),
     "config_hidden": (
         "jest, z {source}; {other} jest pomijane",
@@ -268,7 +277,7 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     ),
     "config_missing": ("brak ({files})", "missing ({files})"),
     "source_option": ("opcja", "option"),
-    "source_environment": ("zmienna środowiskowa", "environment variable"),
+    "source_env": ("zmienna środowiskowa", "environment variable"),
     "source_file": ("plik ustawień", "settings file"),
     "source_default": ("wartość domyślna", "default"),
     # --- errors --------------------------------------------------------------------

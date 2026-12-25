@@ -5,9 +5,8 @@
 The general flags may stand before the group, between the words or (read again by the
 command parser) after the command. :func:`split_arguments` peels them off the front and
 returns the up to two command words and the remaining words; the command parser
-(:mod:`szkarpawa.cli.parser`) reads those. Doing the lookup of the group and command
-in the entry point, rather than in argparse, makes an unknown command a ``not_found``
-error (with suggestions) instead of a usage error.
+(:mod:`szkarpawa.cli.parser`) reads those. The entry point looks the group and the
+command up, not argparse, so that the error of an unknown one suggests similar names.
 
 The language is the one thing that must be known *before* parsing (the help is printed
 while the command line is being parsed), so it is taken from the last ``--lang``
@@ -20,7 +19,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from szkarpawa.catalog.spec import LANGUAGES, Lang
-from szkarpawa.cli.parser import UsageError
+from szkarpawa.cli.parser import (
+    UsageError,
+    missing_value,
+    option_name,
+    repeated_option,
+)
 from szkarpawa.cli.texts import env_lang
 from szkarpawa.exceptions import InvalidParameterError
 
@@ -122,7 +126,7 @@ def split_arguments(arguments: Sequence[str], prog: str | None = None) -> Invoca
             setattr(flags, _SWITCHES[word], True)
         elif word == "--lang":
             if index + 1 >= len(arguments):
-                raise UsageError("argument --lang: expected one argument", prog=prog)
+                raise missing_value("--lang", prog=prog)
             index += 1
         elif word.startswith("--lang="):
             pass
@@ -137,7 +141,11 @@ def split_arguments(arguments: Sequence[str], prog: str | None = None) -> Invoca
             raise UsageError(
                 f"Unknown option {word!r} before the command name",
                 prog=prog,
-                details={"reason": "unknown_option", "option": word},
+                details={
+                    "reason": "unknown_option",
+                    "option": option_name(word),
+                    "flag": word.partition("=")[0],
+                },
                 hint=hint,
             )
         else:
@@ -150,8 +158,8 @@ def split_arguments(arguments: Sequence[str], prog: str | None = None) -> Invoca
     return invocation
 
 
-def peek(arguments: Sequence[str]) -> tuple[bool, str | None]:
-    """Find ``--json`` and the last ``--lang`` anywhere in a command line.
+def peek(arguments: Sequence[str]) -> tuple[bool, list[str]]:
+    """Find ``--json`` and each ``--lang`` anywhere in a command line.
 
     The help is printed while the command line is parsed and a failure may occur before
     it is parsed, so both the language and the format of an error must be known first.
@@ -164,31 +172,32 @@ def peek(arguments: Sequence[str]) -> tuple[bool, str | None]:
     Returns
     -------
     tuple
-        ``(json_requested, lang_text)``; ``lang_text`` is ``None`` without ``--lang``.
+        ``(json_requested, languages)``: the text of each ``--lang``, in order.
     """
     json_requested = False
-    lang: str | None = None
+    languages: list[str] = []
     for index, word in enumerate(arguments):
         if word == "--json":
             json_requested = True
         elif word == "--lang" and index + 1 < len(arguments):
-            lang = arguments[index + 1]
+            languages.append(arguments[index + 1])
         elif word.startswith("--lang="):
-            lang = word.partition("=")[2]
-    return json_requested, lang
+            languages.append(word.partition("=")[2])
+    return json_requested, languages
 
 
-def resolve_lang(explicit: str | None, tool: str | None = None) -> Lang:
+def resolve_lang(given: Sequence[str], tool: str | None = None) -> Lang:
     """Return the language of help and messages.
 
     Parameters
     ----------
-    explicit : str or None
-        Text of ``--lang``; ``None`` selects the settings (:func:`env_lang`:
-        ``<TOOL>_LANG``, ``NOGAT_LANG``, ``nogat.toml``) and then Polish.
+    given : sequence of str
+        The texts of ``--lang`` (:func:`peek`); without one the settings decide
+        (:func:`env_lang`: ``<TOOL>_LANG``, ``NOGAT_LANG``, ``nogat.toml``), then
+        Polish.
     tool : str, optional
-        Name of the tool whose settings are read when ``explicit`` is ``None``;
-        without it only the shared ones are.
+        Name of the tool whose settings are read when none is given; without it only
+        the shared ones are.
 
     Returns
     -------
@@ -198,22 +207,26 @@ def resolve_lang(explicit: str | None, tool: str | None = None) -> Lang:
     Raises
     ------
     InvalidParameterError
-        If ``explicit`` is neither ``pl`` nor ``en`` (``reason="choice"``).
+        If one is neither ``pl`` nor ``en`` (``reason="not_allowed"``), or
+        ``--lang`` is given twice (``repeated_option``).
     """
-    if explicit is None:
+    if not given:
         return env_lang(tool)
-    if explicit == "pl":
+    if len(given) > 1:
+        raise repeated_option("lang", "--lang")
+    if given[0] == "pl":
         return "pl"
-    if explicit == "en":
+    if given[0] == "en":
         return "en"
     allowed = ", ".join(LANGUAGES)
     raise InvalidParameterError(
-        f"Option 'lang': {explicit!r} is not one of: {allowed}",
+        f"Option 'lang': {given[0]!r} is not one of: {allowed}",
         details={
             "option": "lang",
-            "reason": "choice",
+            "flag": "--lang",
+            "reason": "not_allowed",
             "allowed": list(LANGUAGES),
-            "value": explicit,
+            "value": given[0],
         },
         hint=f"Allowed values: {allowed}.",
     )

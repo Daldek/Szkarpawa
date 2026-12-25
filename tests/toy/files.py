@@ -35,6 +35,7 @@ COMMANDS: tuple[Command, ...] = (
                 "string_list",
                 "Attribution lines of the providers of the text.",
                 "Wiersze przypisania dostawców tekstu.",
+                split=False,
             ),
             FORCE,
             CHECK,

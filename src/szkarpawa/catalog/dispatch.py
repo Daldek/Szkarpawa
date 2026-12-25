@@ -20,28 +20,28 @@ All validation failures are :class:`~szkarpawa.InvalidParameterError`
 reason                 meaning (extra ``details`` keys)
 =====================  ============================================================
 ``unknown_option``     option not declared by the command (``allowed``)
-``required``           required option missing
-``one_of``             no or several complete ``one_of`` groups (``groups``,
-                       ``given``, ``missing``)
-``type``               wrong JSON type (``expected``, ``value``, ``got``; ``index``
+``unknown_command``    no command has the name (``command``, ``suggestions``)
+``missing_option``     required option missing, or no complete ``one_of`` group
+                       (``groups``, ``given``, ``missing``)
+``one_of``             several complete ``one_of`` groups (``groups``, ``given``), or
+                       two options of ``Command.exclusive`` (``given``)
+``wrong_type``         wrong JSON type (``expected``, ``value``, ``got``; ``index``
                        inside lists)
 ``not_finite``         NaN or infinity where a finite number is required
-``minimum``,           bound violated (``minimum``/``maximum``/``exclusive_minimum``/
-``maximum``,           ``exclusive_maximum``, ``value``)
-``exclusive_minimum``,
-``exclusive_maximum``
-``choice``             value not among the choices (``allowed``, ``value``)
+``out_of_range``       bound violated (``minimum``/``maximum``/``exclusive_minimum``/
+                       ``exclusive_maximum``, ``value``)
+``not_allowed``        value not among the choices (``allowed``, ``value``)
 ``empty``              empty string, path or list
 ``invalid_path``       path that cannot be used (NUL character, unresolvable)
 ``conflict``           a deprecated name of an option given beside the option, with
                        another value (``replacement``: the option)
 =====================  ============================================================
 
-A command that does not exist is a :class:`~szkarpawa.NotFoundError`; a path
-outside ``allowed_dirs`` is a :class:`~szkarpawa.ForbiddenPathError`.
+The first seven are the reasons every tool shares (Nogat AGI-3.3). A path outside
+``allowed_dirs`` is a :class:`~szkarpawa.ForbiddenPathError`.
 
 A former name of a command or of an option (``Command.deprecated_names``,
-``Option.deprecated_names``; Nogat ECO-101) is taken as the current one:
+``Option.former``; Nogat ECO-101) is taken as the current one:
 :func:`get_command` finds the command by it, :func:`validate_command` takes the option
 under its current name, and :func:`run_command` adds the notice ``deprecated`` to the
 envelope for each former name of the call.
@@ -81,7 +81,6 @@ from szkarpawa.catalog.spec import Command
 from szkarpawa.exceptions import (
     ForbiddenPathError,
     InvalidParameterError,
-    NotFoundError,
     SzkarpawaError,
 )
 
@@ -127,10 +126,9 @@ def get_command(tool: Tool, name_or_operation_id: str) -> Command:
 
     Raises
     ------
-    NotFoundError
-        If no command has this name; ``details.suggestions`` lists similar names.
     InvalidParameterError
-        If the argument is not a string.
+        If no command has this name (``details.reason`` ``unknown_command``;
+        ``details.suggestions`` lists similar names) or the argument is not a string.
     """
     return resolve_command(tool, name_or_operation_id)[0]
 
@@ -149,13 +147,13 @@ def resolve_command(
 
     Raises
     ------
-    NotFoundError, InvalidParameterError
+    InvalidParameterError
         As :func:`get_command`.
     """
     if not isinstance(name_or_operation_id, str):
         raise InvalidParameterError(
             f"Command name must be a string, got {type(name_or_operation_id).__name__}",
-            details={"option": "command", "reason": "type", "expected": "string"},
+            details={"option": "command", "reason": "wrong_type", "expected": "string"},
         )
     key = " ".join(name_or_operation_id.split())
     commands = tool.commands()
@@ -178,9 +176,14 @@ def resolve_command(
     hint = "Run 'commands list' to see all commands."
     if suggestions:
         hint = f"Did you mean: {', '.join(suggestions)}? " + hint
-    raise NotFoundError(
+    raise InvalidParameterError(
         f"Unknown command {name_or_operation_id!r}",
-        details={"command": name_or_operation_id, "suggestions": suggestions},
+        details={
+            "option": "command",
+            "reason": "unknown_command",
+            "command": name_or_operation_id,
+            "suggestions": suggestions,
+        },
         hint=hint,
     )
 
@@ -249,9 +252,21 @@ def _check_one_of(command: Command, given: set[str]) -> None:
     details["missing"] = missing
     raise InvalidParameterError(
         message,
-        details={"option": missing[0], **details},
+        details={"option": missing[0], **details, "reason": "missing_option"},
         hint=f"Give one complete group: {pretty}.",
     )
+
+
+def _check_at_most_one(command: Command, given: set[str]) -> None:
+    for group in command.exclusive:
+        both = [name for name in group if name in given]
+        if len(both) > 1:
+            raise InvalidParameterError(
+                f"Options {' and '.join(both)} of command {command.name!r} exclude "
+                "each other",
+                details={"option": both[-1], "reason": "one_of", "given": both},
+                hint=f"Give one of: {', '.join(group)}.",
+            )
 
 
 def validate_command(
@@ -283,10 +298,9 @@ def validate_command(
 
     Raises
     ------
-    NotFoundError
-        If the command does not exist.
     InvalidParameterError
-        If ``options`` is not a mapping, an option is unknown, required but
+        If the command does not exist, ``options`` is not a mapping, an option is
+        unknown, required but
         missing, of the wrong type or outside its bounds/choices, or the ``one_of``
         groups are not satisfied, or a former name of an option is given beside it
         with another value (``conflict``); see the module docstring for ``details``.
@@ -303,7 +317,7 @@ def _validated(
         raise InvalidParameterError(
             f"Options of command {command.name!r} must be a mapping name -> value, "
             f"got {type(given_options).__name__}",
-            details={"option": "options", "reason": "type", "expected": "object"},
+            details={"option": "options", "reason": "wrong_type", "expected": "object"},
         )
     given_options, former = command.current_options(given_options)
     notices = [
@@ -337,13 +351,14 @@ def _validated(
         if option.required and option.name not in given:
             raise InvalidParameterError(
                 f"Option {option.name!r} is required by command {command.name!r}",
-                details={"option": option.name, "reason": "required"},
+                details={"option": option.name, "reason": "missing_option"},
                 hint=(
                     f"Give '{option.name}' (CLI: {option.flag}); "
                     "'commands schema' lists all options."
                 ),
             )
     _check_one_of(command, given)
+    _check_at_most_one(command, given)
     result: dict[str, Any] = {}
     for option in command.options:
         if option.name in normalized:
@@ -377,7 +392,7 @@ def command_schema(tool: Tool, command: str | Command) -> Document:
 
     Raises
     ------
-    NotFoundError
+    InvalidParameterError
         If ``command`` does not exist.
     """
     return Document(
@@ -418,7 +433,7 @@ def list_commands(
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise InvalidParameterError(
             f"Option 'limit': must be an integer >= 1, got {limit!r}",
-            details={"option": "limit", "reason": "minimum", "minimum": 1},
+            details={"option": "limit", "reason": "out_of_range", "minimum": 1},
         )
     selected, page = paginate(commands, limit, cursor)
     return Document({**command_list(tool, selected), "page": page})
@@ -547,11 +562,9 @@ def check_command(
 
     Raises
     ------
-    NotFoundError
-        If the command does not exist.
     InvalidParameterError
-        If the command is read-only (it has no ``check`` mode, ``details.reason``
-        ``no_check``) or the options are invalid.
+        If the command does not exist or is read-only (it has no ``check`` mode,
+        ``details.reason`` ``no_check``), or the options are invalid.
     """
     command = _resolve(tool, name)
     if command.check is None:
@@ -614,10 +627,9 @@ def run_command(
 
     Raises
     ------
-    NotFoundError
-        If the command does not exist.
     InvalidParameterError
-        If the options are invalid (see :func:`validate_command`).
+        If the command does not exist or the options are invalid (see
+        :func:`validate_command`).
     ForbiddenPathError
         If a path option lies outside ``allowed_dirs``.
     SzkarpawaError

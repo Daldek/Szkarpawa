@@ -27,7 +27,6 @@ from szkarpawa.exceptions import (
     ERROR_CODES,
     ConflictError,
     InvalidParameterError,
-    NotFoundError,
 )
 from szkarpawa.guide import (
     GUIDE_FORMATS,
@@ -471,7 +470,7 @@ def test_a_stale_flow_stops_the_generator():
 
     for flow, error in (
         (wrong_option, InvalidParameterError),
-        (wrong_command, NotFoundError),
+        (wrong_command, InvalidParameterError),
         (wrong_tool, ValueError),
     ):
         with pytest.raises(error):
@@ -574,7 +573,7 @@ def test_unknown_format_is_a_validation_error():
         guide("html")
 
     assert caught.value.details["option"] == "format"
-    assert caught.value.details["reason"] == "choice"
+    assert caught.value.details["reason"] == "not_allowed"
 
 
 def test_declared_formats_are_the_guide_formats():

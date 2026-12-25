@@ -16,6 +16,7 @@ class ShortList(SzkarpawaWarning):
     """A list has fewer values than an estimate needs (a toy warning)."""
 
     template = "Only {count} value(s), fewer than {minimum}: the mean is uncertain."
+    template_pl = "Tylko {count} wartości, mniej niż {minimum}: średnia jest niepewna."
     keys = ("count", "minimum")
 
 
@@ -26,6 +27,7 @@ NOTICES = FRAMEWORK_NOTICES.extended(
             "warning",
             "{removed} of {total} values are negative and were removed",
             ("removed", "total"),
+            template_pl="{removed} z {total} wartości jest ujemnych i je usunięto",
         ),
         warning_spec(ShortList),
         own_text_spec(

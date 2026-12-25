@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from szkarpawa._install import install_command
 from szkarpawa.catalog.document import catalog_document
 from szkarpawa.catalog.lines import format_command
 from szkarpawa.cli import main
@@ -226,14 +227,13 @@ class TestHelp:
 
     def test_help_shows_defaults_and_boolean_pairs(self, capsys):
         _, out, _ = _run(capsys, "files", "write", "--help")
-        assert "--force, --no-force" in out
+        assert "--force " in out and "--no-force" not in out
         assert "(" + text("default_note", "pl", value=text("no", "pl")) + ")" in out
 
     def test_writing_commands_offer_check_and_force(self, capsys):
         _, out, _ = _run(capsys, "commands", "guide", "--help", "--lang", "en")
         assert "--output PATH" in out
-        assert "--force, --no-force" in out
-        assert "--check, --no-check" in out
+        assert "  --force " in out and "  --check " in out
 
     def test_help_explains_one_of_groups(self, capsys):
         _, out, _ = _run(capsys, "calc", "scale", "--help", "--lang", "en")
@@ -333,17 +333,72 @@ class TestRunning:
         base = ["files", "write", "--text", "x", "--output", str(tmp_path / "x.txt")]
         _, default = _json_run(capsys, *base, "--check", "--json")
         _, enabled = _json_run(capsys, *base, "--check", "--force", "--json")
-        _, disabled = _json_run(
-            capsys, *base, "--check", "--force", "--no-force", "--json"
-        )
+        _, disabled = _json_run(capsys, *base, "--check", "--no-force", "--json")
         assert default["inputs"]["force"] is False
         assert enabled["inputs"]["force"] is True
         assert disabled["inputs"]["force"] is False
 
+    @pytest.mark.parametrize(
+        "given",
+        [["1,2,3"], ["1", "2", "3"], ["1,2", "3"], ["[1, 2]", "3"]],
+    )
+    def test_the_values_of_a_list_add_up(self, capsys, given):
+        words = [word for text in given for word in ("--values", text)]
+        _, document = _json_run(capsys, "calc", "mean", *words, "--json")
+        assert document["inputs"]["values"] == [1, 2, 3]
+
+    def test_years_given_again_add_up(self, capsys):
+        words = ["--years", "1991-2000", "--years", "2001-2020"]
+        _, document = _json_run(capsys, "calc", "period", *words, "--json")
+        assert document["inputs"]["years"] == "1991-2020"
+
+    def test_a_text_that_may_hold_a_comma_is_never_split(self, capsys, tmp_path):
+        base = ["files", "write", "--text", "x", "--output", str(tmp_path / "x.txt")]
+        lines = ["Source: IMGW-PIB, 2024", "Copernicus, EU"]
+        flags = [word for line in lines for word in ("--attribution", line)]
+        array = ["--attribution", json.dumps(lines)]
+        for words in (flags, array):
+            _, document = _json_run(capsys, *base, "--check", *words, "--json")
+            assert document["inputs"]["attribution"] == lines
+        command = _command("files write")
+        line = format_command(TOOL, command, {"attribution": lines})
+        assert line.count("--attribution") == 2
+
+    @pytest.mark.parametrize(
+        ("words", "option", "flag"),
+        [
+            ([*ADD, "--a", "1.5"], "a", "--a"),
+            ([*GUIDE, "--check", "--no-check"], "check", "--check"),
+            (["--lang", "en", *ADD, "--lang", "en"], "lang", "--lang"),
+        ],
+    )
+    def test_an_option_of_one_value_is_given_once(self, capsys, words, option, flag):
+        code, document = _error(capsys, *words)
+        assert code == 2
+        assert document["details"] == {
+            "option": option,
+            "flag": flag,
+            "reason": "repeated_option",
+        }
+
+    def test_an_error_names_the_flag_as_typed(self, capsys):
+        for words, option, flag in (
+            (["calc", "add", "--a", "x", "--b", "1"], "a", "--a"),
+            (
+                ["calc", "divide", "--numerator", "-1", "--denominator", "1"],
+                "numerator",
+                "--numerator",
+            ),
+            (["calc", "period", "--years", "2001,2010"], "years", "--years"),
+        ):
+            _, document = _error(capsys, *words)
+            assert document["details"]["option"] == option
+            assert document["details"]["flag"] == flag
+
     def test_json_text_options(self, capsys):
         calls = [SUCCEEDING, {"command": "commands list", "options": {"limit": 1}}]
         _, document = _json_run(
-            capsys, "commands", "batch", "--calls", json.dumps(calls), "--json"
+            capsys, "commands", "batch", "--calls", json.dumps(calls), "--json", "-q"
         )
         expected = TOOL.run_command("commands batch", {"calls": calls})
         assert document == expected.to_dict()
@@ -374,13 +429,21 @@ class TestRunning:
         )
         assert document["inputs"]["input_file"] == str(RECORD)
 
-    def test_notices_are_part_of_the_summary(self, capsys):
-        code, out, _ = _run(capsys, "calc", "mean", "--values=-1,2,3")
+    def test_notices_go_to_stderr_in_the_language_and_quiet_leaves_them_out(
+        self, capsys
+    ):
+        mean = ("calc", "mean", "--values=-1,2,3")
+        code, out, err = _run(capsys, *mean)
         assert code == 0
-        lines = out.splitlines()
-        assert f"{text('notices')}:" in lines
-        warning = f"  [{text('level_warning')}] values_removed: "
-        assert any(line.startswith(warning) for line in lines)
+        assert "values_removed" not in out
+        warning = f"{text('level_warning').capitalize()} (values_removed): "
+        assert any(line.startswith(warning) for line in err.splitlines())
+        assert "usunięto" in err
+        assert "were removed" in _run(capsys, *mean, "--lang", "en")[2]
+
+        assert _run(capsys, *mean, "--quiet") == (0, out, "")
+        _, document = _json_run(capsys, *mean, "--json")
+        assert "values_removed" in {n["code"] for n in document["notices"]}
 
     def test_the_providers_lines_close_the_result(self, capsys):
         document = json.loads(RECORD.read_text(encoding="utf-8"))
@@ -447,19 +510,47 @@ class TestDeprecatedNames:
 
     def test_the_help_names_only_the_current_names(self, capsys):
         _, group, _ = _run(capsys, "calc", "--help")
-        assert "  add " in group and "plus" not in group
-        _, former, _ = _run(capsys, "calc", "plus", "--help")
+        commands, _, former = group.partition(text("former_title"))
+        assert "  add " in commands and "plus" not in commands
+        line = {"new": "calc add", "version": "2.0.0"}
+        assert text("former_name_removed", old="calc plus", **line) in former
+        _, old, _ = _run(capsys, "calc", "plus", "--help")
         _, current, _ = _run(capsys, "calc", "add", "--help")
-        assert former == current
-        assert "--addend" not in current
+        assert old == current
+        options, _, former = current.partition(text("former_title"))
+        assert "--addend" not in options
+        line = {"new": "--b", "version": "2.0.0"}
+        assert text("former_name_removed", old="--addend", **line) in former
+        assert (
+            text(
+                "former_name_removed", old="calc plus", new="calc add", version="2.0.0"
+            )
+            in former
+        )
+
+    @pytest.mark.parametrize("flag", [[], ["--json"]])
+    def test_a_failed_run_warns_of_every_former_name(self, capsys, flag):
+        """Before the error document, and where the words cannot be parsed too."""
+        for wrong in (["--addend", "x"], ["--addend=1", "--bogus"], ["--addend"]):
+            code, out, err = _run(
+                capsys, "calc", "plus", "--a", "1", *wrong, *flag, "--lang", "en"
+            )
+            assert (code, out) == (2, "")
+            lines = err.splitlines()
+            assert [line.partition(";")[0] for line in lines[:2]] == [
+                "Warning (deprecated): 'calc plus' is deprecated: use 'calc add'",
+                "Warning (deprecated): '--addend' is deprecated: use '--b'",
+            ]
+            _error_document(lines[-1])
 
     def test_a_former_option_name_must_agree_with_the_option(self, capsys):
-        code, document = _error(capsys, *ADD, "--addend", "3")
+        code, _, err = _run(capsys, *ADD, "--addend", "3", "--json")
         assert code == 2
-        assert document["details"] == {
+        assert _error_document(err.splitlines()[-1])["details"] == {
             "option": "addend",
             "reason": "conflict",
             "replacement": "b",
+            "flag": "--addend",
         }
 
 
@@ -492,22 +583,24 @@ class TestReplacedCommands:
         assert document == TOOL.run_command(name, document["inputs"]).to_dict()
 
     def test_its_readable_output_ends_with_the_notice(self, capsys):
-        code, out, _ = _run(capsys, "calc", "sum", "--a", "1", "--b", "2")
+        argv = ("calc", "sum", "--a", "1", "--b", "2", "--lang", "en")
+        code, _, err = _run(capsys, *argv)
 
         assert code == 0
-        assert "'calc sum' is deprecated: use 'abacus calc add'" in out
+        assert "'calc sum' is deprecated: use 'abacus calc add'" in err
 
-    def test_the_group_of_replaced_commands_only_is_unknown_alone(self, capsys):
-        for argv in (("legacy",), ("legacy", "--help"), ("legacy", "--schema")):
-            code, document = _error(capsys, *argv)
-            assert code == 3, argv
-            assert document["code"] == "not_found", argv
-            assert "legacy mean" not in document["details"]["suggestions"]
+    def test_the_help_of_its_group_says_what_replaces_it(self, capsys):
+        for argv in (("legacy",), ("legacy", "--help")):
+            code, out, _ = _run(capsys, *argv)
+            assert code == 0, argv
+            assert "legacy mean: " in out and "abacus series mean" in out
+        code, out, _ = _run(capsys, "legacy", "--schema")
+        assert (code, json.loads(out)["commands"]) == (0, [])
 
     def test_an_unknown_verb_is_not_answered_by_a_replaced_command(self, capsys):
         code, document = _error(capsys, "calc", "sums", "--a", "1", "--b", "2")
 
-        assert code == 3
+        assert code == 2
         assert "calc sum" not in document["details"]["suggestions"]
 
     def test_its_own_help_and_schema_still_describe_it(self, capsys):
@@ -524,10 +617,19 @@ class TestBatch:
     """``commands batch`` ends with the exit code of its outcome (ERR §1)."""
 
     def _batch(self, capsys, calls, *flags):
-        return _run(capsys, "commands", "batch", "--calls", json.dumps(calls), *flags)
+        argv = ("commands", "batch", "--calls", json.dumps(calls), *flags)
+        return _run(capsys, *argv)
+
+    def test_each_call_is_a_line_of_progress_that_quiet_turns_off(self, capsys):
+        calls = [SUCCEEDING, FAILING]
+        _, _, err = self._batch(capsys, calls, "--json")
+        assert err.splitlines() == [
+            f"[{n}/2] {call['command']}" for n, call in enumerate(calls, start=1)
+        ]
+        assert self._batch(capsys, calls, "--json", "--quiet")[2] == ""
 
     def test_some_failed_calls_end_with_the_exit_code_of_partial(self, capsys):
-        code, out, err = self._batch(capsys, [SUCCEEDING, FAILING], "--json")
+        code, out, err = self._batch(capsys, [SUCCEEDING, FAILING], "--json", "-q")
         assert (code, err) == (10, "")
         document = json.loads(out)
         validator("result-1").validate(document)
@@ -536,7 +638,7 @@ class TestBatch:
         assert document["result"]["n_failed"] == 1
 
     def test_only_failed_calls_end_with_the_exit_code_of_failed(self, capsys):
-        code, out, err = self._batch(capsys, [FAILING, FAILING], "--json")
+        code, out, err = self._batch(capsys, [FAILING, FAILING], "--json", "-q")
         assert (code, err) == (11, "")
         document = json.loads(out)
         validator("result-1").validate(document)
@@ -548,7 +650,8 @@ class TestBatch:
         assert json.loads(out)["status"] == "ok"
 
     def test_the_summary_of_a_partial_batch_is_printed_as_for_success(self, capsys):
-        code, out, err = self._batch(capsys, [SUCCEEDING, FAILING], "--lang", "en")
+        flags = ("--lang", "en", "-q")
+        code, out, err = self._batch(capsys, [SUCCEEDING, FAILING], *flags)
         assert (code, err) == (10, "")
         assert out.startswith(f"commands batch: {_command('commands batch').summary}\n")
 
@@ -763,10 +866,10 @@ class TestLanguage:
         setting = next(
             item for item in document["result"]["settings"] if item["key"] == "lang"
         )
-        assert (setting["value"], setting["source"]) == ("en", "environment")
-        assert setting["detail"] == "NOGAT_LANG"
+        assert (setting["value"], setting["source"]) == ("en", "env")
+        assert setting["name"] == "NOGAT_LANG"
         assert [
-            (item["name"], item["present"])
+            (item["name"], item["state"] == "present")
             for item in document["result"]["credentials"]
         ] == [
             ("TOY_FRONT_KEY", False),
@@ -813,7 +916,8 @@ class TestLanguage:
         assert code == 2
         assert document["details"] == {
             "option": "lang",
-            "reason": "choice",
+            "flag": "--lang",
+            "reason": "not_allowed",
             "allowed": ["pl", "en"],
             "value": "de",
         }
@@ -821,7 +925,7 @@ class TestLanguage:
     def test_lang_without_a_value(self, capsys):
         code, document = _error(capsys, *ADD, "--lang")
         assert code == 2
-        assert document["details"]["reason"] == "usage"
+        assert document["details"]["reason"] == "missing_value"
         assert document["command"] == "calc add"
 
     def test_the_error_document_is_english_the_explanation_follows_the_language(
@@ -899,30 +1003,31 @@ class TestErrors:
 
     def test_unknown_group_suggests_a_group(self, capsys):
         code, document = _error(capsys, "calcc", "add")
-        assert code == 3
-        assert document["code"] == "not_found"
+        assert code == 2
+        assert document["code"] == "validation_error"
+        assert document["details"]["reason"] == "unknown_command"
         assert document["details"]["suggestions"] == ["calc"]
         assert "command" not in document
 
     def test_operation_id_is_not_a_command_but_is_suggested(self, capsys):
         code, document = _error(capsys, "toy_calc_add")
-        assert code == 3
+        assert code == 2
         assert document["details"]["suggestions"] == ["calc add"]
 
     def test_a_mistyped_operation_id_suggests_the_command(self, capsys):
         code, document = _error(capsys, "calc_add")
-        assert code == 3
+        assert code == 2
         assert "calc add" in document["details"]["suggestions"]
 
     @pytest.mark.parametrize(("word", "meant"), [("servr", "server"), ("mpc", "mcp")])
     def test_a_mistyped_server_word_is_suggested(self, capsys, word, meant):
         code, document = _error(capsys, word)
-        assert code == 3
+        assert code == 2
         assert meant in document["details"]["suggestions"]
 
     def test_unknown_command_suggests_commands_of_the_group(self, capsys):
         code, document = _error(capsys, "calc", "addd", "--a", "1")
-        assert code == 3
+        assert code == 2
         assert document["details"]["suggestions"][0] == "calc add"
         assert "calc add" in document["hint"]
 
@@ -931,13 +1036,14 @@ class TestErrors:
         assert code == 2
         assert document["command"] == "slow count"
         assert document["details"]["reason"] == "unknown_option"
-        assert document["details"]["option"] == "--delay_s"
+        assert document["details"]["option"] == "delay_s"
+        assert document["details"]["flag"] == "--delay_s"
         assert "--delay-s" in document["hint"]
 
     def test_a_close_option_is_suggested(self, capsys):
         code, document = _error(capsys, *GUIDE, "--output-path", "x.txt")
         assert code == 2
-        assert document["details"]["option"] == "--output-path"
+        assert document["details"]["flag"] == "--output-path"
         assert "--output" in document["hint"]
 
     def test_there_is_no_short_o_option(self, capsys):
@@ -948,12 +1054,16 @@ class TestErrors:
     def test_leading_lang_without_a_value(self, capsys):
         code, document = _error(capsys, "--lang")
         assert code == 2
-        assert document["details"]["reason"] == "usage"
+        assert document["details"]["reason"] == "missing_value"
 
     def test_unknown_option_before_the_command(self, capsys):
         code, document = _error(capsys, "--a", "5", "calc", "add")
         assert code == 2
-        assert document["details"] == {"reason": "unknown_option", "option": "--a"}
+        assert document["details"] == {
+            "reason": "unknown_option",
+            "option": "a",
+            "flag": "--a",
+        }
 
     def test_unexpected_word(self, capsys):
         code, document = _error(capsys, *ADD, "extra")
@@ -963,20 +1073,20 @@ class TestErrors:
     def test_flag_without_its_value(self, capsys):
         code, document = _error(capsys, "calc", "add", "--a")
         assert code == 2
-        assert document["details"]["reason"] == "usage"
+        assert document["details"]["reason"] == "missing_value"
         assert document["command"] == "calc add"
 
     def test_missing_required_option_comes_from_the_catalog(self, capsys):
         code, document = _error(capsys, "calc", "add", "--a", "1")
         assert code == 2
-        assert document["details"] == {"option": "b", "reason": "required"}
+        assert document["details"] == {"option": "b", "reason": "missing_option"}
         assert "--b" in document["hint"]
 
     def test_text_of_the_wrong_type(self, capsys):
         code, document = _error(capsys, "calc", "add", "--a", "abc", "--b", "1")
         assert code == 2
         assert document["details"]["option"] == "a"
-        assert document["details"]["reason"] == "type"
+        assert document["details"]["reason"] == "wrong_type"
         assert document["command"] == "calc add"
 
     def test_value_out_of_range_comes_from_the_catalog(self, capsys):
@@ -984,20 +1094,25 @@ class TestErrors:
             capsys, "calc", "divide", "--numerator", "-1", "--denominator", "1"
         )
         assert code == 2
-        assert document["details"]["reason"] == "minimum"
+        assert document["details"]["reason"] == "out_of_range"
 
     def test_value_not_among_the_choices(self, capsys):
         code, document = _error(
             capsys, "calc", "mean", "--values", "1,2", "--mode", "median"
         )
         assert code == 2
-        assert document["details"]["reason"] == "choice"
+        assert document["details"]["reason"] == "not_allowed"
         assert document["details"]["allowed"] == ["arithmetic", "geometric"]
 
     def test_one_of_violation(self, capsys):
-        code, document = _error(capsys, "calc", "scale", "--value", "2")
-        assert code == 2
-        assert document["details"]["reason"] == "one_of"
+        scale = ("calc", "scale", "--value", "2")
+        for words, reason in (
+            (scale, "missing_option"),
+            ((*scale, "--factor", "2", "--percent", "5"), "one_of"),
+        ):
+            code, document = _error(capsys, *words)
+            assert code == 2
+            assert document["details"]["reason"] == reason
 
     def test_missing_input_file_is_not_found(self, capsys, tmp_path):
         code, document = _error(
@@ -1068,14 +1183,36 @@ class TestErrors:
         assert err.endswith("\n")
 
     def test_readable_error_comes_before_the_document(self, capsys):
-        code, readable, document = _readable_error(capsys, "calc", "add", "--a", "1")
+        argv = ("calc", "add", "--a", "1")
+        code, readable, document = _readable_error(capsys, *argv, "--lang", "en")
         assert code == 2
         assert document["code"] == "validation_error"
         assert readable == [
-            _first_line("validation_error", "pl"),
+            _first_line("validation_error", "en"),
             "  " + document["message"],
-            f"{text('hint', 'pl')}: {document['hint']}",
+            f"{text('hint', 'en')}: {document['hint']}",
         ]
+
+    @pytest.mark.parametrize(
+        ("argv", "said"),
+        [
+            (("calc", "add", "--a", "1"), "Brak wymaganej opcji --b"),
+            (("calc", "add", "--a", "x", "--b", "1"), "--a: x to nie jest liczba"),
+            (("calc", "add", "--a", "1", "--bogus", "2"), "--bogus"),
+            (("calc", "add", "--a", "1", "--a", "2", "--b", "1"), "--a"),
+            (("calc", "mean", "--values", "1", "--mode", "median"), "median"),
+            (("calc", "divide", "--numerator", "-1", "--denominator", "1"), "-1"),
+            (("cal",), "cal"),
+            (("files", "read", "--input-file", "absent.json"), "absent.json"),
+        ],
+    )
+    def test_a_polish_reader_gets_the_error_and_the_hint_in_polish(
+        self, capsys, argv, said
+    ):
+        _, readable, document = _readable_error(capsys, *argv)
+        assert said in readable[1]
+        assert document["message"] not in "\n".join(readable)
+        assert document["hint"] not in "\n".join(readable)
 
     def test_with_json_stderr_holds_only_the_document(self, capsys):
         code, out, err = _run(capsys, "calc", "add", "--a", "1", "--json")
@@ -1232,11 +1369,12 @@ class TestLogging:
         _, _, err = _run(capsys, *ADD)
         assert "a warning note" not in err and "an error note" in err
 
-    def test_an_invalid_level_in_the_environment_is_ignored(self, capsys, monkeypatch):
-        self._noisy(monkeypatch)
+    def test_an_invalid_level_in_the_environment_is_an_error(self, capsys, monkeypatch):
         monkeypatch.setenv("TOY_LOG_LEVEL", "loud")
-        _, _, err = _run(capsys, *ADD)
-        assert "a warning note" in err and "an info note" not in err
+        code, document = _error(capsys, *ADD)
+        assert code == 2
+        assert document["details"]["reason"] == "invalid_level"
+        assert document["details"]["name"] == "TOY_LOG_LEVEL"
 
     def test_verbose_and_quiet_exclude_each_other(self, capsys):
         code, document = _error(capsys, *ADD, "-v", "-q")
@@ -1349,21 +1487,15 @@ class TestMcp:
     def test_unknown_argument(self, capsys, mcp_stub):
         code, document = _error(capsys, "mcp", "--bogus")
         assert code == 2
-        assert document["details"]["reason"] == "usage"
+        assert document["details"]["reason"] == "unknown_option"
         assert mcp_stub == []
 
     @pytest.mark.parametrize(
         "argv", [("mcp", "--lang", "en"), ("--lang", "pl", "mcp"), ("mcp", "--lang=en")]
     )
-    def test_an_explicit_lang_is_refused_because_the_server_is_english(
-        self, capsys, mcp_stub, argv
-    ):
-        code, document = _error(capsys, *argv)
-        assert code == 2
-        assert document["code"] == "validation_error"
-        assert document["details"]["reason"] == "ineffective_option"
-        assert document["details"]["option"] == "--lang"
-        assert mcp_stub == []
+    def test_the_general_flag_lang_is_accepted(self, capsys, mcp_stub, argv):
+        assert _run(capsys, *argv) == (0, "", "")
+        assert len(mcp_stub) == 1
 
     def test_the_language_setting_of_the_environment_does_not_matter(
         self, capsys, mcp_stub, monkeypatch
@@ -1383,7 +1515,7 @@ class TestMcp:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "mcp"
-        assert "szkarpawa[mcp]" in document["hint"]
+        assert install_command("mcp") in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 
@@ -1428,21 +1560,26 @@ class TestServer:
             ("server", "--lang=en"),
         ],
     )
-    def test_an_explicit_lang_is_refused(self, capsys, serve_stub, argv):
-        code, document = _error(capsys, *argv)
-        assert code == 2
-        assert document["details"]["reason"] == "ineffective_option"
-        assert document["details"]["option"] == "--lang"
-        assert serve_stub == []
+    def test_the_general_flag_lang_is_accepted(self, capsys, serve_stub, argv):
+        assert _run(capsys, *argv)[0] == 0
+        assert len(serve_stub) == 1
 
     @pytest.mark.parametrize(
-        "argv",
-        [("--bogus",), ("--port", "70000"), ("--port", "eighty"), ("--port", "-1")],
+        ("argv", "reason"),
+        [
+            (("--bogus",), "unknown_option"),
+            (("--port",), "missing_value"),
+            (("--port", "70000"), "out_of_range"),
+            (("--port", "eighty"), "wrong_type"),
+            (("--port", "-1"), "wrong_type"),
+        ],
     )
-    def test_a_wrong_argument_is_a_validation_error(self, capsys, serve_stub, argv):
+    def test_a_wrong_argument_is_a_validation_error(
+        self, capsys, serve_stub, argv, reason
+    ):
         code, document = _error(capsys, "server", *argv)
         assert code == 2
-        assert document["details"]["reason"] == "usage"
+        assert document["details"]["reason"] == reason
         assert serve_stub == []
 
     def test_a_server_of_this_computer_has_no_warning(self, capsys, serve_stub):
@@ -1476,7 +1613,7 @@ class TestServer:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "server"
-        assert "szkarpawa[server]" in document["hint"]
+        assert install_command("server") in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 

@@ -4,6 +4,91 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [0.8.0] - 2026-12-25
+
+### The command line: one convention (Nogat AGI §3)
+
+| Before | Now | To do |
+|---|---|---|
+| an unknown group or command: `not_found`, exit 3 | `validation_error`, exit 2, `details.reason` `unknown_command`, in every interface; `get_command` raises `InvalidParameterError` | branch on the reason, not on exit 3 |
+| the last value of a repeated flag won in silence | the values of a list add up; an option of one value given twice is `validation_error`, `repeated_option` | give it once |
+| `--attribution` split at commas | `Option(split=False)`: a text per flag, or a JSON array | declare it for texts that may hold a comma |
+| reasons `required`, `type`, `minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `choice`, `repeated` | the shared `missing_option`, `wrong_type`, `out_of_range` (the bound beside it), `not_allowed`, `repeated_option`; no complete group of `one_of` is `missing_option` | read the new reasons |
+| `details.option` of an unknown flag was the flag | `option` is the name, `flag` the flag as typed, also beside other errors of an option | read `flag` |
+| a flag without its value: `usage` | `missing_value` | |
+| a missing file had no reason | `path_missing` | |
+| `--check, --no-check` in the help | `--check`, `--force` and `--yes` are given or not; `--no-check` and `--no-force` are read and not shown, and a canonical line leaves them out | |
+| `--json` and the error document with blanks | compact JSON, one line | |
+| notices at the end of the readable summary | on stderr, without `--json`; `--quiet` leaves them out | read them in `notices` of `--json` |
+| a readable error had a Polish title and an English text | Polish, by `details.reason`; the English text where a tool gives no Polish one | `Tool.error_texts_pl` |
+| `config show`: `detail` of a setting | `name` | read `name` |
+| its source `environment` | `env` | |
+| its `present` of a credential | left out: `state` says it | read `state` |
+| its `store` `null` in every tool | `root`, `source`, `name`, `exists`, `size_bytes` of a tool with a store | |
+| an unknown `log_level` of a variable or `nogat.toml` was left out in silence | `validation_error`, `invalid_level` | repair the setting |
+| `mcp` and `server` refused `--lang`, and an unknown flag was `usage` | they take every general flag; `unknown_option` | |
+| a progress callback took `done`, `total` | `done`, `total`, `unit` | take a third argument |
+
+- `parse_command` refuses `--help` and `--version` joined to another short flag too
+  (`-qh`, `-qV`): it printed the help and ended the program, or read a call without its
+  options.
+- `szkarpawa.testing.formulas.strategies` draws the inputs of a property test as numbers
+  one can measure: 6 significant digits, none smaller than a millionth of the typical
+  range. `realistic` does it to inputs a test draws itself.
+- `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
+  the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
+  `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
+  option has `path_role="root"`. `root` and `output_dir` of one command exclude each
+  other by themselves; `Command.at_most_one` names other such groups.
+- Progress of the command line: `[i/n] unit` on stderr as each unit begins, with
+  `report_progress(done, total, unit)`; `--quiet` turns it off. `commands batch` names
+  the command of each call.
+- The help of the program, of a group, of `mcp` and of `server` ends with examples, and an
+  example names an input file by its name alone.
+- `NoticeSpec.template_pl` and `SzkarpawaWarning.template_pl`: the Polish text of a notice
+  for a person; every document stays in English.
+- `config show` has computation version 3; the `root` of its `store` is absolute.
+- `render(template, details, lang)`: in Polish a shortened list ends in Polish too.
+- Old names warn everywhere (Nogat AGI-3.20): in `notices` as before, in the help of the
+  command and of its group, and on stderr of a failed run, before the error document. The
+  group of a command another program replaces has a help too. `cli.json` marks them
+  `deprecated` with `replaced_by`, and `removed_in` where the tool has it. An option that names a path may have old names.
+- `MergedOptions` (`Option.merges`): several old options that together are one new one,
+  each with its own check and warning: `first_year` and `last_year`, now `years`.
+- The option type `years` (`2024`, `1991-2020`, `1991-`, `2001,2010-2012`), with
+  `year_bounds` for a command of one period, `year_range`, `parse_years` and `YearRange`.
+- `Option.format` (`date`, `date-time`), published in the catalog.
+- `szkarpawa.nogat_cli`, Nogat's checks of a program against the convention, for a tool's
+  `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again. A
+  tool without a call that writes, reads a file or takes a box says why in `waits`.
+- `commands schema` has computation version 3 and `commands batch` 2: their errors change.
+
+### The contract suite
+
+- `ToolContract` has one test more, `test_documents_state_no_computation_version`: a
+  document that gives a command's `computation_version` as a number fails. Two released
+  tools gave numbers that were one too low. To do in a tool: replace the numbers by „`<tool>
+  commands schema` gives it”.
+
+### Fixed
+
+- **A name given twice in a JSON object is refused** (`invalid_json`, of an option
+  `wrong_type`): in the options of a command, the body of a request, a line of
+  `commands batch` and the files of `read_json`. The last value won in silence, while a
+  repeated flag and a repeated name of a query were refused already.
+- **Years of fewer than four digits are refused** (`out_of_range`): `91-` was the whole
+  record and `91-2020` all of it up to 2020.
+- The command that installs a missing extra (`mcp`, `server`) is right in a development version too: it
+  names the commit that is installed, or `uv sync --all-extras` in a checkout; it named the
+  tag of a release that did not exist.
+
+### Changed
+
+- The code between two releases carries the development version `0.8.0.dev0` (Nogat REL-1.1); it
+  called itself 0.7.0, a release it is not. The install commands of the documents name the
+  last release until the next one, and the contract suite accepts that: its tag from the CHANGELOG, or a
+  commit.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

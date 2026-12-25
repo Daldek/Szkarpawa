@@ -17,8 +17,10 @@ Canonical form
   flag and value: a number in its shortest exact form (``8.2``, ``50``, ``1e-05``), a
   list comma-separated (a list of strings that holds a comma or a blank item as JSON
   text, a list of one item of an option that takes a number or a list as ``[0.95]``),
-  an object as compact JSON, a boolean as ``--flag`` or ``--no-flag``; a value
-  that starts with ``-`` is joined to its flag by ``=`` (``--offset=-5``);
+  a list of texts that are never split (``Option.split`` false) as the flag once per
+  text, an object as compact JSON, a boolean as ``--flag`` or ``--no-flag``
+  (``--check``, ``--force`` and ``--yes`` are given or not); a value that starts with
+  ``-`` is joined to its flag by ``=`` (``--offset=-5``);
 * then the run flags, which change how a call is shown, not what it computes, in the
   order ``--json``, ``--lang pl|en``, ``--verbose``, ``--quiet``;
 * every word quoted for a POSIX shell (``shlex``): ``--name 'Kamiennik — Świerzawa'``.
@@ -38,7 +40,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from szkarpawa._serialization import to_jsonable
-from szkarpawa.catalog.spec import LANGUAGES, Command, Option
+from szkarpawa.catalog.spec import LANGUAGES, SWITCHES, Command, Option
 from szkarpawa.exceptions import InvalidParameterError
 
 if TYPE_CHECKING:
@@ -136,7 +138,8 @@ def option_arguments(command: Command, options: Mapping[str, object]) -> list[st
     list of str
         Words to put after ``hydrolog <group> <command>``: ``--flag value`` pairs
         (``--flag=value`` for a value that starts with ``-``) in catalog order and
-        ``--flag``/``--no-flag`` for booleans.
+        ``--flag``/``--no-flag`` for booleans (nothing for a ``--check``, ``--force``
+        or ``--yes`` that is false).
     """
     words: list[str] = []
     for option in command.options:
@@ -144,14 +147,27 @@ def option_arguments(command: Command, options: Mapping[str, object]) -> list[st
         if value is None:
             continue
         if option.type == "boolean":
-            words.append(option.flag if value else "--no-" + option.flag[2:])
+            if value:
+                words.append(option.flag)
+            elif option.name not in SWITCHES:
+                words.append("--no-" + option.flag[2:])
             continue
-        rendered = _value_text(option, value)
-        if rendered.startswith("-"):
-            words.append(f"{option.flag}={rendered}")
-        else:
-            words.extend((option.flag, rendered))
+        for rendered in _texts(option, value):
+            if rendered.startswith("-"):
+                words.append(f"{option.flag}={rendered}")
+            else:
+                words.extend((option.flag, rendered))
     return words
+
+
+def _texts(option: Option, value: Any) -> list[str]:
+    """Return the text of each flag that gives ``value``: one but for whole texts."""
+    if option.split:
+        return [_value_text(option, value)]
+    texts = [str(item) for item in value]
+    if any(not text.strip() or text.lstrip().startswith("[") for text in texts):
+        return [json.dumps(texts, ensure_ascii=False)]
+    return texts
 
 
 def _form(option: Option, value: object) -> Any:
@@ -185,7 +201,7 @@ def _given_options(command: Command, options: object) -> dict[str, Any]:
         raise InvalidParameterError(
             f"Options of command {command.name!r} must be a mapping name -> value, "
             f"got {type(options).__name__}",
-            details={"option": "options", "reason": "type", "expected": "object"},
+            details={"option": "options", "reason": "wrong_type", "expected": "object"},
         )
     options, _ = command.current_options(options)
     known = [option.name for option in command.options]
@@ -216,7 +232,7 @@ def _run_arguments(run: object) -> list[str]:
     if not isinstance(run, Mapping):
         raise InvalidParameterError(
             f"The run flags must be a mapping name -> value, got {type(run).__name__}",
-            details={"option": "run", "reason": "type", "expected": "object"},
+            details={"option": "run", "reason": "wrong_type", "expected": "object"},
         )
     for key in run:
         if key not in RUN_FLAGS:
@@ -241,7 +257,7 @@ def _run_arguments(run: object) -> list[str]:
                     f"Run flag 'lang': {value!r} is not one of: {', '.join(LANGUAGES)}",
                     details={
                         "option": "lang",
-                        "reason": "choice",
+                        "reason": "not_allowed",
                         "allowed": list(LANGUAGES),
                         "value": value if isinstance(value, str) else repr(value),
                     },
@@ -252,7 +268,7 @@ def _run_arguments(run: object) -> list[str]:
         else:
             raise InvalidParameterError(
                 f"Run flag {name!r} must be true or false, got {value!r}",
-                details={"option": name, "reason": "type", "expected": "boolean"},
+                details={"option": name, "reason": "wrong_type", "expected": "boolean"},
             )
     return words
 
@@ -286,12 +302,12 @@ def format_command(
 
     Raises
     ------
-    NotFoundError
-        If the command does not exist (``details.suggestions``).
     InvalidParameterError
-        If an option or a run flag is unknown (``details.reason`` ``unknown_option``)
-        or a value does not have the type of its option or flag (``type``, ``empty``,
-        ``not_finite``, ``choice`` of ``lang``); ``details.option`` names it. Bounds,
+        If the command does not exist (``details.reason`` ``unknown_command``, with
+        ``suggestions``), an option or a run flag is unknown (``unknown_option``)
+        or a value does not have the type of its option or flag (``wrong_type``,
+        ``empty``, ``not_finite``, ``not_allowed`` of ``lang``); ``details.option``
+        names it. Bounds,
         the choices of an option, required options and ``one_of`` groups are not
         checked: a line is written for any call, and the run judges it.
 
@@ -333,7 +349,7 @@ def _words(tool: Tool, line: str | Sequence[str]) -> list[str]:
     else:
         raise InvalidParameterError(
             "A line must be a string or a sequence of strings",
-            details={"option": "line", "reason": "type", "expected": "string"},
+            details={"option": "line", "reason": "wrong_type", "expected": "string"},
         )
     return words[1:] if words[:1] == [tool.name] else words
 
@@ -370,7 +386,8 @@ def parse_command(tool: Tool, line: str | Sequence[str]) -> ParsedCommand:
     """Read a command line into its call, as the tool's command line reads it.
 
     The general flags may stand before the group or after the command; a flag takes
-    its value from the next word or after ``=``; a later value of an option wins.
+    its value from the next word or after ``=``; the values of a list given again add
+    up, and an option of one value is given once (AGI-3.12).
 
     Parameters
     ----------
@@ -387,17 +404,17 @@ def parse_command(tool: Tool, line: str | Sequence[str]) -> ParsedCommand:
 
     Raises
     ------
-    NotFoundError
-        If the line names a group or a command that does not exist.
     InvalidParameterError
-        A ``validation_error`` with ``details.reason`` ``usage`` (a
+        A ``validation_error`` with ``details.reason`` ``unknown_command`` for a group
+        or a command that does not exist; ``usage`` (a
         :class:`~szkarpawa.cli.parser.UsageError`) for a text that is no shell line, a
         line without a command or with a group alone (``details.allowed``), ``mcp`` or
         ``server``,
         ``--help``, ``--version`` or ``--schema`` (a description, not a call), an
-        unknown flag (``unknown_option``) or a flag without its value; ``type`` for
-        the text of an option that does not have the syntax of its type; ``choice``
-        for a ``--lang`` other than ``pl`` and ``en``.
+        unknown flag (``unknown_option``), a flag without its value
+        (``missing_value``) or given twice (``repeated_option``); ``wrong_type`` for
+        the text of an option that does not have the syntax of its type;
+        ``not_allowed`` for a ``--lang`` other than ``pl`` and ``en``.
 
     Examples
     --------
@@ -405,27 +422,22 @@ def parse_command(tool: Tool, line: str | Sequence[str]) -> ParsedCommand:
     ParsedCommand(command='tc kirpich', options={'length_km': 8.2}, run={'json': True})
     """  # noqa: E501
     from szkarpawa.cli.args import peek, resolve_lang, split_arguments
-    from szkarpawa.cli.parser import UsageError, parse_command_line
+    from szkarpawa.cli.parser import not_a_call, parse_command_line
 
     words = _words(tool, line)
     describing = next((word for word in words if word in _DESCRIBING), None)
     if describing is not None:
-        raise UsageError(
-            f"The line asks for {describing}, which describes a command instead of "
-            "calling it",
-            details={"option": describing},
-            hint="Leave out --help, --version and --schema.",
-        )
+        raise not_a_call(describing)
     invocation = split_arguments(words)
     command = _command(tool, invocation.words)
-    parsed = parse_command_line(command, invocation.rest, "en")
+    parsed = parse_command_line(command, invocation.rest, "en", reads_call=True)
     run: dict[str, Any] = {}
     flags = invocation.flags
     if flags.json or parsed.json:
         run["json"] = True
-    _, lang = peek(words)
-    if lang is not None:
-        run["lang"] = resolve_lang(lang)
+    _, languages = peek(words)
+    if languages:
+        run["lang"] = resolve_lang(languages)
     if flags.verbose or parsed.verbose:
         run["verbose"] = True
     if flags.quiet or parsed.quiet:
