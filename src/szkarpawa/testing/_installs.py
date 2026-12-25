@@ -44,9 +44,12 @@ _LOOSE: Final = re.compile(
     r"(?!@(?:v\d+\.\d+\.\d+|[0-9a-f]{40}|v?[<{]))"
 )
 """The repository of a project without a tag, a commit or a placeholder for one."""
+_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 _JOINED: Final = re.compile(r"[\"']\s*\n\s*f?[\"']")
 """Two literals of Python that make one text."""
 _RELEASE: Final = re.compile(r"\d+\.\d+\.\d+")
+_RELEASED: Final = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-", re.MULTILINE)
+"""The heading of a release in a CHANGELOG, which has its date."""
 
 
 def inexact_commands(text: str) -> list[str]:
@@ -78,6 +81,15 @@ def _requirements(root: Path) -> list[str]:
     return [*project.get("dependencies", []), *(r for extra in extras for r in extra)]
 
 
+def _last_release(root: Path) -> str | None:
+    """Return the last release of the CHANGELOG, None before the first."""
+    for name in ("CHANGELOG.md", "docs/CHANGELOG.md"):
+        if (root / name).is_file():
+            found = _RELEASED.search((root / name).read_text(encoding="utf-8"))
+            return None if found is None else found[1]
+    return None
+
+
 def install_problems(root: Path, project: str, version: str) -> Iterator[str]:
     """Yield what is inexact or old in the install commands of a repository.
 
@@ -89,7 +101,8 @@ def install_problems(root: Path, project: str, version: str) -> Iterator[str]:
         The name of its Git repository (``"Statystyk"``).
     version : str
         The version that runs. The commands of a release name its tag; those of a
-        development version, which has none, a commit.
+        development version, which has none, the tag of the last release of the
+        CHANGELOG or a commit.
 
     Yields
     ------
@@ -97,16 +110,18 @@ def install_problems(root: Path, project: str, version: str) -> Iterator[str]:
         One problem: the file and the command, the reference or the requirement.
     """
     address = re.compile(rf"/Daldek/{project}(?:\.git)?@(v?[^\s\"'`\\]+)")
-    release = _RELEASE.fullmatch(version) is not None
-    current = re.compile(rf"v{re.escape(version)}" if release else r"[0-9a-f]{40}")
-    wanted = f"v{version}" if release else "a commit: this version has no tag"
+    release = version if _RELEASE.fullmatch(version) else _last_release(root)
+    tag = None if release is None else f"v{release}"
+    exact = release == version
+    wanted = tag if exact else "a commit" if tag is None else f"{tag} or a commit"
     named = set()
     for name, text in _documents(root):
         for command in inexact_commands(text):
             yield f"{name}: {command}"
         for reference in address.findall(text):
             named.add(name)
-            if not re.match(r"v?[<{]", reference) and not current.match(reference):
+            commit = not exact and _COMMIT.fullmatch(reference)
+            if not (reference == tag or commit or re.match(r"v?[<{]", reference)):
                 yield f"{name}: installs {project} at {reference}, not at {wanted}"
     for name in _GUIDES:
         if name not in named:

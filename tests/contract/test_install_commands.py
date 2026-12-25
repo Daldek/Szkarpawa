@@ -1,9 +1,9 @@
 """Szkarpawa's own install commands are exact (Nogat REL-5.1).
 
-Each names the Git address with the tag of the version that runs, or a commit for a
-development version: the hints of the errors, the documents and the metadata. The checks
-are those of the contract suite (``tests/contract/test_tool_contract.py`` shows what
-they find).
+Each names the Git address with the tag of the version that runs, for a development
+version that of the last release or a commit: the hints of the errors, the documents
+and the metadata. The checks are those of the contract suite
+(``tests/contract/test_tool_contract.py`` shows what they find).
 """
 
 from pathlib import Path

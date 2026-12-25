@@ -14,7 +14,7 @@ Prerequisites: Git and [uv](https://docs.astral.sh/uv/getting-started/installati
 
 ```sh
 uv venv .venv
-uv pip install "szkarpawa @ git+https://github.com/Daldek/Szkarpawa.git@fa76ffa14e5f19eeb498f7acde8191e2740a7c0c"
+uv pip install "szkarpawa @ git+https://github.com/Daldek/Szkarpawa.git@v0.7.0"
 .venv/bin/python -c "import szkarpawa; print(szkarpawa.__version__)"
 ```
 

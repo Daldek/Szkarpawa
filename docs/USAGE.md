@@ -6,7 +6,7 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@fa76ffa14e5f19eeb498f7acde8191e2740a7c0c"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.7.0"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the
@@ -403,8 +403,8 @@ pytest then runs, with a case per command:
   `mypy --strict`;
 - the install commands (REL-5.1) of the sources, documents, guides, `interface/` and
   metadata: each gives the Git address with a tag or a commit, and those of the tool
-  itself the version that runs (a development version, which has no tag, a commit), so a
-  release raises them with `__version__`; `README.md` and `docs/USAGE.md` have one. The
+  itself the version that runs (a development version, which has no tag, the last
+  release of the CHANGELOG or a commit), so a release raises them with `__version__`; `README.md` and `docs/USAGE.md` have one. The
   CHANGELOG and the decision records are not read.
 
 The suite calls the console script `<tool>` that the package installs. A tool whose

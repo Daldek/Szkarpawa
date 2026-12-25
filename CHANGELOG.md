@@ -70,7 +70,8 @@ All notable changes to Szkarpawa. The format follows
 
 - The code between two releases carries the development version `0.8.0.dev0` (Nogat REL-1.1); it
   called itself 0.7.0, a release it is not. The install commands of the documents name the
-  commit of the last release until the next one has a tag (Nogat REL-5.1).
+  last release until the next one, and the contract suite accepts that: its tag from the CHANGELOG, or a
+  commit.
 
 ## [0.7.0] - 2026-12-24
 
