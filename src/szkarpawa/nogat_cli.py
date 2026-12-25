@@ -217,7 +217,10 @@ def _files(scratch: Path) -> dict[str, str]:
 
 def _placeless(text: str, scratch: Path) -> str:
     """Return a text without the run's own directory, so that two runs compare."""
-    for path in sorted({str(scratch), str(scratch.resolve())}, key=len, reverse=True):
+    places = {scratch, scratch.resolve()}
+    # On Windows a program may print its paths with either separator.
+    paths = {str(place) for place in places} | {place.as_posix() for place in places}
+    for path in sorted(paths, key=len, reverse=True):
         for form in (json.dumps(path)[1:-1], path):
             text = text.replace(form, "<scratch>")
     return text
