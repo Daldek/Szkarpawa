@@ -32,6 +32,9 @@ All notable changes to Szkarpawa. The format follows
 - `parse_command` refuses `--help` and `--version` joined to another short flag too
   (`-qh`, `-qV`): it printed the help and ended the program, or read a call without its
   options.
+- `szkarpawa.testing.formulas.strategies` draws the inputs of a property test as numbers
+  one can measure: 6 significant digits, none smaller than a millionth of the typical
+  range. `realistic` does it to inputs a test draws itself.
 - `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
   the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
   `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
