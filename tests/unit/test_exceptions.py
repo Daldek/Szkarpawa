@@ -241,7 +241,7 @@ class TestErrorDocument:
             "Option 'denominator': must be >= 0, got -1",
             details={
                 "option": "denominator",
-                "reason": "minimum",
+                "reason": "out_of_range",
                 "minimum": 0,
                 "value": -1,
             },
@@ -266,7 +266,7 @@ class TestErrorDocument:
             "hint": "Use 0 or more.",
             "details": {
                 "option": "denominator",
-                "reason": "minimum",
+                "reason": "out_of_range",
                 "minimum": 0,
                 "value": -1,
             },

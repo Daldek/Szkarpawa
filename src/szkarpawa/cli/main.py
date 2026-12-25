@@ -15,8 +15,8 @@ The command line is generated from the tool's catalog (:meth:`Tool.commands`)::
     <tool> [--version]
 
 ``main`` returns the exit status instead of exiting: ``0`` on success, the exit code of
-the error (:data:`szkarpawa.exceptions.ERROR_CODES`) on failure -- ``2`` for an invalid
-command line or option value, ``3`` for an unknown command or a missing file, ``4`` for
+the error (:data:`szkarpawa.exceptions.ERROR_CODES`) on failure -- ``2`` for an unknown
+command, an invalid command line or option value, ``3`` for a missing file, ``4`` for
 an output file that already exists (``conflict``), ``6`` for a missing optional extra,
 ``7`` for malformed input data, ``9`` for an unwritable output, ``12`` for a forbidden
 path, ``13`` for an impossible calculation and ``1`` for a bug -- ``130`` after Ctrl-C
@@ -30,20 +30,25 @@ Output
 Without ``--json`` the result is a short summary in the language of ``--lang``
 (:mod:`szkarpawa.cli.render`); with ``--json`` it is the ``<tool>-result/1`` envelope,
 the only thing on stdout (AGI-3.2). ``--schema`` prints the ``<tool>-commands/1``
-description of the command instead of running it.
+description of the command instead of running it. The notices of a result are in the
+envelope with ``--json`` and on stderr without it; the progress of a call of many units
+goes to stderr in both modes, a line ``[i/n] <unit>`` as each begins (AGI-3.18).
+``--quiet`` leaves both out.
 
 On an error stdout stays empty and the **last line of stderr** is the compact
 ``<tool>-error/1`` document, in English, with and without ``--json`` (AGI-3.3).
 Without ``--json`` a readable explanation in the language of ``--lang`` comes before
-it. Ctrl-C prints only a short text (an outcome, not an error).
+it, and in both modes first a line for each former name the call used (the notice
+``deprecated``, AGI-3.20), which the envelope carries on success. Ctrl-C prints only a
+short text (an outcome, not an error).
 
 Logs
 ----
 ``-v/--verbose`` and ``-q/--quiet`` set the level of the loggers of the tool's package
 (:attr:`Tool.package`) and of ``szkarpawa`` to ``debug`` and ``error``; otherwise
 ``<TOOL>_LOG_LEVEL`` (or ``NOGAT_LOG_LEVEL``, ``nogat.toml``) decides, ``warning`` by
-default. The handler writes to stderr and lives only while :func:`main` runs
-(DEV-12.2).
+default; an unknown level is a ``validation_error``. The handler writes to
+stderr and lives only while :func:`main` runs (DEV-12.2).
 """
 
 from __future__ import annotations
@@ -62,8 +67,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, NoReturn, TextIO
 
 from szkarpawa._errors import OUTCOMES
+from szkarpawa._progress import reporting as progress_to
 from szkarpawa._settings import resolve_setting
-from szkarpawa.catalog.dispatch import run_command
+from szkarpawa.catalog.dispatch import replaced_notice, run_command
 from szkarpawa.catalog.document import catalog_document
 from szkarpawa.catalog.spec import Command, Lang
 from szkarpawa.cli.args import (
@@ -83,18 +89,22 @@ from szkarpawa.cli.parser import (
     build_root_parser,
     build_server_parser,
     by_group,
+    general_flags,
+    option_name,
     parse_command_line,
+    tcp_port,
+    with_flag,
 )
-from szkarpawa.cli.render import render_error, render_result
+from szkarpawa.cli.render import render_error, render_notices, render_result
 from szkarpawa.cli.texts import env_lang, text
 from szkarpawa.exceptions import (
     InvalidParameterError,
-    NotFoundError,
     SzkarpawaError,
     error_document,
 )
 
 if TYPE_CHECKING:
+    from szkarpawa.catalog.envelope import Notice
     from szkarpawa.tool import Tool
 
 __all__ = ["EXIT_INTERRUPTED", "main"]
@@ -126,6 +136,7 @@ class _Reporting:
     json: bool
     lang: Lang
     command: str | None = None
+    deprecated: list[Notice] = field(default_factory=list)
     log_handler: logging.Handler | None = None
     log_levels: dict[str, int] = field(default_factory=dict)
 
@@ -217,11 +228,23 @@ def _encodable(value: str, stream: TextIO) -> bool:
 
 
 def _json_text(document: object, stream: TextIO, indent: int | None = None) -> str:
-    r"""JSON text of ``document``; escaped (``\uXXXX``) only if ``stream`` needs it."""
-    rendered = json.dumps(document, ensure_ascii=False, allow_nan=False, indent=indent)
-    if _encodable(rendered, stream):
-        return rendered
-    return json.dumps(document, ensure_ascii=True, allow_nan=False, indent=indent)
+    r"""JSON text of ``document``; escaped (``\uXXXX``) only if ``stream`` needs it.
+
+    Compact, one line without a space after ``,`` and ``:`` (AGI-3.3), unless indented.
+    """
+    separators = (",", ":") if indent is None else None
+
+    def dumps(ensure_ascii: bool) -> str:
+        return json.dumps(
+            document,
+            ensure_ascii=ensure_ascii,
+            allow_nan=False,
+            indent=indent,
+            separators=separators,
+        )
+
+    rendered = dumps(False)
+    return rendered if _encodable(rendered, stream) else dumps(True)
 
 
 def _write(stream: TextIO, value: str) -> None:
@@ -259,7 +282,26 @@ def _terminal_width() -> int:
 # --- lookup ---------------------------------------------------------------------------
 
 
-def _unknown_group(tool: Tool, word: str, commands: Sequence[Command]) -> NotFoundError:
+def _unknown_command(
+    name: str, suggestions: Sequence[str], what: str, hint: str
+) -> InvalidParameterError:
+    """Return the error of a group or a command that does not exist (AGI-3.3)."""
+    if suggestions:
+        hint = f"Did you mean: {', '.join(suggestions)}? " + hint
+    return InvalidParameterError(
+        f"Unknown {what} {name!r}",
+        details={
+            "reason": "unknown_command",
+            "command": name,
+            "suggestions": list(suggestions),
+        },
+        hint=hint,
+    )
+
+
+def _unknown_group(
+    tool: Tool, word: str, commands: Sequence[Command]
+) -> InvalidParameterError:
     """Error for a first word that is no group; suggests groups and operation ids."""
     by_operation = {command.operation_id: command.name for command in commands}
     suggestions: list[str] = []
@@ -271,13 +313,11 @@ def _unknown_group(tool: Tool, word: str, commands: Sequence[Command]) -> NotFou
         close = difflib.get_close_matches(word, list(by_operation), n=3, cutoff=0.6)
         suggestions += [by_operation[item] for item in close]
         suggestions = list(dict.fromkeys(suggestions))[:3]
-    hint = f"Run '{tool.name} --help' to see the command groups."
-    if suggestions:
-        hint = f"Did you mean: {', '.join(suggestions)}? " + hint
-    return NotFoundError(
-        f"Unknown command group {word!r}",
-        details={"command": word, "suggestions": suggestions},
-        hint=hint,
+    return _unknown_command(
+        word,
+        suggestions,
+        "command group",
+        f"Run '{tool.name} --help' to see the command groups.",
     )
 
 
@@ -301,17 +341,42 @@ def _find_command(
         n=3,
         cutoff=0.6,
     )
-    hint = f"Run '{tool.name} {group} --help' to see the commands of the group."
-    if close:
-        hint = f"Did you mean: {', '.join(close)}? " + hint
-    raise NotFoundError(
-        f"Unknown command {name!r}",
-        details={"command": name, "suggestions": close},
-        hint=hint,
+    raise _unknown_command(
+        name,
+        close,
+        "command",
+        f"Run '{tool.name} {group} --help' to see the commands of the group.",
     )
 
 
+def _deprecations(
+    tool: Tool, command: Command, former: str | None, words: Sequence[str]
+) -> list[Notice]:
+    """Return the notice of each former name a command line uses, as it is typed."""
+    replaced = replaced_notice(tool, command)
+    found = [] if replaced is None else [replaced]
+    if former is not None:
+        found.append(tool.notices.deprecated(former, command.name, tool.removed_in))
+    flags = {
+        old.flag: option.flag for option in command.options for old in option.former
+    }
+    typed = dict.fromkeys(word.partition("=")[0] for word in words)
+    found.extend(
+        tool.notices.deprecated(flag, flags[flag], tool.removed_in)
+        for flag in typed
+        if flag in flags
+    )
+    return found
+
+
 # --- execution ------------------------------------------------------------------------
+
+
+def _print_progress(done: int, total: int | None, unit: str | None) -> None:
+    """Print a line of a unit that begins on stderr: ``[i/n] <unit>`` (AGI-3.18)."""
+    if unit is not None:
+        of = "?" if total is None else total
+        _write(sys.stderr, f"[{done + 1}/{of}] {unit}\n")
 
 
 def _run_command(
@@ -324,8 +389,9 @@ def _run_command(
     flags = invocation.flags
     lang = reporting.lang
     if flags.help:
-        return _print_help(build_command_parser(command, lang))
-    line = parse_command_line(command, invocation.rest, lang)
+        return _print_help(build_command_parser(command, lang, tool.removed_in))
+    reporting.deprecated = _deprecations(tool, command, former, invocation.rest)
+    line = parse_command_line(command, invocation.rest, lang, tool.removed_in)
     if line.version:
         return _print_version(tool)
     reporting.json = flags.json or line.json
@@ -336,10 +402,16 @@ def _run_command(
     _start_logging(
         reporting, tool, flags.verbose or line.verbose, flags.quiet or line.quiet
     )
+    quiet = flags.quiet or line.quiet
     options = dict(line.options)
     LOG.debug("Running %s; options: %s", command.name, ", ".join(options) or "none")
     # a former name runs as the command, with the notice deprecated (ADR-0077)
-    data = run_command(tool, former or command, options).to_dict()
+    try:
+        with progress_to(None if quiet else _print_progress):
+            data = run_command(tool, former or command, options).to_dict()
+    except SzkarpawaError as exc:
+        with_flag(exc, line.flags)
+        raise
     LOG.debug("Finished %s", command.name)
     _harden_stdout()
     if reporting.json:
@@ -347,61 +419,72 @@ def _run_command(
     else:
         summary = render_result(tool, data, command, lang, _terminal_width())
         _write(sys.stdout, summary + "\n")
+        notices = render_notices(tool, data, lang)
+        if notices and not quiet:
+            _write(sys.stderr, notices + "\n")
     return OUTCOMES[data["status"]]
 
 
-def _ineffective_lang(parser: CatalogParser, why: str) -> UsageError:
-    """Return the error of a ``--lang`` given to a server, whose output it ignores."""
-    return UsageError(
-        f"The option --lang has no effect on {why}",
-        prog=parser.prog,
-        details={"reason": "ineffective_option", "option": "--lang"},
-        hint=f"Remove --lang; it only selects the language of '{parser.prog} --help'.",
+def _lifecycle(
+    tool: Tool, parser: CatalogParser, invocation: Invocation, reporting: _Reporting
+) -> dict[str, Any] | None:
+    """Read the words after ``mcp`` or ``server`` and start the log (AGI-3.10).
+
+    The general flags are those of every command; ``--lang`` is the language of what
+    the program prints, never of what the server answers, which is English (AGI-9.2).
+
+    Returns
+    -------
+    dict or None
+        The values of the server's options; ``None`` after the help or the version.
+    """
+    flags = invocation.flags
+    if flags.help:
+        _print_help(parser)
+        return None
+    namespace, extras = parser.parse_known_args(invocation.rest)
+    values = vars(namespace)
+    line = general_flags(values)
+    if line["version"]:
+        _print_version(tool)
+        return None
+    if extras:
+        unknown = extras[0]
+        raise UsageError(
+            f"Unrecognized arguments: {' '.join(extras)}",
+            prog=parser.prog,
+            details={
+                "reason": "unknown_option",
+                "option": option_name(unknown),
+                "flag": unknown.partition("=")[0],
+            }
+            if unknown.startswith("-")
+            else {"reason": "unexpected_argument", "value": unknown},
+        )
+    _start_logging(
+        reporting, tool, flags.verbose or line["verbose"], flags.quiet or line["quiet"]
     )
+    return values
 
 
-def _run_mcp(
-    tool: Tool, invocation: Invocation, reporting: _Reporting, lang_text: str | None
-) -> int:
+def _run_mcp(tool: Tool, invocation: Invocation, reporting: _Reporting) -> int:
     """Run ``<tool> mcp`` until the client closes the connection."""
     parser = build_mcp_parser(tool, reporting.lang)
-    if invocation.flags.help:
-        return _print_help(parser)
-    _, extras = parser.parse_known_args(invocation.rest)
-    if lang_text is not None:
-        # The server speaks English only (AGI-9.2); an option that changes nothing
-        # is refused, not ignored. It still selects the language of the help above.
-        raise _ineffective_lang(parser, "the MCP server: its output is always English")
-    if extras:
-        raise UsageError(
-            f"Unrecognized arguments: {' '.join(extras)}", prog=parser.prog
-        )
+    values = _lifecycle(tool, parser, invocation, reporting)
+    if values is None:
+        return 0
     # Imported here: the server is optional and stdout belongs to its protocol.
-    from szkarpawa.mcp.server import run_arguments
+    from szkarpawa.mcp.server import run_values
 
-    return run_arguments(tool, invocation.rest)
+    return run_values(tool, values)
 
 
-def _run_server(
-    tool: Tool, invocation: Invocation, reporting: _Reporting, lang_text: str | None
-) -> int:
+def _run_server(tool: Tool, invocation: Invocation, reporting: _Reporting) -> int:
     """Run ``<tool> server`` until Ctrl+C or ``SIGTERM``; 0 after the stop."""
     parser = build_server_parser(tool, reporting.lang)
-    if invocation.flags.help:
-        return _print_help(parser)
-    namespace, extras = parser.parse_known_args(invocation.rest)
-    if lang_text is not None:
-        # The documents are English (AGI-9.2) and a problem's title follows
-        # Accept-Language; an option that changes nothing is refused, not ignored.
-        raise _ineffective_lang(
-            parser,
-            "the server: its documents are English and its error titles follow "
-            "Accept-Language",
-        )
-    if extras:
-        raise UsageError(
-            f"Unrecognized arguments: {' '.join(extras)}", prog=parser.prog
-        )
+    values = _lifecycle(tool, parser, invocation, reporting)
+    if values is None:
+        return 0
     from szkarpawa._settings import (
         credential_source,
         server_credentials,
@@ -409,8 +492,9 @@ def _run_server(
     )
     from szkarpawa.server import loopback, serve, url_of
 
-    host = str(namespace.host)
-    port = server_port(tool) if namespace.port is None else int(namespace.port)
+    host = str(values["host"])
+    given = values["port"]
+    port = server_port(tool) if given is None else tcp_port(given, parser.prog)
     warnings: list[tuple[str, str]] = []
     front = server_credentials(tool.name)[0]
     if not loopback(host) and credential_source(tool.name, front).source is None:
@@ -424,7 +508,7 @@ def _execute(
     tool: Tool,
     arguments: Sequence[str],
     reporting: _Reporting,
-    lang_text: str | None,
+    lang_text: Sequence[str],
 ) -> int:
     invocation = split_arguments(arguments, prog=tool.name)
     flags = invocation.flags
@@ -441,24 +525,20 @@ def _execute(
         return _print_help(build_root_parser(tool, lang))
     group = words[0]
     if group == SERVER_WORD:
-        if not flags.help:
-            _start_logging(reporting, tool, flags.verbose, flags.quiet)
-        return _run_server(tool, invocation, reporting, lang_text)
+        return _run_server(tool, invocation, reporting)
     if group == MCP_WORD:
-        if not flags.help:
-            _start_logging(reporting, tool, flags.verbose, flags.quiet)
-        return _run_mcp(tool, invocation, reporting, lang_text)
+        return _run_mcp(tool, invocation, reporting)
     # a replaced command runs by its name, but no listing names it (Nogat ECO-108)
     groups = by_group(commands)
     if group not in groups:
         raise _unknown_group(tool, group, listed)
     if len(words) == 1:
-        shown = by_group(listed)
-        if group not in shown:
-            raise _unknown_group(tool, group, listed)
         if flags.schema:
-            # Like the whole catalog, a group leaves out typical ranges (ADR-0017).
-            return _print_schema(catalog_document(tool, shown[group]))
+            # Like the whole catalog, a group leaves out typical ranges (ADR-0017)
+            # and the commands another program replaces.
+            return _print_schema(
+                catalog_document(tool, by_group(listed).get(group, ()))
+            )
         return _print_help(build_group_parser(tool, group, lang))
     command, former = _find_command(tool, group, words[1], groups[group])
     reporting.command = command.name
@@ -480,9 +560,13 @@ def _fail(tool: Tool, exc: BaseException, reporting: _Reporting) -> int:
         command = exc.command
     LOG.debug("The command failed", exc_info=exc)
     document = error_document(exc, command, "en", tool=tool.name)
+    if reporting.deprecated:
+        used = {"notices": [notice.to_dict() for notice in reporting.deprecated]}
+        shown: Lang = "en" if reporting.json else reporting.lang
+        _write(sys.stderr, render_notices(tool, used, shown) + "\n")
     if not reporting.json:
         localized = error_document(exc, command, reporting.lang, tool=tool.name)
-        _write(sys.stderr, render_error(localized, reporting.lang) + "\n")
+        _write(sys.stderr, render_error(localized, reporting.lang, tool) + "\n")
     _write(sys.stderr, _json_text(document, sys.stderr) + "\n")
     return int(document["exit_code"])
 

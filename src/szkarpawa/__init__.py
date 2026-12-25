@@ -25,7 +25,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.7.0"
+__version__ = "0.8.0.dev0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
@@ -35,6 +35,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "Rendered": ("szkarpawa.tool", "Rendered"),
     "Renderer": ("szkarpawa.tool", "Renderer"),
     "ResultView": ("szkarpawa.tool", "ResultView"),
+    "Store": ("szkarpawa.tool", "Store"),
     "current_tool": ("szkarpawa.tool", "current_tool"),
     "load_tool": ("szkarpawa.tool", "load_tool"),
     # declarations
@@ -44,6 +45,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "Lang": ("szkarpawa.catalog.spec", "Lang"),
     "Command": ("szkarpawa.catalog.spec", "Command"),
     "Effects": ("szkarpawa.catalog.spec", "Effects"),
+    "MergedOptions": ("szkarpawa.catalog.spec", "MergedOptions"),
     "Option": ("szkarpawa.catalog.spec", "Option"),
     "RangeCheck": ("szkarpawa.catalog.spec", "RangeCheck"),
     "RestRoute": ("szkarpawa.catalog.spec", "RestRoute"),
@@ -112,6 +114,11 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "AttributionLike": ("szkarpawa._attribution", "AttributionLike"),
     "cite": ("szkarpawa._attribution", "cite"),
     "current_attribution": ("szkarpawa._attribution", "current"),
+    # years
+    "YearRange": ("szkarpawa._years", "YearRange"),
+    "parse_years": ("szkarpawa._years", "parse_years"),
+    "year_bounds": ("szkarpawa._years", "year_bounds"),
+    "year_range": ("szkarpawa._years", "year_range"),
     # results, files and progress
     "JsonResultMixin": ("szkarpawa._serialization", "JsonResultMixin"),
     "to_jsonable": ("szkarpawa._serialization", "to_jsonable"),
@@ -177,6 +184,7 @@ __all__ = [
     "JsonResultMixin",
     "Lang",
     "META_GROUP",
+    "MergedOptions",
     "MissingDependencyError",
     "SzkarpawaError",
     "SzkarpawaWarning",
@@ -200,9 +208,11 @@ __all__ = [
     "ResultView",
     "Setting",
     "Step",
+    "Store",
     "Tool",
     "TypicalRange",
     "UnreferencedFormula",
+    "YearRange",
     "api_key",
     "atomic_output",
     "call_allowed_dirs",
@@ -229,6 +239,7 @@ __all__ = [
     "operation_id_of",
     "operator_table",
     "own_text_spec",
+    "parse_years",
     "plan_directory",
     "plan_json_schema",
     "plan_output",
@@ -248,6 +259,8 @@ __all__ = [
     "warn_outside_applicability",
     "warning_code",
     "warning_spec",
+    "year_bounds",
+    "year_range",
 ]
 
 
@@ -318,6 +331,7 @@ if TYPE_CHECKING:
         warn_outside_applicability,
         warning_code,
     )
+    from szkarpawa._years import YearRange, parse_years, year_bounds, year_range
     from szkarpawa.catalog.dispatch import call_allowed_dirs
     from szkarpawa.catalog.document import Document, input_schema
     from szkarpawa.catalog.envelope import (
@@ -343,6 +357,7 @@ if TYPE_CHECKING:
         Command,
         Effects,
         Lang,
+        MergedOptions,
         Option,
         RangeCheck,
         RestRoute,
@@ -372,6 +387,7 @@ if TYPE_CHECKING:
         Rendered,
         Renderer,
         ResultView,
+        Store,
         Tool,
         current_tool,
         load_tool,

@@ -25,7 +25,8 @@ documentation: [README.md](README.md). Nogat standard 1.8:
 - Nothing of a tool's domain belongs here; a tool's specifics are fields of `Tool` or
   hooks. A published name always carries the tool's prefix, never `szkarpawa`'s.
 - Never edit Nogat's copies: `src/szkarpawa/schemas/nogat/*`,
-  `src/szkarpawa/server/nogat/*` (the kit's API page), `src/szkarpawa/nogat_formulas.py`,
+  `src/szkarpawa/server/nogat/*` (the kit's API page), `src/szkarpawa/nogat_cli.py`,
+  `src/szkarpawa/nogat_formulas.py`,
   `src/szkarpawa/nogat_logging.py`, `src/szkarpawa/nogat_interface.py` (DEV-15.6): a
   Nogat checkout's `uv run scripts/ecosystem.py sync Szkarpawa` writes them and their
   list, `schemas/nogat/README.md`; then regenerate `_errors.py`.
@@ -76,13 +77,15 @@ src/szkarpawa/
 │                      # interface.py: a tool's interface/ snapshot (AGI-4.5);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
+├── _polish.py         # the Polish texts of errors for a person, by details.reason
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default;
 │                      # credentials from key files (Tuga)
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
 ├── _attribution.py    # providers' lines (DEV §20), carried for a tool's own type
-├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py
+├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py, _years.py
 ├── schemas/           # Nogat's schemas and error registry (copies), load/validator
-└── nogat_formulas.py, nogat_logging.py, nogat_interface.py   # Nogat's reference modules (copies)
+└── nogat_cli.py, nogat_formulas.py, nogat_logging.py, nogat_interface.py   # Nogat's
+                       # reference modules (copies)
 interface/             # Szkarpawa's own snapshot (library.json, errors.json), generated
 tests/{unit,integration,contract}   tests/toy (the toy tool)
 ```

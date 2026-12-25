@@ -5,6 +5,7 @@ The SDK client talks to the server of the toy tool in memory
 real process on stdio. Everything runs the toy's real catalog and operations.
 """
 
+import argparse
 import contextlib
 import functools
 import json
@@ -34,7 +35,7 @@ from szkarpawa.exceptions import ERROR_CODES, InvalidParameterError, NotFoundErr
 from szkarpawa.guide import principles
 from szkarpawa.mcp import create_server
 from szkarpawa.mcp._instructions import MAX_CHARS
-from szkarpawa.mcp.server import main, run_arguments
+from szkarpawa.mcp.server import add_arguments, main, run_values
 from tests.toy import TOOL
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -594,7 +595,7 @@ class TestCalls:
         assert error["command"] == "calc mean"
         assert error["hint"]
         assert error["details"]["option"] == "mode"
-        assert error["details"]["reason"] == "choice"
+        assert error["details"]["reason"] == "not_allowed"
         assert error["details"]["allowed"] == ["arithmetic", "geometric"]
 
     def test_an_unknown_option_is_a_validation_error_not_a_protocol_error(self):
@@ -1014,7 +1015,7 @@ class TestFamilies:
             create_server(TOOL, families=["calcs"])
 
         error = caught.value
-        assert error.details["reason"] == "choice"
+        assert error.details["reason"] == "not_allowed"
         assert error.details["value"] == ["calcs"]
         assert error.details["allowed"] == [
             "calc",
@@ -1031,14 +1032,14 @@ class TestFamilies:
         with pytest.raises(InvalidParameterError) as caught:
             create_server(TOOL, families=["legacy"])
 
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
         assert "legacy" not in caught.value.details["allowed"]
 
     def test_a_command_that_is_no_tool_is_no_family(self):
         with pytest.raises(InvalidParameterError) as caught:
             create_server(TOOL, families=["view"])
 
-        assert caught.value.details["reason"] == "choice"
+        assert caught.value.details["reason"] == "not_allowed"
 
     def test_an_empty_list_of_families_is_refused(self):
         with pytest.raises(InvalidParameterError) as caught:
@@ -1105,13 +1106,12 @@ class TestCommandLine:
             assert option in output
 
     def test_the_word_mcp_raises_its_errors_for_the_command_line(self, capsys):
-        with pytest.raises(InvalidParameterError) as usage:
-            run_arguments(TOOL, ["--bogus"])
+        parser = argparse.ArgumentParser()
+        add_arguments(parser)
         with pytest.raises(InvalidParameterError) as family:
-            run_arguments(TOOL, ["--tools", "bogus"])
+            run_values(TOOL, vars(parser.parse_args(["--tools", "bogus"])))
 
-        assert usage.value.details["reason"] == "usage"
-        assert family.value.details["reason"] == "choice"
+        assert family.value.details["reason"] == "not_allowed"
         assert capsys.readouterr() == ("", "")
 
     @pytest.mark.parametrize("launcher", LAUNCHERS)

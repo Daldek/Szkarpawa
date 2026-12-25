@@ -25,6 +25,7 @@ import pytest
 
 from szkarpawa.catalog.envelope import sha256_file
 from szkarpawa.catalog.lines import format_command, option_arguments
+from szkarpawa.catalog.spec import SWITCHES
 from szkarpawa.cli import main
 from szkarpawa.cli.args import MCP_WORD, SERVER_WORD
 from szkarpawa.cli.parser import (
@@ -134,7 +135,7 @@ def test_json_envelope_equals_run_command(command, index, capsys, tmp_path):
     expected = _api_envelope(command, example)
 
     argv = [*command.name.split(), *option_arguments(command, example), "--json"]
-    code = main(TOOL, argv)
+    code = main(TOOL, [*argv, "--quiet"])
     out, err = capsys.readouterr()
 
     assert (code, err) == (0, "")
@@ -166,7 +167,11 @@ def test_human_summary_of_every_example(command, index, lang, capsys, tmp_path):
 
     code = main(
         TOOL,
-        [*command.name.split(), *option_arguments(command, example), "--lang", lang],
+        [
+            *command.name.split(),
+            *option_arguments(command, example),
+            *("--lang", lang, "--quiet"),
+        ],
     )
     out, err = capsys.readouterr()
 
@@ -270,14 +275,22 @@ def test_schema_flag_prints_the_command_schema(command, capsys):
 def test_help_names_every_option_and_example(command, lang, capsys):
     assert main(TOOL, [*command.name.split(), "--help", "--lang", lang]) == 0
     out, _ = capsys.readouterr()
+    options, _, rest = out.partition(text("former_title", lang))
     for option in command.options:
         assert option.flag in out, option.name
         if option.type == "boolean":
-            assert "--no-" + option.flag[2:] in out
+            assert ("--no-" + option.flag[2:] in out) is (option.name not in SWITCHES)
         for former in option.deprecated_flags:
-            assert former not in out, "a former name is never listed"
+            assert former not in options, "a former name is not among the options"
+            assert former in rest
     for example in command.examples[:3]:
-        assert format_command(TOOL, command, example) in out
+        # a reader has files of their own, not those of the tool's repository
+        files = {
+            option.name: Path(example[option.name]).name
+            for option in command.options
+            if option.path_role == "input" and example.get(option.name)
+        }
+        assert format_command(TOOL, command, {**example, **files}) in out
     assert command.summarize(lang) in out.replace("\n", " ")
 
 

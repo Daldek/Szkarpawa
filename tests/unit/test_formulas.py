@@ -19,6 +19,7 @@ its ``tests/unit/test_notices.py``; its ``tests/unit/_formula_checks.py`` is now
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import sys
 import warnings
@@ -26,6 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
+import numpy as np
 import pytest
 from hypothesis import assume, example, given, settings
 
@@ -64,12 +66,11 @@ from szkarpawa.nogat_formulas import (
     range_cases,
     run_case,
     spec_problems,
-    strategies,
     tolerance_problems,
     type_cases,
 )
 from szkarpawa.schemas import validator
-from szkarpawa.testing.formulas import as_standard
+from szkarpawa.testing.formulas import as_standard, realistic, strategies
 from tests.toy import TOOL
 from tests.toy.formulas import RATIO, ratio
 
@@ -270,6 +271,40 @@ class TestGeneratedTests:
 
         assert_property_contract(RATIO, RATIO_STANDARD, inputs, ERRORS)
         assert_properties(RATIO, RATIO_STANDARD, inputs, ERRORS)
+
+    @pytest.mark.parametrize(
+        ("drawn", "measured"),
+        [
+            (5e-324, 0.0),
+            (1e-9, 0.0),
+            (0.81, 0.81),
+            (math.nextafter(0.81, 1.0), 0.81),
+            (1234.5678, 1234.57),
+        ],
+    )
+    def test_a_drawn_number_is_one_that_can_be_measured(self, drawn, measured):
+        assert realistic(RATIO, {"numerator": drawn}) == {"numerator": measured}
+
+    def test_a_drawn_number_stays_in_an_open_range(self):
+        above_zero = Range(low=0.0, high=1.0, low_inclusive=False, high_inclusive=False)
+        spec = _toy("toy_open")
+        (x,) = spec.variables
+        spec = dataclasses.replace(
+            spec,
+            variables=(
+                dataclasses.replace(
+                    x,
+                    kind="real_array",
+                    physical=above_zero,
+                    typical=Range(low=0.25, high=0.5, source=SOURCE),
+                ),
+            ),
+        )
+        last = math.nextafter(1.0, 0.0)
+
+        drawn = realistic(spec, {"x": [5e-324, last, 0.25, math.nan]})["x"]
+
+        np.testing.assert_array_equal(drawn, [5e-7, last, 0.25, math.nan])
 
 
 # --- checked_inputs and checked_outputs -----------------------------------------------

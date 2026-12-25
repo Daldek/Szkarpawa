@@ -63,7 +63,7 @@ class TestFiles:
         error = failure(lambda: read(path), NotFoundError)
 
         assert error.code == "not_found"
-        assert error.details == {"path": str(path)}
+        assert error.details == {"path": str(path), "reason": "path_missing"}
 
     def test_directory_is_not_a_file(self, read, tmp_path):
         error = failure(lambda: read(tmp_path))
@@ -153,6 +153,15 @@ class TestReadJson:
         error = failure(lambda: read_json(path))
 
         assert error.details == {"path": str(path), "reason": "invalid_json"}
+
+    def test_a_name_given_twice_is_refused(self, tmp_path):
+        """Python would keep the last value without a word."""
+        path = write(tmp_path, "a.json", '{"zone": {"cn": 70, "cn": 80}}')
+
+        error = failure(lambda: read_json(path))
+
+        assert error.details == {"path": str(path), "reason": "invalid_json"}
+        assert "'cn' is given 2 times" in str(error)
 
     def test_an_empty_file_is_invalid_json(self, tmp_path):
         error = failure(lambda: read_json(write(tmp_path, "a.json", "")))

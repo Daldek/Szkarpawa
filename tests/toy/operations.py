@@ -28,6 +28,7 @@ from szkarpawa import (
     plan_outputs,
     read_json,
     report_progress,
+    year_bounds,
 )
 from tests.toy.formulas import ratio
 from tests.toy.registry import NOTICES, RANGES, ShortList
@@ -92,6 +93,23 @@ def calc_divide(*, numerator: float, denominator: float) -> OperationOutput:
     with capture_warnings() as notices:
         value = ratio(numerator, denominator)
     return OperationOutput({"ratio": value}, notices)
+
+
+def calc_period(*, years: str | None = None) -> dict[str, int | None]:
+    """Return the bounds of a period (``calc period``).
+
+    Parameters
+    ----------
+    years : str, optional
+        The years, one period.
+
+    Returns
+    -------
+    dict
+        ``{"first_year", "last_year"}``, ``None`` for an open end.
+    """
+    first, last = year_bounds(years)
+    return {"first_year": first, "last_year": last}
 
 
 def calc_mean(*, values: list[float], mode: str = "arithmetic") -> OperationOutput:

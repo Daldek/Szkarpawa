@@ -89,6 +89,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from tuga import ClientKeys, Layer, Problem, ProviderCache, caller
 
 from szkarpawa._errors import BY_CODE
+from szkarpawa._inputs import parse_json
 from szkarpawa._settings import tuga_errors
 from szkarpawa.catalog.spec import API_BASE, Command
 from szkarpawa.exceptions import (
@@ -349,10 +350,6 @@ async def _waited(request: Request, future: Future[Outcome]) -> Outcome | None:
     return result.result()
 
 
-def _reject_constant(name: str) -> Any:
-    raise ValueError(f"{name} is not JSON")
-
-
 class _Server:
     """The handlers of one app over its :class:`ServerState`."""
 
@@ -416,7 +413,7 @@ class _Server:
         ------
         InvalidParameterError
             A body larger than the limit (``too_large``), no JSON (``invalid_json``)
-            or JSON that is no object (``type``).
+            or JSON that is no object (``wrong_type``).
         """
         limit = self.state.body_max_bytes
         declared = request.headers.get("content-length", "")
@@ -437,11 +434,8 @@ class _Server:
         if not data.strip():
             return {}
 
-        def parse() -> Any:
-            return json.loads(data, parse_constant=_reject_constant)
-
         try:
-            value = await anyio.to_thread.run_sync(parse)
+            value = await anyio.to_thread.run_sync(parse_json, data)
         except (ValueError, RecursionError) as exc:
             raise InvalidParameterError(
                 f"The body is not valid JSON: {exc}", details={"reason": "invalid_json"}
@@ -449,7 +443,7 @@ class _Server:
         if not isinstance(value, dict):
             raise InvalidParameterError(
                 "The body must be a JSON object of the options",
-                details={"reason": "type", "expected": "object"},
+                details={"reason": "wrong_type", "expected": "object"},
             )
         return value
 
@@ -469,7 +463,7 @@ class _Server:
             if word not in _TRUE | _FALSE:
                 raise InvalidParameterError(
                     f"The parameter check must be true or false, got {value!r}",
-                    details={"option": "check", "reason": "type", "value": value},
+                    details={"option": "check", "reason": "wrong_type", "value": value},
                 )
             check = word in _TRUE
         return check
@@ -609,14 +603,9 @@ class _Server:
             if not isinstance(name, str) or not name.strip():
                 raise InvalidParameterError(
                     "A job needs 'command', the catalog name '<group> <verb>'",
-                    details={"option": "command", "reason": "required"},
+                    details={"option": "command", "reason": "missing_option"},
                 )
-            try:
-                command = self.tool.get_command(name)
-            except NotFoundError as exc:
-                raise InvalidParameterError(
-                    str(exc), details={"option": "command", "reason": "unknown_command"}
-                ) from exc
+            command = self.tool.get_command(name)
             name = command.name
             route = command.rest
             if route is None:
@@ -635,7 +624,7 @@ class _Server:
             if not isinstance(options, dict):
                 raise InvalidParameterError(
                     "The options of a job must be a JSON object",
-                    details={"option": "options", "reason": "type"},
+                    details={"option": "options", "reason": "wrong_type"},
                 )
             served = next(
                 item for item in served_commands(self.tool) if item.command is command
