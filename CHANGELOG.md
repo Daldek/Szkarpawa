@@ -29,6 +29,9 @@ All notable changes to Szkarpawa. The format follows
 | `mcp` and `server` refused `--lang`, and an unknown flag was `usage` | they take every general flag; `unknown_option` | |
 | a progress callback took `done`, `total` | `done`, `total`, `unit` | take a third argument |
 
+- `parse_command` refuses `--help` and `--version` joined to another short flag too
+  (`-qh`, `-qV`): it printed the help and ended the program, or read a call without its
+  options.
 - `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
   the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
   `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
