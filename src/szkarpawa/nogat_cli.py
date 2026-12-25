@@ -268,6 +268,8 @@ def _run_in_terminal(
     argv: Sequence[str], work: Path, environment: Mapping[str, str]
 ) -> tuple[int, str]:
     """Run with both streams on a pseudo-terminal and return what it shows."""
+    if sys.platform == "win32":  # so a type checker there does not look for it
+        raise OSError("Windows has no pseudo-terminal")
     import pty
 
     reader, writer = pty.openpty()
