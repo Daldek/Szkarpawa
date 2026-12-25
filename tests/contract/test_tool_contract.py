@@ -364,6 +364,49 @@ class TestLibraryFaults:
             Untyped().test_consumer_passes_mypy_strict(work)
 
 
+# --- documents that give a computation version ----------------------------------------
+
+
+class TestVersionFaults:
+    def _run(self, root: Path) -> None:
+        TestToy.root = root
+        TestToy().test_documents_state_no_computation_version(None)  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize(
+        ("text", "found"),
+        [
+            ("Every command has `computation_version` 2.", "`computation_version` 2"),
+            (
+                "`computation_version` is an integer (CMP-2.9): 4 for\n`calc add`.",
+                "4 for",
+            ),
+            ("- **Computation versions.** 1 for each.", "1 for"),
+        ],
+    )
+    def test_a_number_is_named_with_its_file(self, tmp_path, text, found):
+        root = _repository(tmp_path, docs__SPEC_md=text)
+        (root / "docs/SPEC_md").rename(root / "docs/SPEC.md")
+
+        with pytest.raises(AssertionError, match="toy commands schema") as caught:
+            self._run(root)
+
+        assert f"docs/SPEC.md: {found}" in str(caught.value)
+
+    def test_what_is_no_version_of_a_command_is_left_alone(self, tmp_path):
+        text = (
+            "`computation_version`, an integer from 1 (CMP-2.9), 1 at first; compared "
+            "within 1e-6 for a fit.\n\nA run takes 30 for each station.\n\n"
+            '```json\n{"computation_version": 3}\n```\n'
+        )
+        root = _repository(tmp_path, docs__SPEC_md=text)
+        (root / "docs/SPEC_md").rename(root / "docs/SPEC.md")
+        (root / "CHANGELOG.md").write_text(
+            "`computation_version` 4 for `calc add`.", encoding="utf-8"
+        )
+
+        self._run(root)
+
+
 # --- install commands that install another program ------------------------------------
 
 
@@ -407,15 +450,36 @@ class TestInstallFaults:
         assert "README.md: installs Toy at v1.2.3, not at v1.3.0" in found
         assert "docs/USAGE.md: installs Toy at v1.2.3" in found
 
-    def test_a_development_version_is_installed_from_a_commit(self, tmp_path):
+    @pytest.mark.parametrize("changelog", ["CHANGELOG.md", "docs/CHANGELOG.md"])
+    def test_a_development_version_names_the_last_release_or_a_commit(
+        self, tmp_path, changelog
+    ):
         root = _repository(tmp_path)
+        headings = ("[Unreleased]", "[1.2.4] - Unreleased", "[1.2.3] - 2026-01-02")
+        released = "\n\n".join(f"## {heading}\n" for heading in headings)
+        (root / changelog).write_text(released, encoding="utf-8")
         readme = TOY_INSTALL.replace("v1.2.3", COMMIT)
         (root / "README.md").write_text(readme, encoding="utf-8")
+        tool = dataclasses.replace(TOOL, version="1.3.0.dev0")
 
+        class Development(ToolContract):
+            pass
+
+        Development.tool, Development.root = tool, root
+        Development().test_install_commands_are_exact(None)  # type: ignore[arg-type]
+
+        old = TOY_INSTALL.replace("v1.2.3", "v1.2.2")
+        (root / "README.md").write_text(old, encoding="utf-8")
         found = self._problems(root, version="1.3.0.dev0")
+        assert "README.md: installs Toy at v1.2.2, not at v1.2.3 or a commit" in found
+        assert "docs/USAGE.md: " not in found
 
-        assert "docs/USAGE.md: installs Toy at v1.2.3, not at a commit" in found
-        assert "README.md: " not in found
+    def test_a_development_version_before_the_first_release_names_a_commit(
+        self, tmp_path
+    ):
+        found = self._problems(_repository(tmp_path), version="0.1.0.dev0")
+
+        assert "README.md: installs Toy at v1.2.3, not at a commit" in found
 
     def test_a_document_without_a_command_is_named(self, tmp_path):
         root = _repository(tmp_path)

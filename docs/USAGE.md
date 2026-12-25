@@ -431,9 +431,13 @@ pytest then runs, with a case per command:
   `mypy --strict`;
 - the install commands (REL-5.1) of the sources, documents, guides, `interface/` and
   metadata: each gives the Git address with a tag or a commit, and those of the tool
-  itself the version that runs (a development version, which has no tag, a commit), so a
-  release raises them with `__version__`; `README.md` and `docs/USAGE.md` have one. The
-  CHANGELOG and the decision records are not read.
+  itself the version that runs (a development version, which has no tag, the last
+  release of the CHANGELOG or a commit), so a release raises them with `__version__`;
+  `README.md` and `docs/USAGE.md` have one. The CHANGELOG and the decision records are
+  not read;
+- the computation versions (CMP-2.9): no document gives a command's as a number,
+  which stays when the version rises. Write that `<tool> commands schema` gives it. Code
+  blocks, the CHANGELOG and the decision records are not read.
 
 The suite calls the console script `<tool>` that the package installs. A tool whose
 library others import adds `consumer`, the source of a module that uses those names as

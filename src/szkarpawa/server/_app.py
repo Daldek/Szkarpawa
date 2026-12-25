@@ -89,6 +89,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from tuga import ClientKeys, Layer, Problem, ProviderCache, caller
 
 from szkarpawa._errors import BY_CODE
+from szkarpawa._inputs import parse_json
 from szkarpawa._settings import tuga_errors
 from szkarpawa.catalog.spec import API_BASE, Command
 from szkarpawa.exceptions import (
@@ -349,10 +350,6 @@ async def _waited(request: Request, future: Future[Outcome]) -> Outcome | None:
     return result.result()
 
 
-def _reject_constant(name: str) -> Any:
-    raise ValueError(f"{name} is not JSON")
-
-
 class _Server:
     """The handlers of one app over its :class:`ServerState`."""
 
@@ -437,11 +434,8 @@ class _Server:
         if not data.strip():
             return {}
 
-        def parse() -> Any:
-            return json.loads(data, parse_constant=_reject_constant)
-
         try:
-            value = await anyio.to_thread.run_sync(parse)
+            value = await anyio.to_thread.run_sync(parse_json, data)
         except (ValueError, RecursionError) as exc:
             raise InvalidParameterError(
                 f"The body is not valid JSON: {exc}", details={"reason": "invalid_json"}

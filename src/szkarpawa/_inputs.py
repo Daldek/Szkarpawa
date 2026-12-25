@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 from pathlib import Path
 from typing import Any, NoReturn
 
 from szkarpawa.exceptions import InputDataError, InvalidParameterError, NotFoundError
 
-__all__ = ["read_json", "read_json_lines", "read_text"]
+__all__ = ["parse_json", "read_json", "read_json_lines", "read_text"]
 
 
 def _file_path(path: str | os.PathLike[str], option: str | None = None) -> Path:
@@ -91,6 +92,39 @@ def _reject_constant(name: str) -> NoReturn:
     raise ValueError(f"{name} is not valid JSON; use null for a missing value")
 
 
+def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build an object; a name given twice is refused, or one value would be lost."""
+    found = dict(pairs)
+    if len(found) < len(pairs):
+        counts = Counter(name for name, _ in pairs)
+        name = next(name for name, count in counts.items() if count > 1)
+        raise ValueError(f"the name {name!r} is given {counts[name]} times")
+    return found
+
+
+def parse_json(text: str | bytes) -> Any:
+    """Parse a JSON text of a person or a program.
+
+    Parameters
+    ----------
+    text : str or bytes
+        The JSON text.
+
+    Returns
+    -------
+    object
+        The parsed value.
+
+    Raises
+    ------
+    ValueError
+        If the text is not JSON (:class:`json.JSONDecodeError`), holds ``NaN`` or
+        ``Infinity``, or an object gives a name twice, of which Python keeps the last
+        value without a word.
+    """
+    return json.loads(text, parse_constant=_reject_constant, object_pairs_hook=_object)
+
+
 def read_json(path: str | os.PathLike[str]) -> Any:
     """Read the JSON document of a file.
 
@@ -102,7 +136,7 @@ def read_json(path: str | os.PathLike[str]) -> Any:
     Returns
     -------
     object
-        The parsed document (``NaN`` and ``Infinity`` are refused).
+        The parsed document (:func:`parse_json`).
 
     Raises
     ------
@@ -115,7 +149,7 @@ def read_json(path: str | os.PathLike[str]) -> Any:
     resolved = _file_path(path)
     text = read_text(resolved)
     try:
-        return json.loads(text, parse_constant=_reject_constant)
+        return parse_json(text)
     except json.JSONDecodeError as exc:
         raise InputDataError(
             f"{resolved}: invalid JSON at line {exc.lineno}, column {exc.colno}: "
@@ -139,7 +173,7 @@ def read_json_lines(path: str | os.PathLike[str]) -> list[Any]:
 
     Lines end with ``\n`` (``\r\n`` too); a final line end does not start another
     line. A line that is not JSON is not an error here: its item is the
-    :class:`json.JSONDecodeError` (or ``ValueError`` for ``NaN`` and ``Infinity``),
+    :class:`json.JSONDecodeError` (or the ``ValueError`` of :func:`parse_json`),
     so that a caller can answer each line on its own (``commands batch``).
 
     Parameters
@@ -175,9 +209,7 @@ def read_json_lines(path: str | os.PathLike[str]) -> list[Any]:
     items: list[Any] = []
     for line in lines:
         try:
-            items.append(
-                json.loads(line.removesuffix("\r"), parse_constant=_reject_constant)
-            )
+            items.append(parse_json(line.removesuffix("\r")))
         except ValueError as exc:  # json.JSONDecodeError is a ValueError
             items.append(exc)
     return items

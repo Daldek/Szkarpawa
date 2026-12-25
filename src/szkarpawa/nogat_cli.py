@@ -217,7 +217,10 @@ def _files(scratch: Path) -> dict[str, str]:
 
 def _placeless(text: str, scratch: Path) -> str:
     """Return a text without the run's own directory, so that two runs compare."""
-    for path in sorted({str(scratch), str(scratch.resolve())}, key=len, reverse=True):
+    places = {scratch, scratch.resolve()}
+    # On Windows a program may print its paths with either separator.
+    paths = {str(place) for place in places} | {place.as_posix() for place in places}
+    for path in sorted(paths, key=len, reverse=True):
         for form in (json.dumps(path)[1:-1], path):
             text = text.replace(form, "<scratch>")
     return text
@@ -268,6 +271,8 @@ def _run_in_terminal(
     argv: Sequence[str], work: Path, environment: Mapping[str, str]
 ) -> tuple[int, str]:
     """Run with both streams on a pseudo-terminal and return what it shows."""
+    if sys.platform == "win32":  # so a type checker there does not look for it
+        raise OSError("Windows has no pseudo-terminal")
     import pty
 
     reader, writer = pty.openpty()

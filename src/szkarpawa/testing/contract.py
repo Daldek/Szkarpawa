@@ -32,7 +32,8 @@ It checks the tool as it is installed and served, never its declaration alone:
   wrong use of the library does not;
 * the install commands (REL-5.1) of the sources, the documents, the guides and the
   metadata: each names a Git address with a tag or a commit, and the tool's own the
-  version that runs.
+  version that runs;
+* the computation versions (CMP-2.9): no document gives a command's as a number.
 
 The suite needs the extras ``mcp`` and ``server`` and, of the tool's development
 dependencies, ``pytest``, ``mypy``, ``jsonschema``, ``openapi-spec-validator`` and
@@ -65,6 +66,7 @@ from szkarpawa.catalog.document import input_schema
 from szkarpawa.catalog.spec import API_BASE, TOOL_NAME_MAX_CHARS, Command
 from szkarpawa.schemas import error_registry, validator
 from szkarpawa.testing._installs import install_problems
+from szkarpawa.testing._versions import stated_versions
 from szkarpawa.testing.interface import _isolated
 
 if TYPE_CHECKING:
@@ -813,3 +815,13 @@ class ToolContract:
         root = self.root or pytestconfig.rootpath
         tool = self.tool
         _require("installs", install_problems(root, tool.title, tool.version))
+
+    def test_documents_state_no_computation_version(
+        self, pytestconfig: pytest.Config
+    ) -> None:
+        """CMP-2.9: a number in a text stays when the command's version rises."""
+        root = self.root or pytestconfig.rootpath
+        _require(
+            f"numbers that `{self.tool.name} commands schema` gives",
+            stated_versions(root),
+        )

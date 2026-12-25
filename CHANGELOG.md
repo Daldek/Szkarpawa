@@ -46,6 +46,9 @@ All notable changes to Szkarpawa. The format follows
 - `parse_command` refuses `--help` and `--version` joined to another short flag too
   (`-qh`, `-qV`): it printed the help and ended the program, or read a call without its
   options.
+- `szkarpawa.testing.formulas.strategies` draws the inputs of a property test as numbers
+  one can measure: 6 significant digits, none smaller than a millionth of the typical
+  range. `realistic` does it to inputs a test draws itself.
 - `Tool.store` (`Store`) names the directory of a tool's data. `config show` then has
   the setting `root`, `resolve_setting("root", tool=...)` finds it (`--root`,
   `<TOOL>_ROOT`, `[<tool>] root`, else its directory in the data directory), and an
@@ -73,6 +76,32 @@ All notable changes to Szkarpawa. The format follows
   `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again. A
   tool without a call that writes, reads a file or takes a box says why in `waits`.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
+
+### The contract suite
+
+- `ToolContract` has one test more, `test_documents_state_no_computation_version`: a
+  document that gives a command's `computation_version` as a number fails. Two released
+  tools gave numbers that were one too low. To do in a tool: replace the numbers by „`<tool>
+  commands schema` gives it”.
+
+### Fixed
+
+- **A name given twice in a JSON object is refused** (`invalid_json`, of an option
+  `wrong_type`): in the options of a command, the body of a request, a line of
+  `commands batch` and the files of `read_json`. The last value won in silence, while a
+  repeated flag and a repeated name of a query were refused already.
+- **Years of fewer than four digits are refused** (`out_of_range`): `91-` was the whole
+  record and `91-2020` all of it up to 2020.
+- The command that installs a missing extra (`mcp`, `server`) is right in a development version too: it
+  names the commit that is installed, or `uv sync --all-extras` in a checkout; it named the
+  tag of a release that did not exist.
+
+### Changed
+
+- The code between two releases carries the development version `0.8.0.dev0` (Nogat REL-1.1); it
+  called itself 0.7.0, a release it is not. The install commands of the documents name the
+  last release until the next one, and the contract suite accepts that: its tag from the CHANGELOG, or a
+  commit.
 
 ## [0.7.0] - 2026-12-24
 
