@@ -69,7 +69,7 @@ __all__ = [
 _LOG = logging.getLogger(__name__)
 
 _LIMIT = "Number of commands on one page."
-_LIMIT_PL = "Liczba komend na jednej stronie."
+_LIMIT_PL = "Liczba poleceń na jednej stronie."
 _CURSOR = (
     "The `page.next_cursor` of the previous page, unchanged; omitted for the first "
     "page."
@@ -236,7 +236,7 @@ def commands(tool: str) -> tuple[Command, ...]:
             name="commands list",
             operation_id=operation_id_of(tool, "commands list"),
             summary="List the catalog commands: name, operation id and summary.",
-            summary_pl="Wylistuj komendy katalogu: nazwa, operation_id i opis.",
+            summary_pl="Wymień polecenia katalogu: nazwa, operation_id i opis.",
             description=(
                 "Lists every command of the tool with name, `operation_id`, summary, "
                 "MCP families, whether it is read-only and its computation version. "
@@ -244,10 +244,10 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "options of one command and `commands guide` for the whole guide."
             ),
             description_pl=(
-                "Wylicza komendy narzędzia: nazwę, `operation_id`, opis, rodziny "
-                "narzędzi MCP, informację, czy komenda tylko czyta, i jej wersję "
-                "obliczeń. Użyj jej najpierw, by znaleźć komendę; opcje jednej komendy "
-                "daje `commands schema`, cały przewodnik `commands guide`."
+                "Wymienia polecenia narzędzia: nazwę, `operation_id`, opis, rodziny "
+                "narzędzi MCP, informację, czy polecenie tylko czyta, i jego wersję "
+                "obliczeń. Użyj go najpierw, by znaleźć polecenie; opcje jednego "
+                "polecenia daje `commands schema`, cały przewodnik `commands guide`."
             ),
             function="szkarpawa.catalog.meta.commands_list",
             options=(
@@ -276,7 +276,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "Follow `page.next_cursor` while `page.truncated` is true.",
             ),
             rules_pl=(
-                "Wywołaj ją najpierw, by wybrać komendę.",
+                "Wywołaj je najpierw, by wybrać polecenie.",
                 "Potem wywołaj `commands schema` z `command`, by poznać opcje.",
                 "Idź za `page.next_cursor`, dopóki `page.truncated` jest prawdą.",
             ),
@@ -291,7 +291,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "Return options, result and rules of one command or a catalog page."
             ),
             summary_pl=(
-                "Zwróć opcje, wynik i zasady jednej komendy albo strony katalogu."
+                "Zwróć opcje, wynik i zasady jednego polecenia albo strony katalogu."
             ),
             description=(
                 f"Returns the `{tool}-commands/1` document: options with types, "
@@ -304,10 +304,10 @@ def commands(tool: str) -> tuple[Command, ...]:
             description_pl=(
                 f"Zwraca dokument `{tool}-commands/1`: opcje z typami, jednostkami, "
                 "zakresami i znaczeniami wartości, schemat wyniku, wersję obliczeń, "
-                "skutki, zasady, przykłady i błędy. Z `command` dotyczy jednej "
-                "komendy i podaje sprawdzane przez nią zakresy typowe "
-                "(`typical_ranges`); bez niego katalog jest podzielony na strony "
-                "(`limit`, `cursor`). Do wyboru komendy służy `commands list`."
+                "skutki, zasady, przykłady i błędy. Z `command` dotyczy jednego "
+                "polecenia i podaje sprawdzane przez nie zakresy typowe "
+                "(`typical_ranges`); bez `command` katalog jest podzielony na strony "
+                "(`limit`, `cursor`). Do wyboru polecenia służy `commands list`."
             ),
             function="szkarpawa.catalog.meta.commands_schema",
             options=(
@@ -320,7 +320,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                         "page of the whole catalog."
                     ),
                     description_pl=(
-                        "Nazwa komendy (`commands list`) albo jej operation_id "
+                        "Nazwa polecenia (`commands list`) albo jego operation_id "
                         f"(`{operation_id_of(tool, 'commands list')}`); pominięta: "
                         "strona całego katalogu."
                     ),
@@ -333,7 +333,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                         f"{PAGE_MAX_CHARS:,} characters."
                     ),
                     description_pl=(
-                        "Najwięcej komend na jednej stronie; strona kończy się też "
+                        "Najwięcej poleceń na jednej stronie; strona kończy się też "
                         f"przed {PAGE_MAX_CHARS // 1000} tys. znaków."
                     ),
                     default=5,
@@ -356,7 +356,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "Take option names, units, bounds and enum meanings from `options`.",
             ),
             rules_pl=(
-                "Podaj `command`, by dostać jedną komendę zamiast strony katalogu.",
+                "Podaj `command`, by dostać jedno polecenie zamiast strony katalogu.",
                 "Nazwy opcji, jednostki, zakresy i znaczenia wartości czytaj z "
                 "`options`.",
             ),
@@ -384,7 +384,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 "Generuje z katalogu angielski przewodnik dla agentów: `agents` to "
                 "AGENTS.md, `llms` to llms.txt, `agents-md-block` to zwarty blok, "
                 "który `inject` wstawia do AGENTS.md projektu korzystającego. "
-                "`output` lub `inject` zapisują plik; opcje jednej komendy daje "
+                "`output` lub `inject` zapisują plik; opcje jednego polecenia daje "
                 "`commands schema`."
             ),
             function="szkarpawa.catalog.meta.commands_guide",

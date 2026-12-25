@@ -6,6 +6,12 @@ All notable changes to Szkarpawa. The format follows
 
 ## [Unreleased]
 
+### The Polish texts of the command line
+
+- A command is „polecenie” in the help, the errors and the commands `commands list`, `schema` and `guide`, as in the applications and
+  the handbook; it was „komenda”. A tool's interface snapshot changes with it.
+- Errors read more plainly: „poprawnym plikiem JSON”, „nie ma strefy czasowej” with an example, what NaN is refused for.
+
 ### The data model: where a result comes from (Nogat DAT-7.1)
 
 - The envelope of a run that read files has `provenance.inputs`: the option of each file,
