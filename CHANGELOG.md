@@ -10,6 +10,7 @@ All notable changes to Szkarpawa. The format follows
 
 - `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of
   the data model: the present name first, then the ones it replaces (DAT-1.1, DAT-5.2).
+  Two names that hold different values are `data_error`, `names_disagree`.
 - `notify` puts a warning among the notices of the running command, from any reader of a
   tool. New notices: `unknown_field` (DAT-6.1) and `assumed_utc` (DAT-3.2).
 - `szkarpawa.testing.schemas`, public: `with_both_names` makes the schema that accepts a

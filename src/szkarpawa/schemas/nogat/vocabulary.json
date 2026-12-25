@@ -743,7 +743,8 @@
       "meaning": "PL-KRON86-NH, Poland's former system",
       "old": [
         "PL-KRON86-NH",
-        "KRON86"
+        "KRON86",
+        "Kronsztad86"
       ],
       "rule": "DAT-5.2"
     },
@@ -828,7 +829,11 @@
       "meaning": "height above the chart datum of the Baltic Sea; EPSG has it only as a depth",
       "old": [
         "BSCD2000(DHHN2016)",
-        "BSCD2000(PL-EVRF2007-NH)"
+        "BSCD2000(DVR90)",
+        "BSCD2000(EH2000)",
+        "BSCD2000(N2000)",
+        "BSCD2000(PL-EVRF2007-NH)",
+        "BSCD2000(RH2000)"
       ],
       "rule": "DAT-5.2"
     },

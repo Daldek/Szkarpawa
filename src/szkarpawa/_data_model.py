@@ -2,7 +2,8 @@
 
 A field that was renamed is known by its presence, never by the number of its document
 (AGI-4.1): a reader takes the present name, and an old one where the present is absent
-(DAT-1.1), for good, since a stored file is not rewritten (DAT-1.2). The names, the
+or ``null`` (DAT-1.1), for good, since a stored file is not rewritten (DAT-1.2). Two
+names that say different things are an error. The names, the
 fields that only changed their unit suffix (per project) and the systems of heights
 come from the copy of Nogat's ``vocabulary.json``
 (:func:`szkarpawa.schemas.vocabulary`), so no tool keeps a list of its own.
@@ -15,10 +16,12 @@ come from the copy of Nogat's ``vocabulary.json``
 
 from __future__ import annotations
 
+import contextlib
 import functools
 from collections.abc import Collection, Mapping
 from typing import Any
 
+from szkarpawa.exceptions import InputDataError
 from szkarpawa.schemas import vocabulary
 
 __all__ = ["old_names", "read_field", "unknown_fields", "vertical_crs"]
@@ -71,12 +74,59 @@ def read_field(
     Returns
     -------
     object
-        The value under the present name where it stands, also beside an old one.
+        The value under the present name, else under an old one. ``None`` when the
+        document has the field and says that the value is missing.
+
+    Raises
+    ------
+    InputDataError
+        If two of the names hold different values (``details.reason``
+        ``names_disagree``). ``EVRF2007`` beside ``EPSG:9651`` is one system, and a text
+        beside an object is another form of the field, not another value.
     """
-    for candidate in (name, *old_names(project).get(name, ())):
-        if candidate in document:
-            return document[candidate]
-    return default
+    names = [
+        candidate
+        for candidate in (name, *old_names(project).get(name, ()))
+        if candidate in document
+    ]
+    if not names:
+        return default
+    given = [candidate for candidate in names if document[candidate] is not None]
+    if not given:
+        return None
+    value = document[given[0]]
+    for other in given[1:]:
+        if not _agree(name, value, document[other]):
+            raise InputDataError(
+                f"The fields {given[0]!r} and {other!r} are one field and hold "
+                "different values",
+                details={
+                    "reason": "names_disagree",
+                    "field": given[0],
+                    "former": other,
+                },
+                hint=f"Keep {given[0]!r} alone.",
+            )
+    return value
+
+
+def _agree(name: str, first: object, second: object) -> bool:
+    """Whether the values of two names of the field ``name`` say the same."""
+    structured = (Mapping, list, tuple)
+    if isinstance(first, structured) != isinstance(second, structured):
+        return True
+    return _meaning(name, first) == _meaning(name, second)
+
+
+def _meaning(name: str, value: object) -> object:
+    """Return a value in the form in which two names of its field are compared."""
+    if isinstance(value, str):
+        if name.endswith("vertical_crs"):
+            return vertical_crs(value)
+        if name == "vertical_epoch":  # a decimal year was written as a text once
+            with contextlib.suppress(ValueError):
+                return float(value)
+    return value
 
 
 def unknown_fields(
