@@ -40,7 +40,7 @@ dependencies = [
     "platformdirs>=4.0",
     # The layer of a tool's server and the reader of its key files; it imports the
     # standard library only. Pinned by its release tag (REL-5.1, REL-5.3).
-    "tuga @ git+https://github.com/Daldek/Tuga.git@v0.1.0",
+    "tuga @ git+https://github.com/Daldek/Tuga.git@f8d81baa920f53b2eea13e48db4d48c263012cc9",
 ]
 
 [project.optional-dependencies]
@@ -99,7 +99,7 @@ dev = [
     # (Nogat CMP-6.5, CMP-6.9), as in the tools.
     "hypothesis>=6.170.15",
     # The conformance suite of a server (Nogat AGI-6.13).
-    "tuga[testing] @ git+https://github.com/Daldek/Tuga.git@v0.1.0",
+    "tuga[testing] @ git+https://github.com/Daldek/Tuga.git@f8d81baa920f53b2eea13e48db4d48c263012cc9",
 ]
 
 [tool.uv]
