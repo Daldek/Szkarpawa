@@ -4355,6 +4355,7 @@ class Unit:
 _SUFFIX_WORDS: Final[Mapping[str, str | None]] = {
     "%": "percent",
     "d": "days",
+    "degC d": "degc_days",
     "mo": "months",
     "a": "years",
     "B": "bytes",
@@ -4584,6 +4585,15 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
                 "rate of temperature",
                 Fraction(1, 24 * _HOUR),
                 _CELSIUS,
+            ),
+            _unit(
+                "degC d",
+                "K.d",
+                "K day",
+                "temperature over time",
+                24 * _HOUR,
+                _CELSIUS,
+                name="degC_d",
             ),
             _unit("kg/m3", "kg/m3", "kg m-3", "density", 1, _PREFIX),
             _unit("g/kg", "g/kg", "g kg-1", "salinity", 1, _PREFIX),
