@@ -4416,6 +4416,11 @@ _FACTORS = Source(
     locator="Appendix B.8, factors in bold are exact (international foot, inch, mile)",
     url=_SP811_URL,
 )
+_KNOT = Source(
+    citation=_SP811,
+    locator="section 5.2, Table 9: 1 knot = 1 nautical mile per hour = (1852/3600) m/s",
+    url=_SP811_URL,
+)
 _ACRE = Source(
     citation="NIST Handbook 44 (2024), Appendix C, General Tables of Units of "
     "Measurement",
@@ -4528,6 +4533,10 @@ UNITS: Final[Mapping[str, Unit]] = MappingProxyType(
                 Fraction(1, 1000 * _HOUR),
                 _ACCEPTED,
             ),
+            _unit(
+                "km/h", "km/h", "km h-1", "velocity", Fraction(1000, _HOUR), _ACCEPTED
+            ),
+            _unit("kn", "[kn_i]", "knot", "velocity", Fraction(1852, _HOUR), _KNOT),
             _unit("m/m", "m/m", "1", "ratio", 1, _PREFIX),
             _unit("m/km", "m/km", "m km-1", "ratio", Fraction(1, 1000), _PREFIX),
             # The water equivalent of snow per depth of snow, as IMGW-PIB gives it.
