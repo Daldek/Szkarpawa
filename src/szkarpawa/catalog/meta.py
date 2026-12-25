@@ -200,7 +200,7 @@ def commands(tool: str) -> tuple[Command, ...]:
                 },
             ),
             result_schema=f"{tool}-commands-batch/1",
-            computation_version=2,
+            computation_version=3,
             cardinality="bounded",
             rules=(
                 "Read `status`: `partial` or `failed` lists the failed calls in "
@@ -350,7 +350,7 @@ def commands(tool: str) -> tuple[Command, ...]:
             examples=({"command": "commands list"}, {"command": "config show"}),
             result_schema=f"{tool}-commands/1",
             cardinality="bounded",
-            computation_version=3,
+            computation_version=4,
             rules=(
                 "Give `command` to get one command instead of a page of the catalog.",
                 "Take option names, units, bounds and enum meanings from `options`.",

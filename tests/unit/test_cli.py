@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from szkarpawa._install import install_command
 from szkarpawa.catalog.document import catalog_document
 from szkarpawa.catalog.lines import format_command
 from szkarpawa.cli import main
@@ -1528,7 +1529,7 @@ class TestMcp:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "mcp"
-        assert "szkarpawa[mcp]" in document["hint"]
+        assert install_command("mcp") in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 
@@ -1626,7 +1627,7 @@ class TestServer:
         assert code == 6
         assert document["code"] == "missing_dependency"
         assert document["details"]["extra"] == "server"
-        assert "szkarpawa[server]" in document["hint"]
+        assert install_command("server") in document["hint"]
         assert readable[0] == _first_line("missing_dependency", "pl")
 
 
