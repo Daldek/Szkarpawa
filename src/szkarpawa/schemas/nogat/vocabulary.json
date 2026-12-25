@@ -931,6 +931,7 @@
         "intensity_max_c": "intensity_max_degc",
         "intensity_mean_c": "intensity_mean_degc",
         "intensity_var_c": "intensity_var_degc",
+        "intensity_cumulative_c_days": "intensity_cumulative_degc_days",
         "temperature_gradient_c_per_m": "temperature_gradient_degc_per_m",
         "thermocline_gradient_c_per_m": "thermocline_gradient_degc_per_m",
         "rate_onset_c_per_day": "rate_onset_degc_per_d",
