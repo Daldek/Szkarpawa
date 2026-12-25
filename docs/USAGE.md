@@ -6,7 +6,7 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.7.0"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@fa76ffa14e5f19eeb498f7acde8191e2740a7c0c"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the

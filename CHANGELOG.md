@@ -66,6 +66,12 @@ All notable changes to Szkarpawa. The format follows
   names the commit that is installed, or `uv sync --all-extras` in a checkout; it named the
   tag of a release that did not exist.
 
+### Changed
+
+- The code between two releases carries the development version `0.8.0.dev0` (Nogat REL-1.1); it
+  called itself 0.7.0, a release it is not. The install commands of the documents name the
+  commit of the last release until the next one has a tag (Nogat REL-5.1).
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
