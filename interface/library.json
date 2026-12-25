@@ -1017,6 +1017,14 @@
         {
           "name": "as_standard",
           "signature": "(function: collections.abc.Callable[..., object]) -> collections.abc.Callable[..., object]"
+        },
+        {
+          "name": "realistic",
+          "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, inputs: collections.abc.Mapping[str, object]) -> dict[str, object]"
+        },
+        {
+          "name": "strategies",
+          "signature": "(spec: 'FormulaSpec') -> 'SearchStrategy[dict[str, object]]'"
         }
       ],
       "name": "szkarpawa.testing.formulas"
