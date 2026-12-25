@@ -472,6 +472,11 @@ and `<TOOL>_FRONT_KEY_FILE`, the files of the server's keys. `<TOOL>_API_KEY` an
 `<TOOL>_FRONT_KEY` would hold a key: a server or `config show` that finds one set stops.
 A tool lists the others in its own README and `.env.example` (DEV-18.3).
 
+A `nogat.toml` that is there and cannot be read, for example because it is not valid TOML,
+does not stop a calculation: the defaults hold, and the notice `settings_file_ignored` says
+why. Every command on the command line has it, `server` says it as it starts, and a run in
+another interface has it when it reads a setting. `config show` gives the path of the file.
+
 ## Nogat's shared files
 
 `szkarpawa.schemas` holds Nogat's agent, exchange, log and formula-card schemas and

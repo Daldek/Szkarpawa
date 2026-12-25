@@ -28,6 +28,12 @@ All notable changes to Szkarpawa. The format follows
 - `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
   are those of standard 1.14; `nogat-handoff/1` takes both forms.
 
+### A broken settings file is told
+
+- A `nogat.toml` that is not valid TOML, not UTF-8 or cannot be read was an empty one without
+  a word, so a tool worked with its default directory of data. The defaults hold as before,
+  with the new notice `settings_file_ignored` and its `problem`.
+
 ### The catalog: labels of the options (Nogat AGI-2.3)
 
 - `Tool.option_labels` gives the options names for a person, English and Polish, by option
