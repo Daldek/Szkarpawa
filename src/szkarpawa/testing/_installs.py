@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-__all__ = ["inexact_commands", "install_problems"]
+__all__ = ["documents", "inexact_commands", "install_problems"]
 
 _PROJECTS: Final = (
     "archiwista|goniec|hydraulik|hydrograf|hydrolog|kartograf|koga|latarnik|meteorolog"
@@ -59,8 +59,8 @@ def inexact_commands(text: str) -> list[str]:
     ]
 
 
-def _documents(root: Path) -> Iterator[tuple[str, str]]:
-    """Yield the path and the text of every file whose install commands count."""
+def documents(root: Path) -> Iterator[tuple[str, str]]:
+    """Yield the path and the text of every file but the history of the repository."""
     found = [path for path in root.iterdir() if path.suffix in {".md", ".txt"}]
     for folder in ("src", "docs", "interface"):
         found += (root / folder).rglob("*")
@@ -101,7 +101,7 @@ def install_problems(root: Path, project: str, version: str) -> Iterator[str]:
     current = re.compile(rf"v{re.escape(version)}" if release else r"[0-9a-f]{40}")
     wanted = f"v{version}" if release else "a commit: this version has no tag"
     named = set()
-    for name, text in _documents(root):
+    for name, text in documents(root):
         for command in inexact_commands(text):
             yield f"{name}: {command}"
         for reference in address.findall(text):

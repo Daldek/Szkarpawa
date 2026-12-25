@@ -60,6 +60,13 @@ All notable changes to Szkarpawa. The format follows
   tool without a call that writes, reads a file or takes a box says why in `waits`.
 - `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
+### The contract suite
+
+- `ToolContract` has one test more, `test_documents_state_no_computation_version`: a
+  document that gives a command's `computation_version` as a number fails. Two released
+  tools gave numbers that were one too low. To do in a tool: replace the numbers by „`<tool>
+  commands schema` gives it”.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
