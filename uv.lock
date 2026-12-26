@@ -1601,7 +1601,7 @@ requires-dist = [
     { name = "platformdirs", specifier = ">=4.0" },
     { name = "starlette", marker = "extra == 'all'", specifier = ">=1.10,<2" },
     { name = "starlette", marker = "extra == 'server'", specifier = ">=1.10,<2" },
-    { name = "tuga", git = "https://github.com/Daldek/Tuga.git?rev=v0.1.0" },
+    { name = "tuga", git = "https://github.com/Daldek/Tuga.git?rev=f8d81baa920f53b2eea13e48db4d48c263012cc9" },
     { name = "uvicorn", marker = "extra == 'all'", specifier = ">=0.54,<1" },
     { name = "uvicorn", marker = "extra == 'server'", specifier = ">=0.54,<1" },
 ]
@@ -1617,7 +1617,7 @@ dev = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.8" },
-    { name = "tuga", extras = ["testing"], git = "https://github.com/Daldek/Tuga.git?rev=v0.1.0" },
+    { name = "tuga", extras = ["testing"], git = "https://github.com/Daldek/Tuga.git?rev=f8d81baa920f53b2eea13e48db4d48c263012cc9" },
 ]
 
 [[package]]
@@ -1632,7 +1632,7 @@ wheels = [
 [[package]]
 name = "tuga"
 version = "0.1.0"
-source = { git = "https://github.com/Daldek/Tuga.git?rev=v0.1.0#4700b11f5179b33f2e338448f2077a20f72fc1aa" }
+source = { git = "https://github.com/Daldek/Tuga.git?rev=f8d81baa920f53b2eea13e48db4d48c263012cc9#f8d81baa920f53b2eea13e48db4d48c263012cc9" }
 
 [package.optional-dependencies]
 testing = [

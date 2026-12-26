@@ -19,10 +19,11 @@ details:
   of a model whose code words its own messages. Their template only says what such a
   notice means.
 
-:data:`FRAMEWORK_NOTICES` holds the codes of the framework itself: the warnings of
-the formula specs and ranges, ``deprecated`` of a former name, those of the REST
-server and its runner, and the warnings of other libraries. A tool builds its
-registry from it: ``FRAMEWORK_NOTICES.extended(own_specs)``.
+:data:`FRAMEWORK_NOTICES` holds the codes of the framework itself: the warnings of the
+formula specs and ranges, ``deprecated`` of a former name, those of the readers of files
+(``assumed_utc``, ``unknown_field``), those of the REST server and its runner, and the
+warnings of other libraries. A tool builds its registry from it:
+``FRAMEWORK_NOTICES.extended(own_specs)``.
 """
 
 from __future__ import annotations
@@ -342,7 +343,8 @@ FRAMEWORK_NOTICES: Final = NoticeRegistry(
 
 The warnings of the formula specs and ranges (``outside_applicability``,
 ``outside_unverified_range``, ``unreferenced_formula``) and of a former name
-(``deprecated``), the notices of the REST server and its runner
+(``deprecated``), what a reader of a person's file did (``assumed_utc``,
+``unknown_field``), the notices of the REST server and its runner
 (``exposed_without_auth``, ``superseded``, ``timeout``, ``job_cancelled``) and the
 warnings of other libraries (``user_warning``, ``runtime_warning``). Every tool's
 registry starts with them.

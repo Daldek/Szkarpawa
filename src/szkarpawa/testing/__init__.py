@@ -8,4 +8,6 @@ tool's function (Nogat CMP-6). :mod:`szkarpawa.testing.interface` writes a tool'
 ``interface/`` snapshot (Nogat AGI-4.5) and checks in its gate that it is fresh.
 :mod:`szkarpawa.testing.contract` is the contract suite a tool runs on itself: its
 errors on the command line, its MCP and REST servers against its catalog, its library.
+:mod:`szkarpawa.testing.schemas` lets a tool's schemas take the old and the present
+name of a field that is being renamed (Nogat AGI-4.1).
 """

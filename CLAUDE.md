@@ -75,6 +75,7 @@ src/szkarpawa/
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
 │                      # formulas.py: Nogat's generated tests of a formula (CMP-6);
 │                      # interface.py: a tool's interface/ snapshot (AGI-4.5);
+│                      # schemas.py: a schema with a renamed field's both names (AGI-4.1);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
 ├── _polish.py         # the Polish texts of errors for a person, by details.reason
@@ -82,6 +83,7 @@ src/szkarpawa/
 │                      # credentials from key files (Tuga)
 ├── _formulas.py, _formula_versions.py, _ranges.py, _warnings.py   # CMP machinery
 ├── _attribution.py    # providers' lines (DEV §20), carried for a tool's own type
+├── _data_model.py     # the names of the data (DAT §10), from the copy of vocabulary.json
 ├── _outputs.py, _atomic.py, _inputs.py, _progress.py, _serialization.py, _years.py
 ├── schemas/           # Nogat's schemas and error registry (copies), load/validator
 └── nogat_cli.py, nogat_formulas.py, nogat_logging.py, nogat_interface.py   # Nogat's
