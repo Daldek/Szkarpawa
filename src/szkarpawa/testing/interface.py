@@ -105,6 +105,7 @@ PUBLIC_MODULES: Final = (
     "szkarpawa.testing.corpus",
     "szkarpawa.testing.formulas",
     "szkarpawa.testing.interface",
+    "szkarpawa.testing.schemas",
 )
 """The modules Szkarpawa names public beside its top level (AGI-7.1); docs/USAGE.md says
 what each is for."""

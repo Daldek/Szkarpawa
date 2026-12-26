@@ -25,7 +25,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.8.0"
+__version__ = "0.8.1.dev0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
@@ -85,11 +85,14 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "error_document": ("szkarpawa.exceptions", "error_document"),
     "error_schema": ("szkarpawa.exceptions", "error_schema"),
     # warnings
+    "AssumedUtc": ("szkarpawa._warnings", "AssumedUtc"),
     "Deprecated": ("szkarpawa._warnings", "Deprecated"),
     "SzkarpawaWarning": ("szkarpawa._warnings", "SzkarpawaWarning"),
     "OutsideApplicability": ("szkarpawa._warnings", "OutsideApplicability"),
     "OutsideUnverifiedRange": ("szkarpawa._warnings", "OutsideUnverifiedRange"),
+    "UnknownField": ("szkarpawa._warnings", "UnknownField"),
     "UnreferencedFormula": ("szkarpawa._warnings", "UnreferencedFormula"),
+    "notify": ("szkarpawa._warnings", "notify"),
     "render": ("szkarpawa._warnings", "render"),
     "typical_range_fields": ("szkarpawa._warnings", "typical_range_fields"),
     "warn_outside_applicability": (
@@ -97,6 +100,10 @@ _EXPORTS: dict[str, tuple[str, str]] = {
         "warn_outside_applicability",
     ),
     "warning_code": ("szkarpawa._warnings", "warning_code"),
+    # the names of the data
+    "read_field": ("szkarpawa._data_model", "read_field"),
+    "unknown_fields": ("szkarpawa._data_model", "unknown_fields"),
+    "vertical_crs": ("szkarpawa._data_model", "vertical_crs"),
     # ranges and formulas
     "RangeTable": ("szkarpawa._ranges", "RangeTable"),
     "TypicalRange": ("szkarpawa._ranges", "TypicalRange"),
@@ -155,6 +162,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
 __all__ = [
     "__version__",
     "API_BASE",
+    "AssumedUtc",
     "Attribution",
     "AttributionLike",
     "CHECK",
@@ -211,6 +219,7 @@ __all__ = [
     "Store",
     "Tool",
     "TypicalRange",
+    "UnknownField",
     "UnreferencedFormula",
     "YearRange",
     "api_key",
@@ -236,6 +245,7 @@ __all__ = [
     "join_plans",
     "load_config",
     "load_tool",
+    "notify",
     "operation_id_of",
     "operator_table",
     "own_text_spec",
@@ -244,6 +254,7 @@ __all__ = [
     "plan_json_schema",
     "plan_output",
     "plan_outputs",
+    "read_field",
     "read_json",
     "read_json_lines",
     "record_formula",
@@ -256,6 +267,8 @@ __all__ = [
     "staging_directory",
     "to_jsonable",
     "typical_range_fields",
+    "unknown_fields",
+    "vertical_crs",
     "warn_outside_applicability",
     "warning_code",
     "warning_spec",
@@ -284,6 +297,7 @@ if TYPE_CHECKING:
     from szkarpawa._atomic import atomic_output, is_same_file, staging_directory
     from szkarpawa._attribution import Attribution, AttributionLike, cite
     from szkarpawa._attribution import current as current_attribution
+    from szkarpawa._data_model import read_field, unknown_fields, vertical_crs
     from szkarpawa._formula_versions import record as record_formula
     from szkarpawa._formula_versions import recording as recording_formulas
     from szkarpawa._formulas import ERRORS as FORMULA_ERRORS
@@ -321,11 +335,14 @@ if TYPE_CHECKING:
     )
     from szkarpawa._settings import load_file as load_config
     from szkarpawa._warnings import (
+        AssumedUtc,
         Deprecated,
         OutsideApplicability,
         OutsideUnverifiedRange,
         SzkarpawaWarning,
+        UnknownField,
         UnreferencedFormula,
+        notify,
         render,
         typical_range_fields,
         warn_outside_applicability,

@@ -37,6 +37,8 @@ FRAMEWORK_CODES = (
     "outside_unverified_range",
     "unreferenced_formula",
     "deprecated",
+    "assumed_utc",
+    "unknown_field",
     "exposed_without_auth",
     "superseded",
     "timeout",
