@@ -50,6 +50,13 @@ All notable changes to Szkarpawa. The format follows
 
 ### The command line: one convention (Nogat AGI §3)
 
+- `commands schema` has computation version 4 and `commands batch` 3: their errors change,
+  the first gives the labels of the options and the second the provenance of each call.
+
+## [0.8.0] - 2026-12-25
+
+### The command line: one convention (Nogat AGI §3)
+
 | Before | Now | To do |
 |---|---|---|
 | an unknown group or command: `not_found`, exit 3 | `validation_error`, exit 2, `details.reason` `unknown_command`, in every interface; `get_command` raises `InvalidParameterError` | branch on the reason, not on exit 3 |
@@ -103,8 +110,7 @@ All notable changes to Szkarpawa. The format follows
 - `szkarpawa.nogat_cli`, Nogat's checks of a program against the convention, for a tool's
   `tests/contract/test_cli_convention.py`; the other copies of Nogat's files again. A
   tool without a call that writes, reads a file or takes a box says why in `waits`.
-- `commands schema` has computation version 4 and `commands batch` 3: their errors change,
-  the first gives the labels of the options and the second the provenance of each call.
+- `commands schema` has computation version 3 and `commands batch` 2: their errors change.
 
 ### The contract suite
 
