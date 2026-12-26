@@ -20,6 +20,8 @@ All notable changes to Szkarpawa. The format follows
 - `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
   are those of standard 1.14; `nogat-handoff/1` takes both forms.
 
+## [0.8.0] - 2026-12-25
+
 ### The command line: one convention (Nogat AGI §3)
 
 | Before | Now | To do |
