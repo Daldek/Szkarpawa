@@ -4,7 +4,7 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.8.1] - 2026-12-26
 
 ### The data model: readers take the old and the new names (Nogat DAT)
 
