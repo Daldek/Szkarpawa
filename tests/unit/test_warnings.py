@@ -17,10 +17,13 @@ import pytest
 
 from szkarpawa._warnings import (
     FRAMEWORK_WARNINGS,
+    AssumedUtc,
     Deprecated,
     OutsideApplicability,
     OutsideUnverifiedRange,
+    SettingsFileIgnored,
     SzkarpawaWarning,
+    UnknownField,
     UnreferencedFormula,
     render,
     typical_range_fields,
@@ -60,6 +63,9 @@ SAMPLES: dict[type[SzkarpawaWarning], dict[str, object]] = {
         "formula_version": 3,
     },
     Deprecated: {"name": "calc plus", "replacement": "calc add", "removed_in": "2.0.0"},
+    AssumedUtc: {"column": "time", "count": 24},
+    UnknownField: {"fields": ["perido", "stpe"]},
+    SettingsFileIgnored: {"problem": "it is not UTF-8"},
     ShortList: {"count": 2, "minimum": 3},
 }
 """Details of each warning class of the framework, and of one of the toy tool."""
@@ -127,6 +133,9 @@ class TestWarningCode:
             "outside_unverified_range",
             "unreferenced_formula",
             "deprecated",
+            "assumed_utc",
+            "unknown_field",
+            "settings_file_ignored",
             "short_list",
         ]
 

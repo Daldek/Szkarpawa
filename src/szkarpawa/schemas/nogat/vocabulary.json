@@ -1,0 +1,1136 @@
+{
+  "schema": "nogat-vocabulary/1",
+  "providers": {
+    "registry": "ecosystem.yaml",
+    "key": "providers",
+    "note": "Provider ids are the ids of the registry's providers (HUB-2.7); never copied here."
+  },
+  "options": [
+    {
+      "label": "`--help`, `-h`",
+      "names": [
+        "--help",
+        "-h"
+      ],
+      "meaning": "the help of the program, a group or a command (AGI-3.7)",
+      "type": {
+        "--help": "boolean",
+        "-h": "boolean"
+      },
+      "rule": "AGI-3.7"
+    },
+    {
+      "label": "`--version`, `-V`",
+      "names": [
+        "--version",
+        "-V"
+      ],
+      "meaning": "the program's name and version (AGI-3.7)",
+      "type": {
+        "--version": "boolean",
+        "-V": "boolean"
+      },
+      "rule": "AGI-3.7"
+    },
+    {
+      "label": "`--json`",
+      "names": [
+        "--json"
+      ],
+      "meaning": "machine output: the result envelope (AGI-3.2)",
+      "type": {
+        "--json": "boolean"
+      },
+      "rule": "AGI-3.2"
+    },
+    {
+      "label": "`--schema`",
+      "names": [
+        "--schema"
+      ],
+      "meaning": "the catalog entry of a command in place of a run, where a tool offers it (AGI-2.4)",
+      "type": {
+        "--schema": "boolean"
+      },
+      "rule": "AGI-2.4"
+    },
+    {
+      "label": "`--lang`",
+      "names": [
+        "--lang"
+      ],
+      "meaning": "language of human-readable output, `pl` or `en` (AGI-9.2)",
+      "type": {
+        "--lang": "string"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "AGI-9.2"
+      ]
+    },
+    {
+      "label": "`--verbose`, `-v` / `--quiet`, `-q`",
+      "names": [
+        "--verbose",
+        "-v",
+        "--quiet",
+        "-q"
+      ],
+      "meaning": "log level (AGI-3.18)",
+      "type": {
+        "--verbose": "boolean",
+        "-v": "boolean",
+        "--quiet": "boolean",
+        "-q": "boolean"
+      },
+      "rule": "AGI-3.18"
+    },
+    {
+      "label": "`--check`",
+      "names": [
+        "--check"
+      ],
+      "meaning": "plan without effects; the only option for it (DEV-19.10)",
+      "type": {
+        "--check": "boolean"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "DEV-19.10"
+      ]
+    },
+    {
+      "label": "`--yes`",
+      "names": [
+        "--yes"
+      ],
+      "meaning": "confirm without prompt",
+      "type": {
+        "--yes": "boolean"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--force`",
+      "names": [
+        "--force"
+      ],
+      "meaning": "ignore caches and existing results: replace existing target files in plain mode, fetch again in store mode and never overwrite a version (DEV-19.9)",
+      "type": {
+        "--force": "boolean"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "DEV-19.9"
+      ]
+    },
+    {
+      "label": "`--output`",
+      "names": [
+        "--output"
+      ],
+      "meaning": "the one output file of a command that writes exactly one file (DEV-19.1)",
+      "type": {
+        "--output": "string"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "DEV-19.1"
+      ]
+    },
+    {
+      "label": "`--output-dir`, `-o`",
+      "names": [
+        "--output-dir",
+        "-o"
+      ],
+      "meaning": "directory for plain output files, no metadata; `-o` is its short form and no other option's (DEV-19.1)",
+      "type": {
+        "--output-dir": "string",
+        "-o": "string"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "DEV-19.1"
+      ]
+    },
+    {
+      "label": "`--root`",
+      "names": [
+        "--root"
+      ],
+      "meaning": "store root; default the store's fixed name under `data_dir` (DEV-18.2, DEV-19.2)",
+      "type": {
+        "--root": "string"
+      },
+      "rule": "AGI-3.4",
+      "cites": [
+        "DEV-18.2",
+        "DEV-19.2"
+      ]
+    },
+    {
+      "label": "`--input-file`",
+      "names": [
+        "--input-file"
+      ],
+      "meaning": "the main data file of a command (AGI-3.15)",
+      "type": {
+        "--input-file": "string"
+      },
+      "rule": "AGI-3.15"
+    },
+    {
+      "label": "`--project`",
+      "names": [
+        "--project"
+      ],
+      "meaning": "project manifest path or name",
+      "type": {
+        "--project": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--bbox` + `--crs`",
+      "names": [
+        "--bbox",
+        "--crs"
+      ],
+      "meaning": "bounding box `min_x,min_y,max_x,max_y` and its CRS (AGI-3.14)",
+      "type": {
+        "--bbox": "string",
+        "--crs": "string"
+      },
+      "rule": "AGI-3.14"
+    },
+    {
+      "label": "`--geometry` + `--layer`",
+      "names": [
+        "--geometry",
+        "--layer"
+      ],
+      "meaning": "area from a vector file",
+      "type": {
+        "--geometry": "string",
+        "--layer": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--latitude` / `--longitude`",
+      "names": [
+        "--latitude",
+        "--longitude"
+      ],
+      "meaning": "a point in degrees (AGI-3.14)",
+      "type": {
+        "--latitude": "number",
+        "--longitude": "number"
+      },
+      "unit": {
+        "--latitude": "deg",
+        "--longitude": "deg"
+      },
+      "rule": "AGI-3.14"
+    },
+    {
+      "label": "`--x` / `--y` + `--crs`",
+      "names": [
+        "--x",
+        "--y"
+      ],
+      "meaning": "a point in the CRS of `--crs` (AGI-3.14)",
+      "type": {
+        "--x": "number",
+        "--y": "number"
+      },
+      "rule": "AGI-3.14"
+    },
+    {
+      "label": "`--sheet`",
+      "names": [
+        "--sheet"
+      ],
+      "meaning": "map sheet code",
+      "type": {
+        "--sheet": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--teryt`",
+      "names": [
+        "--teryt"
+      ],
+      "meaning": "Polish administrative unit code",
+      "type": {
+        "--teryt": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--dataset`",
+      "names": [
+        "--dataset"
+      ],
+      "meaning": "key of a dataset, `<scope>.<provider>.<name>` (AGI-3.15)",
+      "type": {
+        "--dataset": "string"
+      },
+      "rule": "AGI-3.15"
+    },
+    {
+      "label": "`--product`",
+      "names": [
+        "--product"
+      ],
+      "meaning": "kind of data, where a command offers several (AGI-3.15)",
+      "type": {
+        "--product": "string"
+      },
+      "rule": "AGI-3.15"
+    },
+    {
+      "label": "`--release`",
+      "names": [
+        "--release"
+      ],
+      "meaning": "published edition of a dataset or a product (AGI-3.15)",
+      "type": {
+        "--release": "string"
+      },
+      "rule": "AGI-3.15"
+    },
+    {
+      "label": "`--provider`",
+      "names": [
+        "--provider"
+      ],
+      "meaning": "who publishes the data (AGI-3.15)",
+      "type": {
+        "--provider": "string"
+      },
+      "rule": "AGI-3.15"
+    },
+    {
+      "label": "`--station` / `--stations`",
+      "names": [
+        "--station",
+        "--stations"
+      ],
+      "meaning": "station identifier(s)",
+      "type": {
+        "--station": "string",
+        "--stations": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--start` / `--end`",
+      "names": [
+        "--start",
+        "--end"
+      ],
+      "meaning": "first and last date or date-time, both included (AGI-3.13)",
+      "type": {
+        "--start": "string",
+        "--end": "string"
+      },
+      "rule": "AGI-3.13"
+    },
+    {
+      "label": "`--years`",
+      "names": [
+        "--years"
+      ],
+      "meaning": "years: `2024`, `1991-2020`, `1991-` or a list of them (AGI-3.13)",
+      "type": {
+        "--years": "string"
+      },
+      "rule": "AGI-3.13"
+    },
+    {
+      "label": "`--year-type`",
+      "names": [
+        "--year-type"
+      ],
+      "meaning": "`calendar` or `hydrological` (AGI-3.13)",
+      "type": {
+        "--year-type": "string"
+      },
+      "rule": "AGI-3.13"
+    },
+    {
+      "label": "`--workers`",
+      "names": [
+        "--workers"
+      ],
+      "meaning": "parallelism",
+      "type": {
+        "--workers": "integer"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--limit` / `--cursor`",
+      "names": [
+        "--limit",
+        "--cursor"
+      ],
+      "meaning": "pagination",
+      "type": {
+        "--limit": "integer",
+        "--cursor": "string"
+      },
+      "rule": "AGI-3.4"
+    },
+    {
+      "label": "`--allow-dir`",
+      "names": [
+        "--allow-dir"
+      ],
+      "meaning": "sandbox root (MCP)",
+      "type": {
+        "--allow-dir": "string"
+      },
+      "rule": "AGI-3.4"
+    }
+  ],
+  "unsuffixed": [
+    {
+      "name": "latitude",
+      "units": [
+        "deg"
+      ],
+      "meaning": "geographic latitude",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "longitude",
+      "units": [
+        "deg"
+      ],
+      "meaning": "geographic longitude",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "x",
+      "units": [
+        "m"
+      ],
+      "meaning": "coordinate in a stated CRS",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "y",
+      "units": [
+        "m"
+      ],
+      "meaning": "coordinate in a stated CRS",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "bbox",
+      "units": [
+        "deg"
+      ],
+      "meaning": "bounding box; `deg` where the box is always in EPSG:4326, else the CRS option gives the unit",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "manning_n",
+      "units": [
+        "s/m^(1/3)"
+      ],
+      "meaning": "Manning's roughness coefficient",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "lutz_manning_n",
+      "units": [
+        "s/m^(1/3)"
+      ],
+      "meaning": "Manning's roughness coefficient in Lutz's method",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "percentiles",
+      "units": [
+        "%"
+      ],
+      "meaning": "percentiles to compute",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "values",
+      "units": [],
+      "meaning": "values of a series, in the unit the series declares",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "threshold",
+      "units": [],
+      "meaning": "threshold of a series, in its unit",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "calm",
+      "units": [],
+      "meaning": "value of a series under which it is calm, in its unit",
+      "rule": "DEV-8.2"
+    },
+    {
+      "name": "bin_width",
+      "units": [],
+      "meaning": "width of a histogram's class, in the unit of its series",
+      "rule": "DEV-8.2"
+    }
+  ],
+  "deprecated": [
+    {
+      "name": "first_year",
+      "replaced_by": "--years",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "last_year",
+      "replaced_by": "--years",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "min_year",
+      "replaced_by": "--years",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "max_year",
+      "replaced_by": "--years",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "since",
+      "replaced_by": "--start",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "until",
+      "replaced_by": "--end",
+      "rule": "AGI-3.13"
+    },
+    {
+      "name": "bbox_crs",
+      "replaced_by": "--crs",
+      "rule": "AGI-3.14"
+    },
+    {
+      "name": "lat",
+      "replaced_by": "--latitude",
+      "rule": "AGI-3.14"
+    },
+    {
+      "name": "lon",
+      "replaced_by": "--longitude",
+      "rule": "AGI-3.14"
+    },
+    {
+      "name": "dry_run",
+      "replaced_by": "--check",
+      "rule": "AGI-3.17"
+    }
+  ],
+  "data_fields": [
+    {
+      "name": "provider",
+      "meaning": "the id of who publishes the data, upper case: `IMGW`",
+      "old": [],
+      "rule": "DAT-2.3"
+    },
+    {
+      "name": "station_code",
+      "meaning": "the station's code as its provider writes it, text",
+      "old": [
+        "station"
+      ],
+      "rule": "DAT-2.1"
+    },
+    {
+      "name": "dataset",
+      "meaning": "the key of the dataset, as written: `pl.imgw.hydro_daily`",
+      "old": [],
+      "rule": "DAT-2.2"
+    },
+    {
+      "name": "dataset_key",
+      "meaning": "the present key of `dataset`, where that one was renamed",
+      "old": [],
+      "rule": "DAT-2.2"
+    },
+    {
+      "name": "release",
+      "meaning": "the provider's edition of the data",
+      "old": [],
+      "rule": "DAT-2.4"
+    },
+    {
+      "name": "version",
+      "meaning": "the version in a store, a directory below its root",
+      "old": [],
+      "rule": "DAT-2.4"
+    },
+    {
+      "name": "interval",
+      "meaning": "the day of a daily value: `zone`, `start`, `length`, `label`, or `known: false`, with `periods` where it changed",
+      "old": [],
+      "rule": "DAT-3.3"
+    },
+    {
+      "name": "year_type",
+      "meaning": "`hydrological` or `calendar`",
+      "old": [],
+      "rule": "DAT-3.4"
+    },
+    {
+      "name": "hydro_year",
+      "meaning": "the hydrological year",
+      "old": [],
+      "rule": "DAT-3.4"
+    },
+    {
+      "name": "calendar_year",
+      "meaning": "the calendar year",
+      "old": [],
+      "rule": "DAT-3.4"
+    },
+    {
+      "name": "provider_year",
+      "meaning": "the provider's own year, where it counts otherwise",
+      "old": [],
+      "rule": "DAT-3.4"
+    },
+    {
+      "name": "variable",
+      "meaning": "the name of a series' variable, the provider's: `Q`",
+      "old": [],
+      "rule": "DAT-4.2"
+    },
+    {
+      "name": "unit",
+      "meaning": "the unit of the values, a text of the units table",
+      "old": [],
+      "rule": "DAT-4.2"
+    },
+    {
+      "name": "longitude",
+      "meaning": "degrees east",
+      "old": [
+        "longitude_deg",
+        "lon"
+      ],
+      "rule": "DAT-5.1"
+    },
+    {
+      "name": "latitude",
+      "meaning": "degrees north",
+      "old": [
+        "latitude_deg",
+        "lat"
+      ],
+      "rule": "DAT-5.1"
+    },
+    {
+      "name": "crs",
+      "meaning": "the system of the coordinates beside it: `EPSG:2180`",
+      "old": [],
+      "rule": "DAT-5.1"
+    },
+    {
+      "name": "bbox",
+      "meaning": "`[min_x, min_y, max_x, max_y]`, with `crs`",
+      "old": [],
+      "rule": "DAT-5.1"
+    },
+    {
+      "name": "horizontal_crs",
+      "meaning": "the system of the coordinates in a stored file",
+      "old": [],
+      "rule": "DAT-5.1"
+    },
+    {
+      "name": "vertical_crs",
+      "meaning": "the system of the heights: a key of the table of DAT-5.2",
+      "old": [
+        "datum",
+        "datum_name"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "name": "vertical_epoch",
+      "meaning": "the epoch or the years that define the system of the heights",
+      "old": [
+        "datum_epoch"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "name": "gauge_zero_vertical_crs",
+      "meaning": "the system of a gauge's zero, beside `gauge_zero_m`",
+      "old": [
+        "gauge_zero_datum"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "name": "series_vertical_crs",
+      "meaning": "the system of the levels a program was given, where its result has another",
+      "old": [
+        "series_datum"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "name": "area_method",
+      "meaning": "`ellipsoidal`, where an area is not planar",
+      "old": [],
+      "rule": "DAT-5.3"
+    },
+    {
+      "name": "provenance",
+      "meaning": "where a result comes from: `producer`, `computation`, `inputs`",
+      "old": [],
+      "rule": "DAT-7.1"
+    },
+    {
+      "name": "computed_with",
+      "meaning": "the tool, its version and the command's version of a stored result",
+      "old": [
+        "hydrolog_version"
+      ],
+      "rule": "DAT-7.3"
+    },
+    {
+      "name": "attribution",
+      "meaning": "the provider's lines, an array",
+      "old": [],
+      "rule": "DAT-7.2"
+    },
+    {
+      "name": "terms_notice",
+      "meaning": "the lines with the provider's terms, an array",
+      "old": [],
+      "rule": "DAT-7.2"
+    },
+    {
+      "name": "tier",
+      "meaning": "how far the provider has verified the data; `verified` when absent",
+      "old": [],
+      "rule": "DEV-19.16"
+    }
+  ],
+  "height_systems": [
+    {
+      "key": "EPSG:9651",
+      "meaning": "PL-EVRF2007-NH, Poland's system in force",
+      "old": [
+        "PL-EVRF2007-NH",
+        "EVRF2007"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:9650",
+      "meaning": "PL-KRON86-NH, Poland's former system",
+      "old": [
+        "PL-KRON86-NH",
+        "KRON86",
+        "Kronsztad86"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:8357",
+      "meaning": "Baltic 1957 (Bpv), Czechia and Slovakia",
+      "old": [
+        "Bpv"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:5621",
+      "meaning": "EVRF2007, the European frame",
+      "old": [],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:7837",
+      "meaning": "DHHN2016, Germany",
+      "old": [
+        "DHHN2016"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:5613",
+      "meaning": "RH 2000, Sweden",
+      "old": [
+        "RH2000"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:3900",
+      "meaning": "N2000, Finland",
+      "old": [
+        "N2000"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:5717",
+      "meaning": "N60, Finland's former system",
+      "old": [
+        "N60"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:9663",
+      "meaning": "EH2000, Estonia",
+      "old": [
+        "EH2000"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:7700",
+      "meaning": "LV 2000, Latvia",
+      "old": [],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:9666",
+      "meaning": "LAS07, Lithuania",
+      "old": [
+        "LAS07"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "EPSG:5799",
+      "meaning": "DVR90, Denmark",
+      "old": [
+        "DVR90"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "BSCD2000",
+      "meaning": "height above the chart datum of the Baltic Sea; EPSG has it only as a depth",
+      "old": [
+        "BSCD2000(DHHN2016)",
+        "BSCD2000(DVR90)",
+        "BSCD2000(EH2000)",
+        "BSCD2000(N2000)",
+        "BSCD2000(PL-EVRF2007-NH)",
+        "BSCD2000(RH2000)"
+      ],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "LAT",
+      "meaning": "height above the lowest astronomical tide; EPSG has it only as a depth",
+      "old": [],
+      "rule": "DAT-5.2"
+    },
+    {
+      "key": "MSL",
+      "meaning": "height above the mean sea level of the years in `vertical_epoch`",
+      "old": [],
+      "rule": "DAT-5.2"
+    }
+  ],
+  "renamed_fields": [
+    {
+      "project": "Hydrolog",
+      "fields": {
+        "discharge_m3s": "discharge_m3_per_s",
+        "outflow_m3s": "outflow_m3_per_s",
+        "initial_outflow_m3s": "initial_outflow_m3_per_s",
+        "reference_discharge_m3s": "reference_discharge_m3_per_s",
+        "discharge_at_reference_m3s": "discharge_at_reference_m3_per_s",
+        "inflow_peak_m3s": "inflow_peak_m3_per_s",
+        "outflow_peak_m3s": "outflow_peak_m3_per_s",
+        "peak_m3s": "peak_m3_per_s",
+        "peak_discharge_m3s": "peak_discharge_m3_per_s",
+        "outflow_max_m3s": "outflow_max_m3_per_s",
+        "ordinates_m3s_per_mm": "ordinates_m3_per_s_per_mm",
+        "peak_discharge_m3s_per_mm": "peak_discharge_m3_per_s_per_mm",
+        "uh_discharge_m3s_per_mm": "uh_discharge_m3_per_s_per_mm",
+        "uh_peak_discharge_m3s_per_mm": "uh_peak_discharge_m3_per_s_per_mm",
+        "forest_pct": "forest_percent",
+        "urban_pct": "urban_percent",
+        "peak_attenuation_pct": "peak_attenuation_percent",
+        "frequency_pct": "frequency_percent",
+        "duration_pct": "duration_percent",
+        "cumulative_frequency_pct": "cumulative_frequency_percent",
+        "tp_hours": "tp_h",
+        "k_hours": "k_h"
+      }
+    },
+    {
+      "project": "Statystyk",
+      "fields": {
+        "exceedance_percents": "exceedances_percent",
+        "curve_exceedance_percents": "curve_exceedances_percent"
+      }
+    },
+    {
+      "project": "Meteorolog",
+      "fields": {
+        "tmax_c": "tmax_degc",
+        "tmin_c": "tmin_degc",
+        "tmean_c": "tmean_degc",
+        "max_c": "max_degc",
+        "min_c": "min_degc",
+        "normal_c": "normal_degc",
+        "anomaly_c": "anomaly_degc",
+        "dtr_c": "dtr_degc",
+        "frost_tmin_c": "frost_tmin_degc",
+        "tropical_tmin_c": "tropical_tmin_degc",
+        "hot_tmax_c": "hot_tmax_degc",
+        "ice_tmax_c": "ice_tmax_degc",
+        "summer_tmax_c": "summer_tmax_degc",
+        "growing_base_c": "growing_base_degc",
+        "heating_base_c": "heating_base_degc",
+        "heating_limit_c": "heating_limit_degc",
+        "calm_ms": "calm_m_per_s",
+        "class_bounds_ms": "class_bounds_m_per_s",
+        "gust_factor_min_speed_ms": "gust_factor_min_speed_m_per_s",
+        "gust_max_ms": "gust_max_m_per_s",
+        "max_ms": "max_m_per_s",
+        "min_ms": "min_m_per_s",
+        "mean_ms": "mean_m_per_s",
+        "std_ms": "std_m_per_s",
+        "percentiles_ms": "percentiles_m_per_s",
+        "mean_speed_ms": "mean_speed_m_per_s",
+        "resultant_speed_ms": "resultant_speed_m_per_s",
+        "scale_c_ms": "scale_c_m_per_s",
+        "thresholds_ms": "thresholds_m_per_s",
+        "air_density_kgm3": "air_density_kg_per_m3",
+        "power_density_wm2": "power_density_w_per_m2"
+      }
+    },
+    {
+      "project": "Oceanolog",
+      "fields": {
+        "temperature_c": "temperature_degc",
+        "conservative_temperature_c": "conservative_temperature_degc",
+        "potential_temperature_c": "potential_temperature_degc",
+        "peak_temperature_c": "peak_temperature_degc",
+        "intensity_max_c": "intensity_max_degc",
+        "intensity_mean_c": "intensity_mean_degc",
+        "intensity_var_c": "intensity_var_degc",
+        "intensity_cumulative_c_days": "intensity_cumulative_degc_days",
+        "temperature_gradient_c_per_m": "temperature_gradient_degc_per_m",
+        "thermocline_gradient_c_per_m": "thermocline_gradient_degc_per_m",
+        "rate_onset_c_per_day": "rate_onset_degc_per_d",
+        "rate_decline_c_per_day": "rate_decline_degc_per_d",
+        "frequency_cph": "frequency_per_h"
+      }
+    },
+    {
+      "project": "Hydraulik",
+      "fields": {
+        "peak_exchange_m3s": "peak_exchange_m3_per_s",
+        "peak_return_m3s": "peak_return_m3_per_s",
+        "peak_flow_m3s": "peak_flow_m3_per_s",
+        "peak_flooding_m3s": "peak_flooding_m3_per_s",
+        "peak_inflow_m3s": "peak_inflow_m3_per_s",
+        "max_velocity_ms": "max_velocity_m_per_s",
+        "peak_velocity_ms": "peak_velocity_m_per_s",
+        "peak_intensity_mm_h": "peak_intensity_mm_per_h",
+        "flooding_hours": "flooding_h",
+        "surcharged_hours": "surcharged_h"
+      }
+    },
+    {
+      "project": "Hydrograf",
+      "fields": {
+        "discharge_m3s": "discharge_m3_per_s",
+        "peak_discharge_m3s": "peak_discharge_m3_per_s",
+        "forest_pct": "forest_percent",
+        "urban_pct": "urban_percent",
+        "hsg_assumed_pct": "hsg_assumed_percent",
+        "nash_forest_pct": "nash_forest_percent",
+        "nash_urban_pct": "nash_urban_percent",
+        "percentage": "area_percent",
+        "divide_slope": "divide_slope_m_per_km",
+        "relief_ratio": "relief_ratio_m_per_km"
+      }
+    },
+    {
+      "project": "Obserwator",
+      "fields": {
+        "flow_m3s": "flow_m3_per_s",
+        "wind_speed_ms": "wind_speed_m_per_s",
+        "air_temp_c": "air_temp_degc",
+        "water_temp_c": "water_temp_degc",
+        "temperature_c": "temperature_degc"
+      }
+    }
+  ],
+  "command_verbs": [
+    {
+      "verb": "download",
+      "meaning": "writes remote data into files or a store",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "fetch",
+      "meaning": "gives remote data as the result, writes none",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "sync",
+      "meaning": "brings a store in line with its source",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "read",
+      "meaning": "gives stored or local data, offline",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "list",
+      "meaning": "names what there is: datasets, stored versions",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "find",
+      "meaning": "gives identifiers by criteria",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "show",
+      "meaning": "gives one thing, such as the settings",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "export",
+      "meaning": "writes a file for a user",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "build",
+      "meaning": "makes derived data",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "run",
+      "meaning": "runs a model or another program",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "init",
+      "meaning": "creates a store or a project",
+      "rule": "AGI-3.9"
+    },
+    {
+      "verb": "validate",
+      "meaning": "tests an input against its rules",
+      "rule": "AGI-3.9"
+    }
+  ],
+  "verbs": [
+    {
+      "label": "`fetch_`",
+      "names": [
+        "fetch_"
+      ],
+      "meaning": "read live data from a remote service, no files written",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`download_`",
+      "names": [
+        "download_"
+      ],
+      "meaning": "write files from a remote source",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`check_`",
+      "names": [
+        "check_"
+      ],
+      "meaning": "plan or availability check, no writes",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`find_`, `search_`",
+      "names": [
+        "find_",
+        "search_"
+      ],
+      "meaning": "look up identifiers by criteria",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`list_`",
+      "names": [
+        "list_"
+      ],
+      "meaning": "enumerate known items",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`read_`",
+      "names": [
+        "read_"
+      ],
+      "meaning": "read local or stored data, offline",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`parse_`",
+      "names": [
+        "parse_"
+      ],
+      "meaning": "turn text or bytes into objects",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`build_`",
+      "names": [
+        "build_"
+      ],
+      "meaning": "construct objects, URLs, derived data",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`sync_`",
+      "names": [
+        "sync_"
+      ],
+      "meaning": "bring local store in line with a source",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`calculate_`",
+      "names": [
+        "calculate_"
+      ],
+      "meaning": "pure computation",
+      "rule": "DEV-8.3"
+    },
+    {
+      "label": "`export_`",
+      "names": [
+        "export_"
+      ],
+      "meaning": "write a derived file for users",
+      "rule": "DEV-8.3"
+    }
+  ]
+}

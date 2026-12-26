@@ -4,6 +4,55 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### The Polish texts of the command line
+
+- A command is „polecenie” in the help, the errors and the commands `commands list`, `schema` and `guide`, as in the applications and
+  the handbook; it was „komenda”. A tool's interface snapshot changes with it.
+- Errors read more plainly: „poprawnym plikiem JSON”, „nie ma strefy czasowej” with an example, what NaN is refused for.
+
+### The data model: where a result comes from (Nogat DAT-7.1)
+
+- The envelope of a run that read files has `provenance.inputs`: the option of each file,
+  its SHA-256 and what its reader knows of it. A tool's readers say the provider, the
+  dataset, the version, the variable and the unit with `describe_input`.
+- `PROVENANCE.json` stands beside every CSV a command writes, one entry per file. The plan
+  of `--check` lists it, and a file of that name and another kind is a `conflict`.
+
+### The data model: readers take the old and the new names (Nogat DAT)
+
+- `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of
+  the data model: the present name first, then the ones it replaces (DAT-1.1, DAT-5.2).
+  Two names that hold different values are `data_error`, `names_disagree`.
+- `notify` puts a warning among the notices of the running command, from any reader of a
+  tool. New notices: `unknown_field` (DAT-6.1) and `assumed_utc` (DAT-3.2).
+- `szkarpawa.testing.schemas`, public: `with_both_names` makes the schema that accepts a
+  renamed field under either name (AGI-4.1).
+- The units table (`szkarpawa.nogat_formulas.UNITS`) has the volumes `dam3` and `hm3`,
+  the speeds `km/h` and `kn` (the knot), and `degC d`, a temperature summed over days.
+- `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
+  are those of standard 1.14; `nogat-handoff/1` takes both forms.
+
+### A broken settings file is told
+
+- A `nogat.toml` that is not valid TOML, not UTF-8 or cannot be read was an empty one without
+  a word, so a tool worked with its default directory of data. The defaults hold as before,
+  with the new notice `settings_file_ignored` and its `problem`.
+
+### The catalog: labels of the options (Nogat AGI-2.3)
+
+- `Tool.option_labels` gives the options names for a person, English and Polish, by option
+  or by command and option. `commands schema` writes them as `label` and `i18n.pl.label`,
+  which a form shows in place of the option's name. The framework labels its own options. A
+  label of no option of the catalog is a `ValueError`.
+- The copy of Nogat's `commands-1` knows the field.
+
+### The command line: one convention (Nogat AGI §3)
+
+- `commands schema` has computation version 4 and `commands batch` 3: their errors change,
+  the first gives the labels of the options and the second the provenance of each call.
+
 ## [0.8.0] - 2026-12-25
 
 ### The command line: one convention (Nogat AGI §3)

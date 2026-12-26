@@ -70,13 +70,15 @@ from typing import TYPE_CHECKING, Any, cast
 
 from szkarpawa._attribution import collecting
 from szkarpawa._formula_versions import recording
+from szkarpawa._provenance import describing, input_entries, write_provenance
+from szkarpawa._warnings import noting
 from szkarpawa.catalog.document import (
     Document,
     catalog_document,
     command_list,
     paginate,
 )
-from szkarpawa.catalog.envelope import CommandResult, Notice
+from szkarpawa.catalog.envelope import CommandResult, Notice, notice_of
 from szkarpawa.catalog.spec import Command
 from szkarpawa.exceptions import (
     ForbiddenPathError,
@@ -598,12 +600,13 @@ def run_command(
     result (:func:`szkarpawa._formula_versions.recording`, Nogat CMP-2.8); wrap its
     return value in a :class:`~szkarpawa.CommandResult` with the command's
     ``computation_version`` (CMP-2.9; see :mod:`szkarpawa.catalog.envelope` for the
-    return protocol: notices, written files with SHA-256, the lines ``attribution``
-    and ``terms_notice`` and the ``formula_versions``). A former name of the command
-    or of an option gives the notice ``deprecated``, first among the notices, and the
-    result document carries the command's ``deprecated_result_fields``; a command that
-    another program's command replaces gives the notice ``deprecated`` naming it
-    before them (:func:`replaced_notice`).
+    return protocol: notices, written files with SHA-256, the lines ``attribution`` and
+    ``terms_notice``, the ``formula_versions`` and the ``provenance``). A former name of
+    the command or of an option gives the notice ``deprecated``, first among the
+    notices, then come those of the readers of its inputs (:func:`~szkarpawa.notify`),
+    and the result document carries the command's ``deprecated_result_fields``; a
+    command that another program's command replaces gives the notice ``deprecated``
+    naming it before them (:func:`replaced_notice`).
 
     Parameters
     ----------
@@ -662,6 +665,8 @@ def run_command(
             running(tool),
             collecting(tool.attribution) as cited,
             recording() as formulas,
+            noting() as noted,
+            describing() as described,
         ):
             output = function(**resolved)
     finally:
@@ -677,13 +682,48 @@ def run_command(
         attribution=cited.value,
         formula_versions=formulas,
     )
-    if not deprecations and not command.deprecated_result_fields:
+    if provenance := _provenance(tool, command, resolved, result, described):
+        result = dataclasses.replace(result, provenance=provenance)
+    said = [*deprecations, *dict.fromkeys(map(notice_of, noted))]
+    if not said and not command.deprecated_result_fields:
         return result
     return dataclasses.replace(
         result,
-        notices=(*deprecations, *result.notices),
+        notices=(*said, *result.notices),
         deprecated_fields=command.deprecated_result_fields,
     )
+
+
+def _provenance(
+    tool: Tool,
+    command: Command,
+    options: Mapping[str, Any],
+    result: CommandResult,
+    described: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Return ``provenance`` of the envelope, and write that of a CSV beside it."""
+    if result.check:
+        return {}
+    given = {
+        option.name: options[option.name]
+        for option in command.options
+        if option.path_role == "input" and options.get(option.name) is not None
+    }
+    inputs = input_entries(given, described)
+    block = {
+        "producer": {"tool": tool.name, "version": tool.version},
+        "computation": {
+            "command": command.name,
+            "computation_version": command.computation_version,
+            "formula_versions": dict(sorted(result.formula_versions.items())),
+        },
+        "inputs": inputs,
+    }
+    written = write_provenance((record.path for record in result.files), block)
+    provenance: dict[str, Any] = {"inputs": inputs} if inputs else {}
+    if written:
+        provenance["files"] = [str(path) for path in written]
+    return provenance
 
 
 def call_allowed_dirs() -> tuple[str, ...] | None:

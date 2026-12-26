@@ -33,11 +33,17 @@ from typing import Any, ClassVar, Final, Literal
 __all__ = [
     "FRAMEWORK_WARNINGS",
     "MAX_LISTED",
+    "AssumedUtc",
     "Deprecated",
     "SzkarpawaWarning",
     "OutsideApplicability",
     "OutsideUnverifiedRange",
+    "SettingsFileIgnored",
+    "UnknownField",
     "UnreferencedFormula",
+    "is_noting",
+    "noting",
+    "notify",
     "render",
     "typical_range_fields",
     "warn_outside_applicability",
@@ -507,10 +513,107 @@ class Deprecated(SzkarpawaWarning, DeprecationWarning):
         return text + render("; usunie ją wersja {removed_in}.", details)
 
 
+class AssumedUtc(SzkarpawaWarning):
+    """Times without a zone in a file a person wrote were read as UTC (DAT-3.2).
+
+    In a document between tools such a time is an error (``time_without_zone``).
+    Details: the ``column`` or field of the times and their ``count``.
+    """
+
+    template = "Times without a zone in {column!r} are read as UTC: {count}."
+    template_pl = "Czasy bez strefy w {column!r} odczytano jako UTC: {count}."
+    keys = ("column", "count")
+
+
+class UnknownField(SzkarpawaWarning):
+    """A file a person wrote has fields its reader does not know (DAT-6.1).
+
+    The reader passes over them, so a file of a later version opens; the notice shows
+    a misspelt name. Details: the ``fields``.
+    """
+
+    template = "Unknown fields are passed over: {fields}."
+    template_pl = "Pominięto nieznane pola: {fields}."
+    keys = ("fields",)
+
+
+class SettingsFileIgnored(SzkarpawaWarning):
+    """``nogat.toml`` is there and cannot be read, so none of its settings holds.
+
+    A broken file does not stop a calculation, but a directory of data it names is then
+    not the one that is used. Details: the ``problem``. ``config show`` gives the path,
+    which a server's answer must not.
+    """
+
+    template = (
+        "The settings file nogat.toml is ignored and the defaults hold: {problem}. "
+        "'config show' gives its path."
+    )
+    template_pl = (
+        "Plik ustawień nogat.toml jest pominięty i obowiązują wartości domyślne: "
+        "{problem}. Ścieżkę podaje 'config show'."
+    )
+    keys = ("problem",)
+
+
+_NOTED: ContextVar[list[SzkarpawaWarning] | None] = ContextVar(
+    "szkarpawa_noted", default=None
+)
+
+
+@contextmanager
+def noting() -> Iterator[list[SzkarpawaWarning]]:
+    """Collect what :func:`notify` says inside the block.
+
+    :func:`~szkarpawa.run_command` opens it around each operation. The list is kept in
+    a context variable, so runs in other threads and tasks do not see it; recording
+    Python's warnings instead (:func:`~szkarpawa.capture_warnings`) would hold a lock
+    of the whole process for as long as the operation runs.
+
+    Yields
+    ------
+    list of SzkarpawaWarning
+        Read it after the block.
+    """
+    noted: list[SzkarpawaWarning] = []
+    token = _NOTED.set(noted)
+    try:
+        yield noted
+    finally:
+        _NOTED.reset(token)
+
+
+def is_noting() -> bool:
+    """Tell whether a command runs, so that :func:`notify` reaches its notices."""
+    return _NOTED.get() is not None
+
+
+def notify(warning: SzkarpawaWarning) -> None:
+    """Put a warning among the notices of the running command.
+
+    For the readers of a tool, which no operation has to wrap: ``notify(UnknownField(
+    fields=["perido"]))``. Outside a run the warning is issued to the caller of the
+    function that notifies (``warnings.warn``).
+
+    Parameters
+    ----------
+    warning : SzkarpawaWarning
+        The warning, made from its details.
+    """
+    noted = _NOTED.get()
+    if noted is None:
+        warnings.warn(warning, stacklevel=3)
+    else:
+        noted.append(warning)
+
+
 FRAMEWORK_WARNINGS: Final[tuple[type[SzkarpawaWarning], ...]] = (
     OutsideApplicability,
     OutsideUnverifiedRange,
     UnreferencedFormula,
     Deprecated,
+    AssumedUtc,
+    UnknownField,
+    SettingsFileIgnored,
 )
 """The warning classes of the framework, one per code."""

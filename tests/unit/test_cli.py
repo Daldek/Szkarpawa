@@ -839,6 +839,20 @@ class TestLanguage:
         )
         assert f"{text('input', 'pl')}:" in _run(capsys, *SCALE)[1].splitlines()
 
+    def test_a_broken_settings_file_is_told(self, capsys, monkeypatch, tmp_path):
+        settings = tmp_path / "nogat.toml"
+        settings.write_text('[toy]\nlang = en"\n', encoding="utf-8")
+        monkeypatch.setenv("NOGAT_CONFIG", str(settings))
+
+        _, document = _json_run(capsys, *SCALE, "--json")
+        assert [n["code"] for n in document["notices"]] == ["settings_file_ignored"]
+        code, _, err = _run(capsys, *SCALE)
+        assert code == 0
+        assert "nogat.toml jest pominięty" in err
+        code, _, err = _run(capsys, "calc", "add", "--a", "x", "--json")
+        assert code == 2
+        assert "nogat.toml is ignored" in err
+
     def test_flag_wins_over_the_environment(self, capsys, monkeypatch):
         monkeypatch.setenv("TOY_LANG", "en")
         lines = _run(capsys, *SCALE, "--lang", "pl")[1].splitlines()
