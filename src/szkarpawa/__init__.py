@@ -25,7 +25,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.8.1.dev0"
+__version__ = "0.9.0.dev0"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
