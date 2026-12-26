@@ -270,6 +270,20 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Daty mają postać 2024-02-29",
         ),
     ),
+    "time_without_zone": (
+        (
+            "Wiersz {row}, kolumna {column}: czas {value} nie ma strefy",
+            "Dokument między programami podaje czas w UTC, z literą Z",
+        ),
+        ("Czas {value} nie ma strefy", "Podaj czas w UTC, z literą Z"),
+    ),
+    "names_disagree": (
+        (
+            "Pola {field} i {former} to jedno pole pod dwiema nazwami, a mają różne "
+            "wartości",
+            "Zostaw tylko pole {field}",
+        ),
+    ),
     "dates_not_increasing": (
         (
             "Plik {path}, wiersz {row}: data {value} nie jest późniejsza od "

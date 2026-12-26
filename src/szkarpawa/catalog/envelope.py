@@ -366,12 +366,16 @@ def capture_warnings(
         notices.extend(seen)
 
 
+def notice_of(warning: SzkarpawaWarning) -> Notice:
+    """Return the notice a warning of the framework or of a tool becomes."""
+    return Notice(warning.level, warning.code(), str(warning), warning.details or None)
+
+
 def _captured_notice(item: warnings.WarningMessage, category: type[Warning]) -> Notice:
     """Return the notice of a warning captured as one of ``category`` (see above)."""
     message = item.message
     if isinstance(message, SzkarpawaWarning):
-        kind = type(message)
-        return Notice(kind.level, kind.code(), str(message), message.details or None)
+        return notice_of(message)
     text = str(message).strip() or item.category.__name__
     return Notice("warning", warning_code(category), text)
 

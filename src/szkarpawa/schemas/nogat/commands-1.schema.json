@@ -183,6 +183,11 @@
           "minLength": 1
         },
         "examples": {"type": "array"},
+        "label": {
+          "description": "The option's name for a person, a few words in the language of `description`; a form shows it, and `name` stays the key",
+          "type": "string",
+          "minLength": 1
+        },
         "description": {"type": "string", "minLength": 1},
         "one_of": {
           "$ref": "#/$defs/identifier",
@@ -220,6 +225,7 @@
             "pl": {
               "type": "object",
               "properties": {
+                "label": {"type": "string", "minLength": 1},
                 "description": {"type": "string"},
                 "section": {"type": "string"},
                 "enum": {
