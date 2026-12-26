@@ -20,19 +20,9 @@ All notable changes to Szkarpawa. The format follows
 - `PROVENANCE.json` stands beside every CSV a command writes, one entry per file. The plan
   of `--check` lists it, and a file of that name and another kind is a `conflict`.
 
-### The data model: readers take the old and the new names (Nogat DAT)
+### The units table (Nogat CMP-4.3)
 
-- `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of
-  the data model: the present name first, then the ones it replaces (DAT-1.1, DAT-5.2).
-  Two names that hold different values are `data_error`, `names_disagree`.
-- `notify` puts a warning among the notices of the running command, from any reader of a
-  tool. New notices: `unknown_field` (DAT-6.1) and `assumed_utc` (DAT-3.2).
-- `szkarpawa.testing.schemas`, public: `with_both_names` makes the schema that accepts a
-  renamed field under either name (AGI-4.1).
-- The units table (`szkarpawa.nogat_formulas.UNITS`) has the volumes `dam3` and `hm3`,
-  the speeds `km/h` and `kn` (the knot), and `degC d`, a temperature summed over days.
-- `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
-  are those of standard 1.14; `nogat-handoff/1` takes both forms.
+- `szkarpawa.nogat_formulas.UNITS` has `degC d`, a temperature summed over days.
 
 ### A broken settings file is told
 
@@ -52,6 +42,22 @@ All notable changes to Szkarpawa. The format follows
 
 - `commands schema` has computation version 4 and `commands batch` 3: their errors change,
   the first gives the labels of the options and the second the provenance of each call.
+
+## [0.8.1] - 2026-12-26
+
+### The data model: readers take the old and the new names (Nogat DAT)
+
+- `read_field`, `unknown_fields` and `vertical_crs` read a document by the shared names of
+  the data model: the present name first, then the ones it replaces (DAT-1.1, DAT-5.2).
+  Two names that hold different values are `data_error`, `names_disagree`.
+- `notify` puts a warning among the notices of the running command, from any reader of a
+  tool. New notices: `unknown_field` (DAT-6.1) and `assumed_utc` (DAT-3.2).
+- `szkarpawa.testing.schemas`, public: `with_both_names` makes the schema that accepts a
+  renamed field under either name (AGI-4.1).
+- The units table (`szkarpawa.nogat_formulas.UNITS`) has the volumes `dam3` and `hm3`, and
+  the speeds `km/h` and `kn` (the knot).
+- `szkarpawa.schemas.vocabulary`: the copy of Nogat's `vocabulary.json`. The other copies
+  are those of standard 1.14; `nogat-handoff/1` takes both forms.
 
 ## [0.8.0] - 2026-12-25
 
