@@ -57,7 +57,7 @@ MINI = Tool(
     package="tests.integration",
     ref="tests.integration.test_mcp:MINI",
     summary="A tool with the commands of the framework only.",
-    summary_pl="Narzędzie z samymi komendami frameworku.",
+    summary_pl="Narzędzie z samymi poleceniami frameworku.",
     groups=(),
 )
 """A second tool: no guide, no own instructions, no commands of its own."""

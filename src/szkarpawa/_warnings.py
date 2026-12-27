@@ -38,8 +38,10 @@ __all__ = [
     "SzkarpawaWarning",
     "OutsideApplicability",
     "OutsideUnverifiedRange",
+    "SettingsFileIgnored",
     "UnknownField",
     "UnreferencedFormula",
+    "is_noting",
     "noting",
     "notify",
     "render",
@@ -535,6 +537,25 @@ class UnknownField(SzkarpawaWarning):
     keys = ("fields",)
 
 
+class SettingsFileIgnored(SzkarpawaWarning):
+    """``nogat.toml`` is there and cannot be read, so none of its settings holds.
+
+    A broken file does not stop a calculation, but a directory of data it names is then
+    not the one that is used. Details: the ``problem``. ``config show`` gives the path,
+    which a server's answer must not.
+    """
+
+    template = (
+        "The settings file nogat.toml is ignored and the defaults hold: {problem}. "
+        "'config show' gives its path."
+    )
+    template_pl = (
+        "Plik ustawień nogat.toml jest pominięty i obowiązują wartości domyślne: "
+        "{problem}. Ścieżkę podaje 'config show'."
+    )
+    keys = ("problem",)
+
+
 _NOTED: ContextVar[list[SzkarpawaWarning] | None] = ContextVar(
     "szkarpawa_noted", default=None
 )
@@ -560,6 +581,11 @@ def noting() -> Iterator[list[SzkarpawaWarning]]:
         yield noted
     finally:
         _NOTED.reset(token)
+
+
+def is_noting() -> bool:
+    """Tell whether a command runs, so that :func:`notify` reaches its notices."""
+    return _NOTED.get() is not None
 
 
 def notify(warning: SzkarpawaWarning) -> None:
@@ -588,5 +614,6 @@ FRAMEWORK_WARNINGS: Final[tuple[type[SzkarpawaWarning], ...]] = (
     Deprecated,
     AssumedUtc,
     UnknownField,
+    SettingsFileIgnored,
 )
 """The warning classes of the framework, one per code."""

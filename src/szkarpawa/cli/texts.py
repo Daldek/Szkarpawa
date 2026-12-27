@@ -45,7 +45,7 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "stdout, instead of the summary.",
     ),
     "help_schema": (
-        "Wypisz opis komendy ({tool}-commands/1) zamiast ją uruchamiać.",
+        "Wypisz opis polecenia ({tool}-commands/1) zamiast je uruchamiać.",
         "Print the description of the command ({tool}-commands/1) instead of "
         "running it.",
     ),
@@ -84,39 +84,39 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "Negative values: --option -5 and --option=-5 are equivalent.",
     ),
     "root_description": (
-        "Komendy są generowane z katalogu, który zasila też bibliotekę Pythona, "
+        "Polecenia są generowane z katalogu, który zasila też bibliotekę Pythona, "
         "serwer MCP i serwer REST.",
         "The commands are generated from the catalog that also drives the Python "
         "library, the MCP server and the REST server.",
     ),
     "group_description": (
-        "Komendy grupy {group} katalogu narzędzia {title}.",
+        "Polecenia grupy {group} katalogu narzędzia {title}.",
         "Commands of the group {group} of the {title} catalog.",
     ),
     "group_usage_suffix": (
-        "[opcje ogólne] <komenda> [opcje komendy]",
+        "[opcje ogólne] <polecenie> [opcje polecenia]",
         "[general options] <command> [command options]",
     ),
     "root_usage_suffix": (
-        "[opcje ogólne] <grupa> <komenda> [opcje komendy]",
+        "[opcje ogólne] <grupa> <polecenie> [opcje polecenia]",
         "[general options] <group> <command> [command options]",
     ),
-    "groups_title": ("grupy komend", "command groups"),
+    "groups_title": ("grupy poleceń", "command groups"),
     "mcp_group_line": (
         "uruchom serwer MCP (stdio) dla agentów",
         "start the MCP server (stdio) for agents",
     ),
     "server_group_line": (
-        "uruchom serwer REST /api/v1 katalogu komend",
+        "uruchom serwer REST /api/v1 katalogu poleceń",
         "start the REST server /api/v1 of the command catalog",
     ),
     "server_description": (
-        "Uruchamia serwer REST katalogu komend (Nogat AGI §6): każda komenda z "
-        "trasą pod /api/v1/<grupa>/<komenda>, długie także jako zadania "
+        "Uruchamia serwer REST katalogu poleceń (Nogat AGI §6): każde polecenie z "
+        "adresem /api/v1/<grupa>/<polecenie>, długie także jako zadania "
         "(POST /api/v1/jobs), opis serwera pod /api/v1/server, dokument OpenAPI "
         "pod /api/v1/openapi.json i sprawdzenie dostępności pod /health (bez "
         "klucza). Serwer nie przyjmuje ścieżek plików: dane "
-        "podaje się w treści żądania. Komendy z rest.key (commands batch, config "
+        "podaje się w treści żądania. Polecenia z rest.key (commands batch, config "
         "show) wymagają w nagłówku X-API-Key klucza z pliku keys/{tool}-api.key w "
         "katalogu konfiguracji nogat albo z pliku, który wskazuje {variable}. Wymaga "
         "dodatku server; działa do Ctrl+C.",
@@ -143,20 +143,20 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "TCP port, 0 (any free one) to 65535; there is no default.",
     ),
     "root_footer": (
-        "Opcje komendy: {tool} <grupa> <komenda> --help; "
-        "lista komend: {tool} commands list.",
+        "Opcje polecenia: {tool} <grupa> <polecenie> --help; "
+        "lista poleceń: {tool} commands list.",
         "Command options: {tool} <group> <command> --help; "
         "list of commands: {tool} commands list.",
     ),
-    "group_title": ("komendy grupy {group}", "commands of group {group}"),
+    "group_title": ("polecenia grupy {group}", "commands of group {group}"),
     "group_footer": (
-        "Opcje komendy: {tool} {group} <komenda> --help.",
+        "Opcje polecenia: {tool} {group} <polecenie> --help.",
         "Command options: {tool} {group} <command> --help.",
     ),
     "mcp_description": (
         "Uruchamia serwer MCP (Model Context Protocol) na standardowym "
-        "wejściu/wyjściu: narzędziem jest każda komenda katalogu przeznaczona dla "
-        "agentów, z --tools tylko komendy podanych rodzin. Wymaga dodatku mcp. Na "
+        "wejściu/wyjściu: narzędziem jest każde polecenie katalogu przeznaczone dla "
+        "agentów, z --tools tylko polecenia podanych rodzin. Wymaga dodatku mcp. Na "
         "stdout idzie wyłącznie protokół.",
         "Starts the MCP (Model Context Protocol) server on standard input/output: "
         "every catalog command meant for agents is a tool, with --tools only those "
@@ -165,7 +165,7 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     ),
     "mcp_allow_dir": (
         "Katalog, z którego narzędzia mogą czytać pliki, a z --allow-writes także "
-        "zapisywać (opcję można powtarzać); bez niej komendy z opcjami typu path "
+        "zapisywać (opcję można powtarzać); bez niej polecenia z opcjami typu path "
         "są odrzucane.",
         "Directory from which tools may read files and, with --allow-writes, write "
         "them (repeatable); without it commands with path options are refused.",
@@ -177,7 +177,7 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
         "server only reads.",
     ),
     "mcp_tools": (
-        "Rodziny narzędzi do udostępnienia, rozdzielone przecinkami: grupy komend "
+        "Rodziny narzędzi do udostępnienia, rozdzielone przecinkami: grupy poleceń "
         "i core.",
         "Tool families to expose, comma-separated: command groups and core.",
     ),
@@ -228,9 +228,9 @@ _TEXTS: Final[dict[str, tuple[str, str]]] = {
     ),
     "plan_empty": ("Brak plików do zapisu.", "No files would be written."),
     # --- commands list and schema ---------------------------------------------------
-    "command": ("komenda", "command"),
+    "command": ("polecenie", "command"),
     "summary": ("opis", "summary"),
-    "page_total": ("Razem komend: {total}.", "Commands in total: {total}."),
+    "page_total": ("Razem poleceń: {total}.", "Commands in total: {total}."),
     "page_shown": (
         "Pokazano {shown} z {total}.",
         "Showing {shown} of {total}.",

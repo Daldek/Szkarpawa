@@ -176,7 +176,7 @@ def _example_values(command: Command, option: Option) -> list[Any]:
 
 
 def _option(
-    command: Command, option: Option, groups: Mapping[str, str]
+    tool: Tool, command: Command, option: Option, groups: Mapping[str, str]
 ) -> dict[str, Any]:
     """One entry of ``options`` (AGI-2.3)."""
     entry: dict[str, Any] = {
@@ -210,12 +210,16 @@ def _option(
     examples = _example_values(command, option)
     if examples:
         entry["examples"] = examples
+    label = tool.option_label(command.name, option.name)
+    if label is not None:
+        entry["label"] = label[0]
     entry["description"] = option.description
     if option.name in groups:
         entry["one_of"] = groups[option.name]
     if option.path_role is not None:
         entry["path_role"] = option.path_role
-    polish: dict[str, Any] = {"description": option.description_pl}
+    polish: dict[str, Any] = {} if label is None else {"label": label[1]}
+    polish["description"] = option.description_pl
     if option.meanings_pl:
         polish["enum"] = dict(option.meanings_pl)
     entry["i18n"] = {"pl": polish}
@@ -303,7 +307,7 @@ def command_entry(
         "function": command.function,
         "summary": command.summary,
         "description": command.description,
-        "options": [_option(command, item, groups) for item in command.options],
+        "options": [_option(tool, command, item, groups) for item in command.options],
         "result": {
             "schema": command.result_schema,
             "cardinality": command.cardinality,
