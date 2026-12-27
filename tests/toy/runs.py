@@ -16,7 +16,7 @@ SLOW: tuple[Command, ...] = (
         ),
         description_pl=(
             "Liczy do `steps`, z przerwą `delay_s` w każdym kroku, podając postęp; "
-            "długa komenda, którą serwer uruchamia też jako zadanie."
+            "długie polecenie, które serwer uruchamia też jako zadanie."
         ),
         function="tests.toy.operations.slow_count",
         options=(
@@ -60,7 +60,7 @@ NET: tuple[Command, ...] = (
         ),
         description_pl=(
             "Pobiera wartość `key` od dostawcy zabawki, którego wiersze niesie "
-            "wynik; jedyna komenda korzystająca z sieci."
+            "wynik; jedyne polecenie korzystające z sieci."
         ),
         function="tests.toy.operations.net_fetch",
         options=(
@@ -85,8 +85,8 @@ VIEW: tuple[Command, ...] = (
             "not a tool for agents, and not served by the REST server."
         ),
         description_pl=(
-            "Zwraca adres, pod którym działałby podgląd; komenda, którą uruchamia "
-            "człowiek, nie narzędzie dla agentów, i nie serwowana przez serwer REST."
+            "Zwraca adres, pod którym działałby podgląd; polecenie, które uruchamia "
+            "człowiek, nie narzędzie dla agentów, i którego serwer REST nie udostępnia."
         ),
         function="tests.toy.operations.view_serve",
         options=(

@@ -13,6 +13,6 @@ TOOL = Tool(
     package="tests.toy",
     ref=f"{__name__}:TOOL",
     summary="A toy tool of one keyed command of the network.",
-    summary_pl="Zabawka z jedną komendą sieciową, która wymaga klucza.",
+    summary_pl="Zabawka z jednym poleceniem sieciowym, które wymaga klucza.",
     groups=(__name__, CONFIG_GROUP, META_GROUP),
 )

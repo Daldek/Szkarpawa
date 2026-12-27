@@ -29,6 +29,7 @@ ErrorTexts = Mapping[str, Sequence[tuple[str, str]]]
 """Wordings by reason (or code): each a message and a hint, ``""`` for no hint."""
 
 _WHERE: Final = "Opcja {flag}, element {index} (licząc od 0)"
+_NUMBER: Final = "Podaj liczbę"
 _EXPECTED: Final[Mapping[str, str]] = {
     "number": "liczba",
     "integer": "liczba całkowita",
@@ -51,17 +52,17 @@ ERRORS_PL: Final[ErrorTexts] = {
     # --- the reasons every tool shares (AGI-3.3) ----------------------------------
     "unknown_command": (
         (
-            "Nieznana komenda lub grupa: {command}",
+            "Nieznane polecenie lub grupa: {command}",
             "Czy chodziło o: {suggestions}? Lista: {program} --help",
         ),
-        ("Nieznana komenda lub grupa: {command}", "Lista: {program} --help"),
+        ("Nieznane polecenie lub grupa: {command}", "Lista: {program} --help"),
     ),
     "unknown_option": (
         ("Nieznana opcja {flag}", "Dostępne opcje: {allowed}"),
         (
-            "Nieznana opcja {flag} przed nazwą komendy",
-            "Opcje podaje się po komendzie: {program} <grupa> <komenda> --opcja "
-            "WARTOŚĆ",
+            "Nieznana opcja {flag} przed nazwą polecenia",
+            "Opcje podaje się po nazwie polecenia: {program} <grupa> <polecenie> "
+            "--opcja WARTOŚĆ",
         ),
     ),
     "missing_option": (
@@ -132,7 +133,8 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Dozwolone wartości: {allowed}",
         ),
         (
-            "Opcja {flag}: komenda bierze jeden okres bez przerw, a podano: {ranges}",
+            "Opcja {flag}: polecenie przyjmuje jeden okres bez przerw, a podano: "
+            "{ranges}",
             "Podaj jeden zakres, np. 1991-2020",
         ),
     ),
@@ -160,15 +162,18 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Opcja {flag} zastąpiłaby plik wejściowy opcji {input}",
             "Podaj inną nazwę pliku wynikowego",
         ),
-        ("Opcja {flag} nie łączy się z podanymi: {given}", "Usuń jedne albo drugie"),
+        (
+            "Opcja {flag} nie łączy się z podanymi: {given}",
+            "Zostaw {flag} albo tamte opcje",
+        ),
         (
             "Opcja {flag} nie łączy się z inną podaną opcją",
-            "Które opcje idą razem, opisuje --help",
+            "Które opcje można łączyć, opisuje --help",
         ),
     ),
     "not_finite": (
-        (_WHERE + ": wymagana liczba skończona", "Podaj liczbę"),
-        ("Opcja {flag}: wymagana liczba skończona", "Podaj liczbę"),
+        (_WHERE + ": to nie jest zwykła liczba (NaN albo nieskończoność)", _NUMBER),
+        ("Opcja {flag}: to nie jest zwykła liczba (NaN albo nieskończoność)", _NUMBER),
     ),
     "empty": (
         (_WHERE + ": pusta wartość", "Podaj wartość"),
@@ -183,12 +188,15 @@ ERRORS_PL: Final[ErrorTexts] = {
         ),
     ),
     "no_check": (
-        ("Komenda {command} nie ma --check: niczego nie zapisuje", "Uruchom ją wprost"),
+        (
+            "Polecenie {command} nie ma --check, bo niczego nie zapisuje",
+            "Uruchom je bez --check",
+        ),
     ),
     "invalid_cursor": (
         (
-            "Opcja {flag}: to nie jest kursor tej listy",
-            "Podaj next_cursor poprzedniej strony bez zmian",
+            "Opcja {flag}: to nie jest znacznik strony tej listy",
+            "Podaj bez zmian wartość next_cursor z poprzedniej strony",
         ),
     ),
     "invalid_level": (
@@ -199,13 +207,14 @@ ERRORS_PL: Final[ErrorTexts] = {
     ),
     "invalid_call": (
         (
-            "Pozycja {line} nie jest wywołaniem komendy",
-            'Każde wywołanie to {{"command": "<grupa> <komenda>", "options": {{...}}}}',
+            "Pozycja {line} nie jest wywołaniem polecenia",
+            'Każde wywołanie to {{"command": "<grupa> <polecenie>", "options": '
+            "{{...}}}}",
         ),
     ),
     "not_in_batch": (
         (
-            "Pozycja {line} to wywołanie, którego seria nie uruchamia",
+            "Pozycja {line} to wywołanie, którego nie można uruchomić w serii",
             "Uruchom je osobno",
         ),
     ),
@@ -226,10 +235,11 @@ ERRORS_PL: Final[ErrorTexts] = {
     "unreadable": (("Nie można odczytać pliku {path}", "Sprawdź uprawnienia"),),
     "invalid_json": (
         (
-            "Plik {path} nie jest poprawnym JSON (wiersz {line}, kolumna {column})",
+            "Plik {path} nie jest poprawnym plikiem JSON (wiersz {line}, kolumna "
+            "{column})",
             "Popraw plik w tym miejscu",
         ),
-        ("Plik {path} nie jest poprawnym JSON", "Popraw plik"),
+        ("Plik {path} nie jest poprawnym plikiem JSON", "Popraw plik"),
         ("To nie jest poprawny JSON", "Popraw tekst"),
     ),
     "output_unwritable": (
@@ -253,7 +263,7 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Popraw ten wiersz",
         ),
     ),
-    "invalid_csv": (("Plik {path} nie jest poprawnym CSV", ""),),
+    "invalid_csv": (("Plik {path} nie jest poprawnym plikiem CSV", ""),),
     "bad_number": (
         (
             "Plik {path}, wiersz {row}, kolumna {column}: {value} to nie jest liczba",
@@ -272,10 +282,13 @@ ERRORS_PL: Final[ErrorTexts] = {
     ),
     "time_without_zone": (
         (
-            "Wiersz {row}, kolumna {column}: czas {value} nie ma strefy",
-            "Dokument między programami podaje czas w UTC, z literą Z",
+            "Wiersz {row}, kolumna {column}: czas {value} nie ma strefy czasowej",
+            "Podaj czas w UTC, z literą Z na końcu, np. 2026-01-31T13:00:00Z",
         ),
-        ("Czas {value} nie ma strefy", "Podaj czas w UTC, z literą Z"),
+        (
+            "Czas {value} nie ma strefy czasowej",
+            "Podaj czas w UTC, z literą Z na końcu, np. 2026-01-31T13:00:00Z",
+        ),
     ),
     "names_disagree": (
         (
@@ -317,9 +330,9 @@ ERRORS_PL: Final[ErrorTexts] = {
     # --- settings, credentials, servers ----------------------------------------------
     "credential_in_environment": (
         (
-            "Poświadczenie jest wartością zmiennej środowiskowej, a ma być w pliku",
-            "Zapisz je w pliku klucza i usuń zmienną; miejsca podaje {program} config "
-            "show",
+            "Klucz albo hasło jest wpisane w zmiennej środowiskowej, a ma być w pliku",
+            "Zapisz je w pliku klucza i usuń zmienną; miejsca tego pliku podaje "
+            "{program} config show",
         ),
     ),
     "key_file_unnamed": (
@@ -354,8 +367,18 @@ ERRORS_PL: Final[ErrorTexts] = {
             "Zgłoś go razem z poleceniem, danymi i wersją narzędzia",
         ),
     ),
-    "io_error": (("Błąd zapisu lub odczytu: {path} ({errno})", "Sprawdź uprawnienia"),),
-    "terminated": (("Komendę przerwał sygnał SIGTERM", "Uruchom ją ponownie"),),
+    "io_error": (
+        (
+            "Błąd zapisu lub odczytu: {path} ({errno})",
+            "Sprawdź uprawnienia i miejsce na dysku",
+        ),
+    ),
+    "terminated": (
+        (
+            "System albo inny program zatrzymał polecenie (sygnał SIGTERM)",
+            "Uruchom je ponownie",
+        ),
+    ),
 }
 """The framework's wordings."""
 

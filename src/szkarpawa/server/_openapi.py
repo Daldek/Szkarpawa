@@ -432,6 +432,7 @@ def _components(tool: Tool) -> dict[str, Any]:
                     "notices": {"type": "array", "items": {"type": "object"}},
                     "attribution": {"type": "array", "items": {"type": "string"}},
                     "terms_notice": {"type": "array", "items": {"type": "string"}},
+                    "provenance": {"type": "object"},
                 },
             },
             "Problem": {

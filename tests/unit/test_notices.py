@@ -39,6 +39,7 @@ FRAMEWORK_CODES = (
     "deprecated",
     "assumed_utc",
     "unknown_field",
+    "settings_file_ignored",
     "exposed_without_auth",
     "superseded",
     "timeout",

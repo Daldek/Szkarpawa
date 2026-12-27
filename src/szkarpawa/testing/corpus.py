@@ -50,15 +50,15 @@ options finds them and the files it writes stay out of the repository.
 
 Canonical form
 --------------
-The canonical form of a successful run is ``{"status", "result", "items"?,
-"notices"}``: the domain document, the outcome of each unit of a batch without its
-``message``, and each notice's ``level``, ``code`` and ``details`` without its text.
-That of a failed run is ``{"error": {"code", "details"}}``. The tool's version, the
-``inputs``, the providers' lines (``attribution``, ``terms_notice``) and every text
-meant for a person are left out; a nested envelope or error document (a batch's
-results) takes the same form; the path of the case's working directory is written
-``$CASE``, with ``/`` between the parts of the path on every platform. The SHA-256 is
-that of the canonical JSON: keys sorted, no blanks, UTF-8.
+The canonical form of a successful run is ``{"status", "result", "items"?, "notices"}``:
+the domain document, the outcome of each unit of a batch without its ``message``, and
+each notice's ``level``, ``code`` and ``details`` without its text. That of a failed run
+is ``{"error": {"code", "details"}}``. The tool's version, the ``inputs``, the
+providers' lines (``attribution``, ``terms_notice``), the ``provenance`` and every text
+meant for a person are left out; a nested envelope or error document (a batch's results)
+takes the same form; the path of the case's working directory is written ``$CASE``, with
+``/`` between the parts of the path on every platform. The SHA-256 is that of the
+canonical JSON: keys sorted, no blanks, UTF-8.
 
 The framework's own commands (``config show``, ``commands *``), which describe the
 catalog rather than compute, and the commands that use the network are left out by
