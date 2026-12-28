@@ -22,6 +22,7 @@ future of a queued run (the client went away) drops the run.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import importlib.util
 import json
 import logging
@@ -90,7 +91,8 @@ class Job:
     command : str
         Catalog name (``"calc add"``).
     options : Mapping
-        The options, paths already absolute inside ``root``.
+        The options, paths already absolute inside ``root``. A queued run keeps only
+        their JSON text, which takes a fraction of the memory.
     root : str
         The one allowed directory of the run.
     check : bool
@@ -230,6 +232,18 @@ def _environment(tool: Tool) -> dict[str, str]:
     return environment
 
 
+def _request(job: Job) -> bytes:
+    """Return the line of the worker's protocol that runs ``job``."""
+    request = {
+        "command": job.command,
+        "options": dict(job.options),
+        "root": job.root,
+        "check": job.check,
+    }
+    line = json.dumps(request, ensure_ascii=False, allow_nan=False)
+    return line.encode("utf-8") + b"\n"
+
+
 class _Crashed(Exception):
     """The worker process ended or its pipe broke."""
 
@@ -324,15 +338,12 @@ class _Worker:
 
     def call(
         self,
-        job: Job,
+        item: _Item,
         timeout_s: float,
-        *,
-        progress: Progress | None = None,
-        stop: threading.Event | None = None,
     ) -> Outcome | None:
-        """Run ``job``; return ``None`` if it takes longer than ``timeout_s``.
+        """Run ``item``; return ``None`` if it takes longer than ``timeout_s``.
 
-        Lines ``{"progress": {"done", "total"}}`` before the answer go to
+        Lines ``{"progress": {"done", "total"}}`` before the answer go to the item's
         ``progress``.
 
         Raises
@@ -340,25 +351,19 @@ class _Worker:
         _Crashed
             If the process ends or its pipe breaks during the run.
         _Cancelled
-            If ``stop`` is set while the run waits.
+            If the item is stopped while the run waits.
         """
-        request = {
-            "command": job.command,
-            "options": dict(job.options),
-            "root": job.root,
-            "check": job.check,
-        }
-        line = json.dumps(request, ensure_ascii=False, allow_nan=False)
+        progress = item.progress
         stdin = self.process.stdin
         assert stdin is not None
         try:
-            stdin.write(line.encode("utf-8") + b"\n")
+            stdin.write(item.request)
             stdin.flush()
         except (OSError, ValueError) as exc:
             raise _Crashed(self._exit_code()) from exc
         deadline = time.monotonic() + timeout_s
         while True:
-            if stop is not None and stop.is_set():
+            if item.stop.is_set():
                 raise _Cancelled
             left = deadline - time.monotonic()
             if left <= 0:
@@ -377,8 +382,8 @@ class _Worker:
                     with contextlib.suppress(Exception):
                         progress(int(done), None if total is None else int(total))
                 continue
-            failures = [Failure(**item) for item in message.get("failures", ())]
-            log_failures(_LOG, repr(job.command), failures)
+            failures = [Failure(**kept) for kept in message.get("failures", ())]
+            log_failures(_LOG, repr(item.job.command), failures)
             return Outcome(message["document"], error=bool(message["error"]))
 
     def stop(self) -> None:
@@ -396,6 +401,7 @@ class _Worker:
 @dataclass(eq=False)
 class _Item:
     job: Job
+    request: bytes
     channel: Hashable | None
     progress: Progress | None = None
     future: Future[Outcome] = field(default_factory=Future)
@@ -490,7 +496,9 @@ class Runner:
         concurrent.futures.Future
             Its :class:`Outcome`; cancel it to drop the run while it is queued.
         """
-        item = _Item(job, channel, progress, started=started)
+        request = _request(job)
+        job = dataclasses.replace(job, options={})
+        item = _Item(job, request, channel, progress, started=started)
         replaced: _Item | None = None
         with self._lock:
             if self._closed:
@@ -654,12 +662,7 @@ class Runner:
         """Run an item on ``worker``; ``None`` for a timeout, a stop or a cancel."""
         job = item.job
         try:
-            return worker.call(
-                job,
-                job.timeout_s or self.timeout_s,
-                progress=item.progress,
-                stop=item.stop,
-            )
+            return worker.call(item, job.timeout_s or self.timeout_s)
         except _Cancelled:
             return None
         except _Crashed as crash:

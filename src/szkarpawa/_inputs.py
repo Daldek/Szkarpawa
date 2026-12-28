@@ -125,6 +125,25 @@ def parse_json(text: str | bytes) -> Any:
     return json.loads(text, parse_constant=_reject_constant, object_pairs_hook=_object)
 
 
+def json_elements(text: bytes) -> int:
+    """Return how many values a JSON text can hold at most, without parsing it.
+
+    Every value but the first follows a ``[``, a ``{`` or a ``,``. Those inside its
+    strings count too, so a text of prose counts more than it holds.
+
+    Parameters
+    ----------
+    text : bytes
+        The JSON text, UTF-8.
+
+    Returns
+    -------
+    int
+        The number of those characters.
+    """
+    return sum(map(text.count, (b"[", b"{", b",")))
+
+
 def read_json(path: str | os.PathLike[str]) -> Any:
     """Read the JSON document of a file.
 

@@ -20,6 +20,16 @@ All notable changes to Szkarpawa. The format follows
   directories).
 - The command line and the MCP server over stdio are unchanged.
 
+### The server: a bound on the memory of request bodies
+
+- A body with more than 1,500,000 values is refused before it is parsed
+  (`validation_error`, `too_many_elements`). A body of the largest size with a time and a reading
+  per row stays within it.
+- Bodies above 64 KiB are parsed one after another, a queued run keeps the text of its
+  options, not the objects, and at most two bodies above 1 MiB are held at one time. One
+  that gets no place in 30 s answers `429 rate_limited`, `large_bodies`, with
+  `Retry-After`; one that does not arrive in 120 s `validation_error`, `body_timeout`.
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line
