@@ -65,7 +65,6 @@ import contextlib
 import functools
 import hashlib
 import json
-import logging
 import os
 import shutil
 import tempfile
@@ -165,7 +164,6 @@ _TRUE: Final = frozenset({"true", "1"})
 _FALSE: Final = frozenset({"false", "0"})
 _JOB_FIELDS: Final = frozenset({"command", "options"})
 _NO_STORE: Final = "no-store"
-_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -286,8 +284,6 @@ def _error_response(
     """
     lang = language_of(request.headers.get("accept-language"))
     path = request.url.path
-    if not isinstance(error, SzkarpawaError | OSError):
-        _LOG.error("The server failed on %s", path, exc_info=error)
     body = problem(
         error, tool=tool, instance=path, lang=lang, command=command, location=location
     )

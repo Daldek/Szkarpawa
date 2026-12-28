@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import shlex
 import shutil
 import time
@@ -29,12 +30,16 @@ import pytest
 
 pytest.importorskip("starlette")
 
+from starlette.routing import Route  # noqa: E402
+
+from szkarpawa._remote import UNEXPECTED  # noqa: E402
 from szkarpawa.cli import main as cli  # noqa: E402
 from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
 from szkarpawa.schemas import error_registry, validator  # noqa: E402
 from szkarpawa.server import create_app  # noqa: E402
-from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
+from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
 from tests.integration.server._client import local_client  # noqa: E402
+from tests.integration.server._failing_worker import MODEL, SECRET  # noqa: E402
 from tests.toy import TOOL  # noqa: E402
 
 KEY = "test-key"
@@ -747,6 +752,90 @@ def test_the_api_page_is_no_operation_and_its_other_paths_stay_problems(client):
     # no other documentation page: the server never served one at /docs or /redoc
     assert client.get("/docs").status_code == 404
     assert client.get("/redoc").status_code == 404
+
+
+# --- what a client learns of a failure ------------------------------------------------
+
+
+FAILING = "tests.integration.server._failing_worker"
+HIDDEN = (MODEL, SECRET, "RuntimeError", "FileNotFoundError", "Traceback")
+
+
+def _logged(caplog, error_id):
+    """Return the one record of the server's log under ``error_id``."""
+    (record,) = [r for r in caplog.records if error_id in r.getMessage()]
+    assert record.levelname == "ERROR"
+    return record.getMessage()
+
+
+def _assert_unexpected(document, caplog, *causes):
+    """Check the document of a defect: an id for the client, the cause in the log."""
+    validator("error-1").validate(document)
+    assert document["code"] == "internal_error"
+    assert document["message"] == UNEXPECTED
+    error_id = document["details"]["error_id"]
+    assert error_id in document["hint"]
+    assert not [text for text in HIDDEN if text in json.dumps(document)]
+    logged = _logged(caplog, error_id)
+    assert "Traceback" in logged
+    assert all(cause in logged for cause in causes)
+
+
+def test_a_defect_answers_an_id_and_its_text_goes_to_the_log_only(caplog):
+    with local_client(_app(workers=1, worker_module=FAILING)) as made:
+        answer = made.get("/api/v1/calc/add?a=1&b=2")
+        job = made.post("/api/v1/jobs", json={"command": "slow count", "options": {}})
+        ended = _wait(made, job.headers["location"])
+        result = made.get(f"/api/v1/{job.headers['location']}/result")
+        batch = made.post(
+            "/api/v1/commands/batch",
+            json={
+                "calls": [
+                    {"command": "calc add", "options": {"a": 1, "b": 2}},
+                    {"command": "slow count", "options": {}},
+                ]
+            },
+            headers={"X-API-Key": KEY},
+        )
+
+    assert answer.status_code == result.status_code == 500
+    assert ended["state"] == "failed"
+    _assert_unexpected(answer.json(), caplog, MODEL, SECRET)
+    _assert_unexpected(result.json(), caplog, MODEL, "FileNotFoundError")
+    assert not [text for text in HIDDEN if text in batch.text]
+    defect, missing = batch.json()["result"]["results"]
+    _assert_unexpected(defect, caplog, MODEL, SECRET)
+    _assert_unexpected(missing, caplog, MODEL, "FileNotFoundError")
+
+
+def test_an_error_a_caller_can_act_on_keeps_its_hint_without_the_servers_paths(caplog):
+    with local_client(_app(workers=1, worker_module=FAILING)) as made:
+        answer = made.post("/api/v1/calc/mean", json={"values": [1, 2]})
+
+    document = answer.json()
+    validator("error-1").validate(document)
+    assert document["code"] == "io_error"
+    name = ".config/nogat/keys/toy-provider.key"
+    assert document["details"] == {"reason": "key_file_open", "path": name}
+    written = name.replace("/", os.sep)  # in a sentence a path stays as written
+    assert document["hint"] == f"Run chmod 600 {written}."
+    assert document["message"] == (
+        f"the key file {written} is open to others: set its mode to 0600"
+    )
+    assert not caplog.records
+
+
+def test_a_defect_of_the_server_itself_answers_an_id_too(caplog):
+    async def broken(request):
+        raise RuntimeError(f"cannot map {MODEL}")
+
+    page = Page(routes=[Route("/api/v1x", broken)])
+    app = _app(page=page)
+    with local_client(app, raise_server_exceptions=False) as made:
+        answer = made.get("/api/v1x")
+
+    assert answer.status_code == 500
+    _assert_unexpected(answer.json(), caplog, MODEL)
 
 
 # --- the app's settings ---------------------------------------------------------------

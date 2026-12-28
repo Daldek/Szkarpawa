@@ -234,6 +234,13 @@ variable names. After a change the server is started again.
   body that is not `application/json` (`content_type`). Name in `hosts` the public name
   of a proxy, a container's name, or this computer's address behind `--host 0.0.0.0`.
 
+**Failures.** An unexpected failure answers `internal_error` with one fixed sentence and
+an `error_id` in `details`; the exception and its traceback stand in the application log
+of the server (`<state_dir>/demo/logs/app-<date>.jsonl`) under that id, and nowhere else.
+Every other error keeps its message, `hint` and `details`, in which a path of the server
+is relative (`keys/demo-provider-token.key`). The command line and the MCP server over
+stdio show their own user the whole text.
+
 The server keeps a provider's answer to a `network` command a day per options and asks
 the provider once for requests at one time, with and without the clients' file. A
 command with `rest_key=True` runs each time.

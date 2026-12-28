@@ -14,10 +14,12 @@ message}`` whose ``pointer`` is the option in the query or the body (``/query/<n
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any, Final, Literal
 
 from szkarpawa._errors import BY_CODE
+from szkarpawa._remote import for_client, log_failures
 from szkarpawa.exceptions import error_document, error_schema
 
 __all__ = [
@@ -36,6 +38,8 @@ REGISTRY_PAGE: Final = (
     "https://github.com/Daldek/Nogat/blob/main/standards/ERROR_REGISTRY.md"
 )
 """The page of Nogat's error registry; ``#<code>`` is the entry of a code (ERR-4)."""
+
+_LOG = logging.getLogger(__name__)
 
 Lang = Literal["pl", "en"]
 Location = Literal["query", "body"]
@@ -171,8 +175,8 @@ def problem(
     """Return the problem document of an exception.
 
     A :class:`~szkarpawa.SzkarpawaError` keeps its code, message, hint and details;
-    any other exception is ``internal_error`` (its type in ``details``, as
-    :func:`~szkarpawa.error_document` reports it).
+    any other exception is ``internal_error`` with a fixed message and an ``error_id``
+    in ``details``, under which the log has the exception (:mod:`szkarpawa._remote`).
 
     Parameters
     ----------
@@ -194,7 +198,9 @@ def problem(
     dict
         The problem document (see :func:`from_document`).
     """
-    document = error_document(error, command, lang, tool=tool)
+    with for_client() as failures:
+        document = error_document(error, command, lang, tool=tool)
+    log_failures(_LOG, instance, failures)
     return from_document(
         document, tool=tool, instance=instance, lang=lang, location=location
     )

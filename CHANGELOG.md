@@ -4,6 +4,22 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [Unreleased]
+
+### The server: no text of an unexpected failure in an answer
+
+- An unexpected failure answered with the text of its exception, in which a path or
+  another detail of the server could stand; a file the server could not read answered
+  `io_error` with its whole path. Both now answer `internal_error` with one fixed
+  sentence and `details.error_id`, in a route, a job's result and the calls of `commands
+  batch`; `details.exception` is no longer there.
+- The server's application log has the traceback under that `error_id`. Until now it had
+  none for a failure of a command.
+- The errors a caller can act on keep their message and `hint`, but name the server's
+  files without their directories (a key file open to others, a path outside the allowed
+  directories).
+- The command line and the MCP server over stdio are unchanged.
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line

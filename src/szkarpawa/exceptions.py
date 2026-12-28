@@ -33,6 +33,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar, Final, Literal, cast
 
 from szkarpawa._errors import CODES, ErrorCodeName
+from szkarpawa._remote import current_client
 
 __all__ = [
     "COMMAND_ERRORS",
@@ -331,6 +332,12 @@ def error_document(
     Every other exception is a bug of the tool and becomes ``internal_error`` with the
     exception class in ``details["exception"]``.
 
+    In a tool's REST server the document is for a client who is not at the computer:
+    each of those other exceptions, an :class:`OSError` included, has the fixed message
+    of :data:`szkarpawa._remote.UNEXPECTED` and an ``error_id`` in ``details``, under
+    which the server's log has the cause, and no other error names a directory of the
+    server.
+
     Parameters
     ----------
     exc : BaseException
@@ -364,8 +371,16 @@ def error_document(
     if lang not in ("pl", "en"):
         raise ValueError(f"Unknown language {lang!r}; allowed: pl, en")
     details: Mapping[str, object]
-    if isinstance(exc, SzkarpawaError):
-        code: ErrorCode = exc.code
+    client = current_client()
+    code: ErrorCode
+    hint: str | None
+    if client is not None and (
+        not isinstance(exc, SzkarpawaError) or exc.code == "internal_error"
+    ):
+        code = "internal_error"
+        message, hint, details = client.unexpected(exc)
+    elif isinstance(exc, SzkarpawaError):
+        code = exc.code
         message = str(exc)
         hint = exc.hint
         details = exc.details
@@ -391,4 +406,4 @@ def error_document(
     document["exit_code"] = spec.exit_code
     if command is not None:
         document["command"] = command
-    return document
+    return document if client is None else client.without_directories(document)

@@ -78,6 +78,7 @@ src/szkarpawa/
 │                      # schemas.py: a schema with a renamed field's both names (AGI-4.1);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
+├── _remote.py         # errors for a client of a server: an error_id, no server paths
 ├── _polish.py         # the Polish texts of errors for a person, by details.reason
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default;
 │                      # credentials from key files (Tuga)

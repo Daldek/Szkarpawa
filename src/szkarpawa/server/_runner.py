@@ -9,7 +9,9 @@ than its time limit (the job's own, else ``timeout_s``) kills its worker, which 
 replaced; the run ends ``cancelled`` with the notice ``timeout``. :meth:`Runner.cancel`
 ends a queued run at once and kills the worker of a running one; either ends
 ``cancelled`` with the notice ``job_cancelled``. A worker that dies during a run is
-replaced too, and the run ends with ``internal_error``. A worker may report the
+replaced too, and the run ends with ``internal_error``. The cause of an unexpected
+failure comes beside the document of the run and goes to the log, under the
+``error_id`` the document has (:mod:`szkarpawa._remote`). A worker may report the
 progress of a run (``commands batch``), which reaches the run's ``progress`` callback.
 
 Threads, not processes, wait for the workers, so a :class:`~concurrent.futures.Future`
@@ -36,6 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
+from szkarpawa._remote import Failure, log_failures
 from szkarpawa.catalog.envelope import result_schema
 from szkarpawa.catalog.notices import FRAMEWORK_NOTICES
 from szkarpawa.exceptions import SzkarpawaError, error_document
@@ -374,6 +377,8 @@ class _Worker:
                     with contextlib.suppress(Exception):
                         progress(int(done), None if total is None else int(total))
                 continue
+            failures = [Failure(**item) for item in message.get("failures", ())]
+            log_failures(_LOG, repr(job.command), failures)
             return Outcome(message["document"], error=bool(message["error"]))
 
     def stop(self) -> None:

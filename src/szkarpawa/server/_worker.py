@@ -13,7 +13,11 @@ answers each request line with one response line (UTF-8 JSON):
 * response ``{"document": {...}, "error": false}`` with the ``<tool>-result/1``
   envelope, or ``"error": true`` with the ``<tool>-error/1`` document (Polish
   ``title``); every path inside ``root`` is relative to it in both
-  (:func:`relative_paths`), so no path of the server reaches a client;
+  (:func:`relative_paths`) and an error names no other directory of the server
+  (:func:`server_directories`), so no path of the server reaches a client;
+* the text of an unexpected failure does not reach one either: the document has an
+  ``error_id`` (:mod:`szkarpawa._remote`), and the response, beside it, ``"failures":
+  [{"error_id", "report"}]`` with the traceback, for the server's log;
 * before the response, a run that reports its progress (``commands batch``,
   :mod:`szkarpawa._progress`) writes lines ``{"progress": {"done": 3, "total": 40}}``.
 
@@ -25,6 +29,8 @@ the terminal is the server's, not the worker's.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import functools
 import json
 import os
 import signal
@@ -35,7 +41,14 @@ from typing import TYPE_CHECKING, Any, BinaryIO, Final
 if TYPE_CHECKING:
     from szkarpawa.tool import Tool
 
-__all__ = ["MEMORY_LIMIT_BYTES", "handle", "main", "relative_paths", "warm"]
+__all__ = [
+    "MEMORY_LIMIT_BYTES",
+    "handle",
+    "main",
+    "relative_paths",
+    "server_directories",
+    "warm",
+]
 
 MEMORY_LIMIT_BYTES: Final = 2 << 30
 """Address space of a worker on POSIX [B] (``RLIMIT_AS``, 2 GiB)."""
@@ -81,6 +94,40 @@ def relative_paths(value: Any, directory: str) -> Any:
     return rewrite(value)
 
 
+def server_directories(tool: Tool, root: str) -> list[str]:
+    """Return the directories of the server that no error may name to a client.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool of the server.
+    root : str
+        The one allowed directory of the run.
+
+    Returns
+    -------
+    list of str
+        ``root``, the user's home and configuration directory, the directories of
+        ``nogat.toml``, the data, the state and the tool's store, and those of Python
+        and of the installed packages.
+    """
+    import platformdirs
+
+    from szkarpawa._settings import ROOT, config_path, load_file, resolve_setting
+
+    settings = load_file(config_path())
+    keys = ["data_dir", "state_dir", *([ROOT] if tool.store is not None else [])]
+    return [
+        root,
+        os.path.expanduser("~"),
+        platformdirs.user_config_dir("nogat"),
+        str(config_path().parent),
+        *(resolve_setting(key, tool=tool, file_data=settings).value for key in keys),
+        sys.prefix,
+        sys.base_prefix,
+    ]
+
+
 def handle(
     tool: Tool,
     request: Mapping[str, Any],
@@ -101,9 +148,11 @@ def handle(
     -------
     dict
         ``{"document": <envelope or error document>, "error": <bool>}``, with the
-        paths inside ``root`` relative to it.
+        paths inside ``root`` relative to it, and ``failures`` when there were any
+        unexpected ones (a batch may have several).
     """
     from szkarpawa._progress import reporting
+    from szkarpawa._remote import for_client
     from szkarpawa.exceptions import error_document
 
     command = str(request["command"])
@@ -114,13 +163,18 @@ def handle(
         if progress is not None
         else contextlib.nullcontext()
     )
-    try:
-        with context:
-            envelope = run(command, request["options"], allowed_dirs=[root]).to_dict()
-    except Exception as exc:  # every failure of a run is an error document
-        document = error_document(exc, command, "pl", tool=tool.name)
-        return {"document": relative_paths(document, root), "error": True}
-    return {"document": relative_paths(envelope, root), "error": False}
+    with for_client(functools.partial(server_directories, tool, root)) as failures:
+        try:
+            with context:
+                result = run(command, request["options"], allowed_dirs=[root])
+                document, error = result.to_dict(), False
+        except Exception as exc:  # every failure of a run is an error document
+            document = error_document(exc, command, "pl", tool=tool.name)
+            error = True
+    reply = {"document": relative_paths(document, root), "error": error}
+    if failures:
+        reply["failures"] = [dataclasses.asdict(failure) for failure in failures]
+    return reply
 
 
 def warm(tool: Tool) -> None:
