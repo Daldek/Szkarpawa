@@ -30,6 +30,12 @@ All notable changes to Szkarpawa. The format follows
   that gets no place in 30 s answers `429 rate_limited`, `large_bodies`, with
   `Retry-After`; one that does not arrive in 120 s `validation_error`, `body_timeout`.
 
+### The server: a bound on the memory of job results
+
+- The results of ended jobs take 64 MiB together, as text. Above it the oldest result goes
+  first, whatever its age: `/jobs/<id>/result` then answers `not_found`, `job_expired`,
+  while the job itself stays its hour. The last result always stays.
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line

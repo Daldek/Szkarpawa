@@ -36,7 +36,7 @@ from szkarpawa._remote import UNEXPECTED  # noqa: E402
 from szkarpawa.cli import main as cli  # noqa: E402
 from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
 from szkarpawa.schemas import error_registry, validator  # noqa: E402
-from szkarpawa.server import _bodies, create_app  # noqa: E402
+from szkarpawa.server import _bodies, _jobs, create_app  # noqa: E402
 from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
 from szkarpawa.server._bodies import ELEMENTS_MAX  # noqa: E402
 from tests.integration.server._client import local_client  # noqa: E402
@@ -576,6 +576,26 @@ def test_an_ended_job_expires_after_its_hour():
         unknown = made.get("/api/v1/jobs/" + "0" * 32)
         assert unknown.status_code == 404
         assert unknown.json()["details"]["reason"] == "no_job"
+
+
+def test_the_oldest_results_go_first_when_they_need_too_much_memory(monkeypatch):
+    monkeypatch.setattr(_jobs, "RESULTS_BYTES", 1)
+    body = {"command": "slow count", "options": {"steps": 1}}
+    with local_client(_app(workers=1)) as made:
+        first = made.post("/api/v1/jobs", json=body).json()["id"]
+        _wait(made, f"jobs/{first}")
+        alone = made.get(f"/api/v1/jobs/{first}/result")
+        second = made.post("/api/v1/jobs", json=body).json()["id"]
+        _wait(made, f"jobs/{second}")
+        dropped = made.get(f"/api/v1/jobs/{first}/result")
+        job = made.get(f"/api/v1/jobs/{first}")
+        last = made.get(f"/api/v1/jobs/{second}/result")
+
+    assert alone.status_code == last.status_code == 200
+    assert dropped.status_code == 404
+    validator("error-1").validate(dropped.json())
+    assert dropped.json()["details"]["reason"] == "job_expired"
+    assert job.json()["state"] == "succeeded"
 
 
 def test_two_active_jobs_per_client_counted_behind_a_trusted_proxy():

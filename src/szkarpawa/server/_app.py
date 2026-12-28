@@ -707,10 +707,16 @@ class _Server:
         """``GET /api/v1/jobs/<id>/result``: what the command's route would answer."""
         try:
             job = self.state.jobs.get(request.path_params["job_id"])
-            outcome = self.state.jobs.result(job)
+            result = self.state.jobs.result(job)
         except SzkarpawaError as error:
             return self.error(error, request)
-        return _outcome_response(outcome, request, tool=self.tool.name, location="body")
+        if result.error:
+            failed = Outcome(json.loads(result.text), error=True)
+            return _outcome_response(
+                failed, request, tool=self.tool.name, location="body"
+            )
+        headers = {"Content-Language": "en", "Cache-Control": _NO_STORE}
+        return Response(result.text, media_type=_JSON, headers=headers)
 
     async def cancel_job(self, request: Request) -> Response:
         """``POST /api/v1/jobs/<id>/cancel``: ``202`` and the job."""
