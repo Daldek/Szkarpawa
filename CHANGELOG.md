@@ -4,7 +4,9 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
-## [Unreleased]
+## [0.9.1] - 2026-12-29
+
+Update public servers to this release.
 
 ### The server: no text of an unexpected failure in an answer
 
