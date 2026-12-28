@@ -69,7 +69,8 @@ src/szkarpawa/
 ├── mcp/               # the MCP server (extra [mcp]): create_server(tool, ...), run_arguments
 ├── server/            # the REST server (extra [server]): create_app(tool), serve, jobs,
 │                      # OpenAPI and its page (nogat/, Nogat's kit), problem+json,
-│                      # worker processes importing tool.ref; keys, limits, hosts,
+│                      # worker processes importing tool.ref; _bodies.py and _answers.py
+│                      # bound the memory of requests and answers; keys, limits, hosts,
 │                      # /health, nogat-server/1 and the provider cache are Tuga's
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);

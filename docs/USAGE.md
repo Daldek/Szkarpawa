@@ -208,6 +208,12 @@ What every server of the ecosystem shares comes from
 | `request_limit`, `request_window` | 300 in 60 s | requests of one client; `429 rate_limited` above |
 | `job_limit` | 2 | active jobs of one client |
 
+**Memory** has fixed bounds, which no setting moves: a body of 20 MiB and 1,500,000
+values, a result of 32 MiB, 64 MiB of ended jobs' results and 64 MiB of answers on their
+way. A worker has at most 2 GiB of addresses. Where a unit of systemd has a `MemoryMax`,
+give it `OOMPolicy=continue` too: then a run that takes the last of the memory ends
+alone, and the server goes on.
+
 **Keys** stand in files of mode `0600`, never in a variable (Nogat DEV-13.1): the fixed
 one in nogat's configuration directory (`~/.config/nogat/` on Linux), else the one the
 variable names. After a change the server is started again.
