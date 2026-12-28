@@ -43,6 +43,12 @@ All notable changes to Szkarpawa. The format follows
   `large_answers`, with `Retry-After`) and refuses a result above 32 MiB
   (`validation_error`, `result_too_large`).
 
+### The server: a worker, not the server, ends when memory runs out
+
+- On Linux a worker asks to be the first process ended (`oom_score_adj` 1000). It is
+  replaced, its run answers `internal_error`, and the server, its jobs and its other runs
+  go on. A systemd unit needs `OOMPolicy=continue` for it; the default stops the unit.
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line

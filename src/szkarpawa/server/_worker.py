@@ -38,6 +38,7 @@ import os
 import signal
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Final
 
 if TYPE_CHECKING:
@@ -239,9 +240,17 @@ def _answer(tool: Tool, request: Mapping[str, Any], reply: dict[str, Any]) -> by
 
 
 def _limit_memory() -> None:
-    """Cap the address space at :data:`MEMORY_LIMIT_BYTES` (POSIX only)."""
+    """Cap the address space at :data:`MEMORY_LIMIT_BYTES` (POSIX only).
+
+    On Linux the worker also asks to be the first process ended when the memory of the
+    server's unit, container or computer runs out: it is replaced and its run answers
+    ``internal_error``, while the server and its other runs go on.
+    """
     if sys.platform == "win32":
         return
+    if sys.platform == "linux":
+        with contextlib.suppress(OSError):
+            Path("/proc/self/oom_score_adj").write_text("1000", encoding="ascii")
     import resource
 
     _, hard = resource.getrlimit(resource.RLIMIT_AS)

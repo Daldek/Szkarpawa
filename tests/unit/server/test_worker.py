@@ -191,6 +191,21 @@ def test_a_worker_whose_tool_does_not_import_ends_before_it_is_ready(tmp_path):
     assert process.returncode != 0
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux chooses by a score")
+def test_a_worker_is_ended_before_the_server_when_memory_runs_out():
+    script = (
+        "from pathlib import Path\n"
+        "from szkarpawa.server._worker import _limit_memory\n"
+        "_limit_memory()\n"
+        "print(Path('/proc/self/oom_score_adj').read_text())\n"
+    )
+    shown = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True
+    ).stdout
+
+    assert int(shown) == 1000
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="RLIMIT_AS is POSIX")
 def test_a_worker_caps_its_address_space():
     script = (
