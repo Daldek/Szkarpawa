@@ -47,7 +47,6 @@ __all__ = [
     "ACTIVE",
     "JOB_SCHEMA",
     "RESULTS_BYTES",
-    "JobResult",
     "JobState",
     "JobStore",
     "ServerJob",
@@ -81,22 +80,6 @@ def _stamp(moment: datetime | None) -> str | None:
     return None if moment is None else moment.isoformat()
 
 
-@dataclass(frozen=True)
-class JobResult:
-    """How a job ended, as its result is kept and sent.
-
-    Attributes
-    ----------
-    text : bytes
-        The document of the outcome, compact UTF-8 JSON: a tenth of its objects.
-    error : bool
-        It is an error document, not an envelope.
-    """
-
-    text: bytes
-    error: bool
-
-
 @dataclass(eq=False)
 class ServerJob:
     """One job: what ``nogat-job/1`` says of it, and its result once it ended."""
@@ -112,7 +95,7 @@ class ServerJob:
     finished_at: datetime | None = None
     done: int | None = None
     total: int | None = None
-    result: JobResult | None = None
+    result: Outcome | None = None
     result_dropped: bool = False
     future: Future[Outcome] | None = None
     ended: float | None = None
@@ -160,10 +143,8 @@ def state_of(outcome: Outcome) -> JobState:
         error, else the state of the envelope's ``status``.
     """
     if outcome.error:
-        return (
-            "interrupted" if outcome.document.get("code") == "terminated" else "failed"
-        )
-    return _STATES.get(str(outcome.document.get("status")), "failed")
+        return "interrupted" if outcome.status == "terminated" else "failed"
+    return _STATES.get(str(outcome.status), "failed")
 
 
 class JobStore:
@@ -322,13 +303,10 @@ class JobStore:
         outcome : Outcome
             How its run ended.
         """
-        text = json.dumps(
-            outcome.document, ensure_ascii=False, separators=(",", ":"), allow_nan=False
-        ).encode("utf-8")
         if job.slot is not None:  # first: a client that sees the end may start another
             job.slot.release()
         with self._lock:
-            job.result = JobResult(text, outcome.error)
+            job.result = outcome
             job.future = None  # it holds the outcome too
             job.state = state_of(outcome)
             job.finished_at = _now()
@@ -387,7 +365,7 @@ class JobStore:
                 hint="Use the id of the Location header of POST /api/v1/jobs.",
             )
 
-    def result(self, job: ServerJob) -> JobResult:
+    def result(self, job: ServerJob) -> Outcome:
         """Return the result of an ended job.
 
         Parameters
@@ -397,7 +375,7 @@ class JobStore:
 
         Returns
         -------
-        JobResult
+        Outcome
             How its run ended.
 
         Raises

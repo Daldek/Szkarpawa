@@ -36,7 +36,7 @@ from szkarpawa._remote import UNEXPECTED  # noqa: E402
 from szkarpawa.cli import main as cli  # noqa: E402
 from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
 from szkarpawa.schemas import error_registry, validator  # noqa: E402
-from szkarpawa.server import _bodies, _jobs, create_app  # noqa: E402
+from szkarpawa.server import _answers, _bodies, _jobs, create_app  # noqa: E402
 from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
 from szkarpawa.server._bodies import ELEMENTS_MAX  # noqa: E402
 from tests.integration.server._client import local_client  # noqa: E402
@@ -917,6 +917,26 @@ def test_a_large_body_without_a_place_is_told_when_to_come_back(monkeypatch):
     validator("error-1").validate(refused.json())
     assert refused.json()["code"] == "rate_limited"
     assert refused.json()["details"]["reason"] == "large_bodies"
+
+
+# --- the answers ----------------------------------------------------------------------
+
+
+def test_large_answers_take_a_bounded_memory_together(monkeypatch):
+    monkeypatch.setattr(_answers, "LARGE_BYTES", 0)
+    app = _app(workers=1)
+    with local_client(app) as made:
+        sent = made.get("/api/v1/calc/add?a=1&b=2")
+        left = app.state.server.answers.sending
+        monkeypatch.setattr(_answers, "SENDING_BYTES", 0)
+        refused = made.get("/api/v1/calc/add?a=1&b=2")
+
+    assert sent.json()["result"]["sum"] == 3
+    assert left == 0
+    assert refused.status_code == 429
+    assert int(refused.headers["retry-after"]) > 0
+    validator("error-1").validate(refused.json())
+    assert refused.json()["details"]["reason"] == "large_answers"
 
 
 # --- the app's settings ---------------------------------------------------------------

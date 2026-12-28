@@ -36,6 +36,13 @@ All notable changes to Szkarpawa. The format follows
   first, whatever its age: `/jobs/<id>/result` then answers `not_found`, `job_expired`,
   while the job itself stays its hour. The last result always stays.
 
+### The server: a bound on the memory of answers
+
+- The server passes the text of the worker's answer on instead of parsing it, sends at
+  most 64 MiB of answers above 1 MiB at one time (another gets `429 rate_limited`,
+  `large_answers`, with `Retry-After`) and refuses a result above 32 MiB
+  (`validation_error`, `result_too_large`).
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line

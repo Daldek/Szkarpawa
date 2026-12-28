@@ -97,6 +97,7 @@ from szkarpawa.exceptions import (
     error_schema,
 )
 from szkarpawa.nogat_logging import AccessLog, ServerLog
+from szkarpawa.server._answers import Answers
 from szkarpawa.server._api_docs import api_docs_routes
 from szkarpawa.server._bodies import (
     BODY_MAX_BYTES,
@@ -231,6 +232,7 @@ class ServerState:
     cache: ProviderCache[Outcome]
     root: Path
     bodies: Bodies
+    answers: Answers
     job_timeout_s: float
     page: Page | None = None
     started: float = field(default_factory=time.monotonic)
@@ -244,7 +246,7 @@ class ServerState:
 
 def _ok(outcome: Outcome) -> bool:
     """Tell whether a run ended ``ok``: such an answer is counted and kept."""
-    return not outcome.error and outcome.document.get("status") == "ok"
+    return not outcome.error and outcome.status == "ok"
 
 
 def _encoded(document: Any) -> bytes:
@@ -295,10 +297,29 @@ def _error_response(
     return _problem_response(body, lang)
 
 
+def _busy_response(
+    request: Request, reason: str, text: str, tool: str, command: str | None = None
+) -> Response:
+    """Return the ``429`` of a large request or answer the server has no room for."""
+    lang = language_of(request.headers.get("accept-language"))
+    body = rest_problem(
+        "rate_limited",
+        text,
+        {"reason": reason, "retry_after_s": BUSY_RETRY_S},
+        tool=tool,
+        instance=request.url.path,
+        lang=lang,
+        hint=f"Send the request again after {BUSY_RETRY_S} s.",
+        command=command,
+    )
+    return _problem_response(body, lang, {"Retry-After": str(BUSY_RETRY_S)})
+
+
 def _outcome_response(
     outcome: Outcome,
     request: Request,
     *,
+    answers: Answers,
     tool: str,
     location: Location,
     cache_control: str = _NO_STORE,
@@ -315,7 +336,11 @@ def _outcome_response(
             location=location,
         )
         return _problem_response(body, lang)
-    payload = _encoded(outcome.document)
+    payload = outcome.text
+    if not answers.fits(len(payload)):
+        return _busy_response(
+            request, "large_answers", "The server is sending other large results", tool
+        )
     headers = {
         "Content-Language": "en",
         "Cache-Control": cache_control,
@@ -327,7 +352,7 @@ def _outcome_response(
         wanted = request.headers.get("if-none-match", "")
         if tag in [item.strip() for item in wanted.split(",")] or wanted == "*":
             return Response(status_code=304, headers=headers)
-    return Response(payload, media_type=_JSON, headers=headers)
+    return answers.response(payload, headers)
 
 
 async def _disconnected(receive: Receive) -> None:
@@ -409,18 +434,28 @@ class _Server:
 
     def busy(self, request: Request, command: str | None = None) -> Response:
         """Return the refusal of a large body that got no place in time."""
-        lang = language_of(request.headers.get("accept-language"))
-        body = rest_problem(
-            "rate_limited",
-            "The server is busy with other large requests",
-            {"reason": "large_bodies", "retry_after_s": BUSY_RETRY_S},
+        text = "The server is busy with other large requests"
+        return _busy_response(request, "large_bodies", text, self.tool.name, command)
+
+    def outcome(
+        self,
+        outcome: Outcome,
+        request: Request,
+        *,
+        location: Location = "body",
+        cache_control: str = _NO_STORE,
+        extra: Mapping[str, str] | None = None,
+    ) -> Response:
+        """Return the answer of an outcome (:func:`_outcome_response`)."""
+        return _outcome_response(
+            outcome,
+            request,
+            answers=self.state.answers,
             tool=self.tool.name,
-            instance=request.url.path,
-            lang=lang,
-            hint=f"Send the request again after {BUSY_RETRY_S} s.",
-            command=command,
+            location=location,
+            cache_control=cache_control,
+            extra=extra,
         )
-        return _problem_response(body, lang, {"Retry-After": str(BUSY_RETRY_S)})
 
     @staticmethod
     def check_of(request: Request, command: Command) -> bool:
@@ -525,15 +560,11 @@ class _Server:
             if outcome is None:  # the client went away; nobody reads this
                 return Response(status_code=400)
             ok = _ok(outcome)
-            if ok and not outcome.document.get("check"):
+            if ok and not outcome.check:
                 self.computed(command.name)
             control = f"public, max-age={MAX_AGE_S}" if cacheable and ok else _NO_STORE
-            return _outcome_response(
-                outcome,
-                request,
-                tool=self.tool.name,
-                location=location,
-                cache_control=control,
+            return self.outcome(
+                outcome, request, location=location, cache_control=control
             )
 
         return endpoint
@@ -561,13 +592,8 @@ class _Server:
             extra = {"Age": str(int(provided.age))}
         else:
             control, extra = _NO_STORE, {}
-        return _outcome_response(
-            outcome,
-            request,
-            tool=self.tool.name,
-            location=location,
-            cache_control=control,
-            extra=extra,
+        return self.outcome(
+            outcome, request, location=location, cache_control=control, extra=extra
         )
 
     def computed(self, command: str) -> None:
@@ -707,16 +733,10 @@ class _Server:
         """``GET /api/v1/jobs/<id>/result``: what the command's route would answer."""
         try:
             job = self.state.jobs.get(request.path_params["job_id"])
-            result = self.state.jobs.result(job)
+            outcome = self.state.jobs.result(job)
         except SzkarpawaError as error:
             return self.error(error, request)
-        if result.error:
-            failed = Outcome(json.loads(result.text), error=True)
-            return _outcome_response(
-                failed, request, tool=self.tool.name, location="body"
-            )
-        headers = {"Content-Language": "en", "Cache-Control": _NO_STORE}
-        return Response(result.text, media_type=_JSON, headers=headers)
+        return self.outcome(outcome, request)
 
     async def cancel_job(self, request: Request) -> Response:
         """``POST /api/v1/jobs/<id>/cancel``: ``202`` and the job."""
@@ -911,6 +931,7 @@ def build_app(
         ),
         root=root,
         bodies=Bodies(body_max_bytes),
+        answers=Answers(),
         job_timeout_s=job_timeout_s,
         page=page,
     )

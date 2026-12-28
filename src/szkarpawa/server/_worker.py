@@ -10,11 +10,13 @@ answers each request line with one response line (UTF-8 JSON):
 * request ``{"command": "calc add", "options": {...}, "root": "<directory>",
   "check": false}`` -- :meth:`~szkarpawa.Tool.run_command` (or
   :meth:`~szkarpawa.Tool.check_command`) with ``allowed_dirs=[root]``;
-* response ``{"document": {...}, "error": false}`` with the ``<tool>-result/1``
-  envelope, or ``"error": true`` with the ``<tool>-error/1`` document (Polish
-  ``title``); every path inside ``root`` is relative to it in both
-  (:func:`relative_paths`) and an error names no other directory of the server
-  (:func:`server_directories`), so no path of the server reaches a client;
+* response ``{"error": false, "status": "ok", "check": false, "size": 1234}`` and after
+  the line ``size`` bytes: the ``<tool>-result/1`` envelope as the server sends it, or
+  with ``"error": true`` the ``<tool>-error/1`` document (Polish ``title``), its code
+  being the ``status``;
+  every path inside ``root`` is relative to it in both (:func:`relative_paths`) and an
+  error names no other directory of the server (:func:`server_directories`), so no path
+  of the server reaches a client;
 * the text of an unexpected failure does not reach one either: the document has an
   ``error_id`` (:mod:`szkarpawa._remote`), and the response, beside it, ``"failures":
   [{"error_id", "report"}]`` with the traceback, for the server's log;
@@ -43,6 +45,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "MEMORY_LIMIT_BYTES",
+    "RESULT_MAX_BYTES",
     "handle",
     "main",
     "relative_paths",
@@ -50,6 +53,8 @@ __all__ = [
     "warm",
 ]
 
+RESULT_MAX_BYTES: Final = 32 << 20
+"""The largest document of a run [B]: a million ordinates with their times."""
 MEMORY_LIMIT_BYTES: Final = 2 << 30
 """Address space of a worker on POSIX [B] (``RLIMIT_AS``, 2 GiB)."""
 _USAGE: Final = "usage: python -m szkarpawa.server._worker <module>:<attribute>"
@@ -196,10 +201,41 @@ def warm(tool: Tool) -> None:
             load_function(command)
 
 
-def _send(stream: BinaryIO, message: Mapping[str, Any]) -> None:
-    text = json.dumps(message, ensure_ascii=False, allow_nan=False)
-    stream.write(text.encode("utf-8") + b"\n")
+def _encoded(message: Mapping[str, Any]) -> bytes:
+    text = json.dumps(
+        message, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    )
+    return text.encode("utf-8")
+
+
+def _send(stream: BinaryIO, message: Mapping[str, Any], text: bytes = b"") -> None:
+    stream.write(_encoded(message) + b"\n")
+    stream.write(text)
     stream.flush()
+
+
+def _answer(tool: Tool, request: Mapping[str, Any], reply: dict[str, Any]) -> bytes:
+    """Return the reply's document as text, or its refusal: too large to send."""
+    from szkarpawa.exceptions import InvalidParameterError, error_document
+
+    text = _encoded(reply["document"])
+    if len(text) <= RESULT_MAX_BYTES:
+        return text
+    refused = InvalidParameterError(
+        f"The result takes {len(text)} bytes; the server sends at most "
+        f"{RESULT_MAX_BYTES}",
+        details={
+            "reason": "result_too_large",
+            "size_bytes": len(text),
+            "limit_bytes": RESULT_MAX_BYTES,
+        },
+        hint="Ask for a shorter period or a longer time step, or run the command on "
+        "your computer.",
+    )
+    command = str(request["command"])
+    reply["document"] = error_document(refused, command, "pl", tool=tool.name)
+    reply["error"] = True
+    return _encoded(reply["document"])
 
 
 def _limit_memory() -> None:
@@ -249,7 +285,16 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     _send(protocol, {"ready": True, "pid": os.getpid()})
     for line in sys.stdin.buffer:
-        _send(protocol, handle(tool, json.loads(line), progress))
+        request = json.loads(line)
+        reply = handle(tool, request, progress)
+        text = _answer(tool, request, reply)
+        document = reply.pop("document")
+        reply["status"] = document.get("code" if reply["error"] else "status")
+        reply["check"] = bool(document.get("check"))
+        reply["size"] = len(text)
+        del request, document  # the text alone while it is sent
+        _send(protocol, reply, text)
+        del reply, text
 
 
 if __name__ == "__main__":

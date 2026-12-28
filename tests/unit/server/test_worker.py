@@ -136,7 +136,12 @@ def test_the_worker_process_speaks_its_protocol(session):
             line = json.dumps(request(command, options, session)) + "\n"
             process.stdin.write(line.encode("utf-8"))
         process.stdin.flush()
-        replies = [json.loads(process.stdout.readline()) for _ in range(5)]
+        lines, documents = [], []
+        for _ in range(5):
+            lines.append(json.loads(process.stdout.readline()))
+            if "size" in lines[-1]:
+                size = lines[-1].pop("size")
+                documents.append(json.loads(process.stdout.read(size)))
         process.stdin.close()
         code = process.wait(timeout=30)
     finally:
@@ -149,16 +154,30 @@ def test_the_worker_process_speaks_its_protocol(session):
     base = getattr(sys, "_base_executable", sys.executable)
     if sys.platform != "win32" or sys.executable == base:
         assert ready["pid"] == process.pid
-    added, *progress, counted = replies
-    assert added["error"] is False
-    assert added["document"]["command"] == "calc add"
+    head, *progress, last = lines
+    added, counted = documents
+    assert head == last == {"error": False, "status": "ok", "check": False}
+    assert added["command"] == "calc add"
     assert [line["progress"] for line in progress] == [
         {"done": 0, "total": 2},
         {"done": 1, "total": 2},
         {"done": 2, "total": 2},
     ]
-    assert counted["document"]["result"]["counted"] == 2
+    assert counted["result"]["counted"] == 2
     assert code == 0
+
+
+def test_a_result_too_large_to_send_is_refused(session, monkeypatch):
+    monkeypatch.setattr(_worker, "RESULT_MAX_BYTES", 100)
+    asked = request("calc add", ADD, session)
+    reply = _worker.handle(TOOL, asked)
+
+    document = json.loads(_worker._answer(TOOL, asked, reply))
+
+    assert reply["error"] is True
+    assert document["code"] == "validation_error"
+    assert document["details"]["reason"] == "result_too_large"
+    assert document["details"]["limit_bytes"] == 100
 
 
 def test_a_worker_whose_tool_does_not_import_ends_before_it_is_ready(tmp_path):

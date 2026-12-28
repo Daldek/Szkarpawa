@@ -110,10 +110,39 @@ class Job:
 
 @dataclass(frozen=True)
 class Outcome:
-    """How a run ended: an envelope (also ``cancelled``) or an error document."""
+    """How a run ended: an envelope (also ``cancelled``) or an error document.
 
-    document: dict[str, Any]
+    Attributes
+    ----------
+    text : bytes
+        The document as compact UTF-8 JSON, a tenth of the memory of its objects.
+    error : bool
+        It is an error document.
+    status : str or None
+        ``status`` of the envelope; the ``code`` of an error document.
+    check : bool
+        It is the envelope of a plan.
+    """
+
+    text: bytes
     error: bool = False
+    status: str | None = None
+    check: bool = False
+
+    @classmethod
+    def of(cls, document: Mapping[str, Any], *, error: bool = False) -> Outcome:
+        """Return the outcome of a document the server made itself."""
+        text = json.dumps(
+            document, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        status = document.get("code" if error else "status")
+        return cls(text.encode("utf-8"), error, status, bool(document.get("check")))
+
+    @property
+    def document(self) -> dict[str, Any]:
+        """The document, parsed anew."""
+        parsed: dict[str, Any] = json.loads(self.text)
+        return parsed
 
 
 def superseded_notice() -> dict[str, Any]:
@@ -171,7 +200,7 @@ def cancelled(tool: Tool, job: Job, notice: Mapping[str, Any]) -> Outcome:
     Outcome
         The ``<tool>-result/1`` envelope with ``status`` ``cancelled`` and no result.
     """
-    return Outcome(
+    return Outcome.of(
         {
             "schema": result_schema(tool.name),
             "tool": tool.name,
@@ -186,7 +215,8 @@ def cancelled(tool: Tool, job: Job, notice: Mapping[str, Any]) -> Outcome:
 
 
 def _failed(tool: Tool, job: Job, exc: SzkarpawaError) -> Outcome:
-    return Outcome(error_document(exc, job.command, "pl", tool=tool.name), error=True)
+    document = error_document(exc, job.command, "pl", tool=tool.name)
+    return Outcome.of(document, error=True)
 
 
 def _stopped(tool: Tool, job: Job) -> Outcome:
@@ -283,7 +313,7 @@ class _Worker:
                 cwd=cwd,
                 start_new_session=True,
             )
-        self._lines: queue.Queue[bytes | None] = queue.Queue()
+        self._messages: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self._reader = threading.Thread(
             target=self._read,
             name=f"{tool.name}-server-reader-{self.process.pid}",
@@ -305,11 +335,17 @@ class _Worker:
         assert stdout is not None
         try:
             for line in stdout:
-                self._lines.put(line)
+                message = json.loads(line)
+                if "size" in message:  # the document follows its line
+                    message["text"] = stdout.read(message["size"])
+                    if len(message["text"]) < message["size"]:
+                        break
+                self._messages.put(message)
+                del message
         except (OSError, ValueError):  # the pipe was closed by stop()
             pass
         finally:
-            self._lines.put(None)
+            self._messages.put(None)
 
     def _exit_code(self) -> int | None:
         try:
@@ -328,12 +364,12 @@ class _Worker:
             If it is not ready within ``timeout_s``.
         """
         try:
-            line = self._lines.get(timeout=timeout_s)
+            message = self._messages.get(timeout=timeout_s)
         except queue.Empty as exc:
             raise TimeoutError(f"not ready within {timeout_s:g} s") from exc
-        if line is None:
+        if message is None:
             raise _Crashed(self._exit_code())
-        if json.loads(line).get("ready") is not True:
+        if message.get("ready") is not True:
             raise _Crashed(None)
 
     def call(
@@ -369,12 +405,11 @@ class _Worker:
             if left <= 0:
                 return None
             try:
-                reply = self._lines.get(timeout=min(left, POLL_S))
+                message = self._messages.get(timeout=min(left, POLL_S))
             except queue.Empty:
                 continue
-            if reply is None:
+            if message is None:
                 raise _Crashed(self._exit_code())
-            message = json.loads(reply)
             if "progress" in message:
                 if progress is not None:
                     done = message["progress"].get("done", 0)
@@ -384,7 +419,9 @@ class _Worker:
                 continue
             failures = [Failure(**kept) for kept in message.get("failures", ())]
             log_failures(_LOG, repr(item.job.command), failures)
-            return Outcome(message["document"], error=bool(message["error"]))
+            return Outcome(
+                message["text"], message["error"], message["status"], message["check"]
+            )
 
     def stop(self) -> None:
         """Kill the process and close its pipes."""
