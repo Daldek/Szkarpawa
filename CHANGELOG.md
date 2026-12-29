@@ -4,6 +4,60 @@ All notable changes to Szkarpawa. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/) (Nogat REL-1.1).
 
+## [0.9.1] - 2026-12-29
+
+Update public servers to this release.
+
+### The server: no text of an unexpected failure in an answer
+
+- An unexpected failure answered with the text of its exception, in which a path or
+  another detail of the server could stand; a file the server could not read answered
+  `io_error` with its whole path. Both now answer `internal_error` with one fixed
+  sentence and `details.error_id`, in a route, a job's result and the calls of `commands
+  batch`; `details.exception` is no longer there.
+- The server's application log has the traceback under that `error_id`. Until now it had
+  none for a failure of a command.
+- The errors a caller can act on keep their message and `hint`, but name the server's
+  files without their directories (a key file open to others, a path outside the allowed
+  directories).
+- The command line and the MCP server over stdio are unchanged.
+
+### The server: a bound on the memory of request bodies
+
+- A body with more than 1,500,000 values is refused before it is parsed
+  (`validation_error`, `too_many_elements`). A body of the largest size with a time and a reading
+  per row stays within it.
+- Bodies above 64 KiB are parsed one after another, a queued run keeps the text of its
+  options, not the objects, and at most two bodies above 1 MiB are held at one time. One
+  that gets no place in 30 s answers `429 rate_limited`, `large_bodies`, with
+  `Retry-After`; one that does not arrive in 120 s `validation_error`, `body_timeout`.
+
+### The server: a bound on the memory of job results
+
+- The results of ended jobs take 64 MiB together, as text. Above it the oldest result goes
+  first, whatever its age: `/jobs/<id>/result` then answers `not_found`, `job_expired`,
+  while the job itself stays its hour. The last result always stays.
+
+### The server: a bound on the memory of answers
+
+- The server passes the text of the worker's answer on instead of parsing it, sends at
+  most 64 MiB of answers above 1 MiB at one time (another gets `429 rate_limited`,
+  `large_answers`, with `Retry-After`) and refuses a result above 32 MiB
+  (`validation_error`, `result_too_large`).
+
+### The server: a bound on the work of a call
+
+- `szkarpawa.check_work(option, count, maximum, what)`: an operation counts the work a
+  call asks for and refuses too much of it (`validation_error`, `too_much_work`, with the
+  `count` and the `maximum`), only for a client of a server. The command line, Python and
+  MCP over stdio have no such limit: there the computer is the caller's own.
+
+### The server: a worker, not the server, ends when memory runs out
+
+- On Linux a worker asks to be the first process ended (`oom_score_adj` 1000). It is
+  replaced, its run answers `internal_error`, and the server, its jobs and its other runs
+  go on. A systemd unit needs `OOMPolicy=continue` for it; the default stops the unit.
+
 ## [0.9.0] - 2026-12-27
 
 ### The Polish texts of the command line

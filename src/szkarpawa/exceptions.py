@@ -33,6 +33,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar, Final, Literal, cast
 
 from szkarpawa._errors import CODES, ErrorCodeName
+from szkarpawa._remote import current_client
 
 __all__ = [
     "COMMAND_ERRORS",
@@ -48,6 +49,7 @@ __all__ = [
     "SzkarpawaError",
     "NotFoundError",
     "OutputError",
+    "check_work",
     "error_document",
     "error_schema",
 ]
@@ -218,6 +220,45 @@ class InvalidParameterError(SzkarpawaError, ValueError):
     default_code: ClassVar[ErrorCode] = "validation_error"
 
 
+def check_work(option: str, count: int, maximum: int, what: str) -> None:
+    """Refuse a call of a server's client that asks for too much work.
+
+    A few numbers of a call can ask for hours of computation or gigabytes of memory. On
+    a server they are somebody else's, so an operation counts the work first. On the
+    command line, in Python and over MCP on stdio the computer is the caller's own, and
+    this function lets everything through.
+
+    Parameters
+    ----------
+    option : str
+        Name of the option that asks for it (``details["option"]``).
+    count : int
+        How many there are.
+    maximum : int
+        The most a client of a server may ask for: at least five times the largest use.
+    what : str
+        What is counted, in the plural.
+
+    Raises
+    ------
+    InvalidParameterError
+        In a run for a client of a server, with the reason ``too_much_work``, the
+        ``count`` and the ``maximum``.
+    """
+    if count > maximum and current_client() is not None:
+        raise InvalidParameterError(
+            f"Option {option!r}: {count} {what} (at most {maximum} on a server)",
+            details={
+                "option": option,
+                "reason": "too_much_work",
+                "count": count,
+                "maximum": maximum,
+            },
+            hint="Ask for less, or run the command on your own computer, where it has "
+            "no such limit.",
+        )
+
+
 class ConflictError(SzkarpawaError):
     """The operation conflicts with the current state (an output file exists).
 
@@ -331,6 +372,12 @@ def error_document(
     Every other exception is a bug of the tool and becomes ``internal_error`` with the
     exception class in ``details["exception"]``.
 
+    In a tool's REST server the document is for a client who is not at the computer:
+    each of those other exceptions, an :class:`OSError` included, has the fixed message
+    of :data:`szkarpawa._remote.UNEXPECTED` and an ``error_id`` in ``details``, under
+    which the server's log has the cause, and no other error names a directory of the
+    server.
+
     Parameters
     ----------
     exc : BaseException
@@ -364,8 +411,16 @@ def error_document(
     if lang not in ("pl", "en"):
         raise ValueError(f"Unknown language {lang!r}; allowed: pl, en")
     details: Mapping[str, object]
-    if isinstance(exc, SzkarpawaError):
-        code: ErrorCode = exc.code
+    client = current_client()
+    code: ErrorCode
+    hint: str | None
+    if client is not None and (
+        not isinstance(exc, SzkarpawaError) or exc.code == "internal_error"
+    ):
+        code = "internal_error"
+        message, hint, details = client.unexpected(exc)
+    elif isinstance(exc, SzkarpawaError):
+        code = exc.code
         message = str(exc)
         hint = exc.hint
         details = exc.details
@@ -391,4 +446,4 @@ def error_document(
     document["exit_code"] = spec.exit_code
     if command is not None:
         document["command"] = command
-    return document
+    return document if client is None else client.without_directories(document)

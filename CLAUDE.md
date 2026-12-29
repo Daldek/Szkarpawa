@@ -69,7 +69,8 @@ src/szkarpawa/
 ├── mcp/               # the MCP server (extra [mcp]): create_server(tool, ...), run_arguments
 ├── server/            # the REST server (extra [server]): create_app(tool), serve, jobs,
 │                      # OpenAPI and its page (nogat/, Nogat's kit), problem+json,
-│                      # worker processes importing tool.ref; keys, limits, hosts,
+│                      # worker processes importing tool.ref; _bodies.py and _answers.py
+│                      # bound the memory of requests and answers; keys, limits, hosts,
 │                      # /health, nogat-server/1 and the provider cache are Tuga's
 ├── guide.py           # AGENTS.md, llms.txt, block from a tool's Guide
 ├── testing/           # corpus.py: the reference corpus of computation versions (CMP-2.9);
@@ -78,6 +79,7 @@ src/szkarpawa/
 │                      # schemas.py: a schema with a renamed field's both names (AGI-4.1);
 │                      # contract.py: ToolContract, the contract suite a tool runs on itself
 ├── exceptions.py, _errors.py   # SzkarpawaError classes; registry generated from schemas/nogat
+├── _remote.py         # errors for a client of a server: an error_id, no server paths
 ├── _polish.py         # the Polish texts of errors for a person, by details.reason
 ├── _settings.py       # option > <TOOL>_ env > NOGAT_ env > nogat.toml > default;
 │                      # credentials from key files (Tuga)

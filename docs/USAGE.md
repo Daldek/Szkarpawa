@@ -6,7 +6,7 @@ Python 3.12 or newer. Until the members publish to PyPI, a tool depends on a tag
 (Nogat REL-5.1):
 
 ```toml
-dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.9.0"]
+dependencies = ["szkarpawa[mcp,server] @ git+https://github.com/Daldek/Szkarpawa.git@v0.9.1"]
 ```
 
 Extras: `mcp` (the MCP server, MCP SDK v2, specification 2026-07-28), `server` (the
@@ -208,6 +208,25 @@ What every server of the ecosystem shares comes from
 | `request_limit`, `request_window` | 300 in 60 s | requests of one client; `429 rate_limited` above |
 | `job_limit` | 2 | active jobs of one client |
 
+**Memory** has fixed bounds, which no setting moves: a body of 20 MiB and 1,500,000
+values, a result of 32 MiB, 64 MiB of ended jobs' results and 64 MiB of answers on their
+way. A worker has at most 2 GiB of addresses. Where a unit of systemd has a `MemoryMax`,
+give it `OOMPolicy=continue` too: then a run that takes the last of the memory ends
+alone, and the server goes on.
+
+**Work** is bounded by the operations, for a client of the server alone. One that a few
+numbers can keep busy for hours counts the work first:
+
+```python
+from szkarpawa import check_work
+
+check_work("subreaches", 20 * 1440, 1_000_000, "ordinates of all sub-reaches")
+```
+
+Above the maximum the client gets `validation_error`, `too_much_work`. On the command
+line, in Python and over MCP on stdio the call passes: the computer is the caller's own.
+Take a maximum of at least five times the largest use you know.
+
 **Keys** stand in files of mode `0600`, never in a variable (Nogat DEV-13.1): the fixed
 one in nogat's configuration directory (`~/.config/nogat/` on Linux), else the one the
 variable names. After a change the server is started again.
@@ -233,6 +252,13 @@ variable names. After a change the server is started again.
   send: another `Host` (`invalid_host`), a write from another site (`cross_site`), and a
   body that is not `application/json` (`content_type`). Name in `hosts` the public name
   of a proxy, a container's name, or this computer's address behind `--host 0.0.0.0`.
+
+**Failures.** An unexpected failure answers `internal_error` with one fixed sentence and
+an `error_id` in `details`; the exception and its traceback stand in the application log
+of the server (`<state_dir>/demo/logs/app-<date>.jsonl`) under that id, and nowhere else.
+Every other error keeps its message, `hint` and `details`, in which a path of the server
+is relative (`keys/demo-provider-token.key`). The command line and the MCP server over
+stdio show their own user the whole text.
 
 The server keeps a provider's answer to a `network` command a day per options and asks
 the provider once for requests at one time, with and without the clients' file. A

@@ -9,7 +9,9 @@ than its time limit (the job's own, else ``timeout_s``) kills its worker, which 
 replaced; the run ends ``cancelled`` with the notice ``timeout``. :meth:`Runner.cancel`
 ends a queued run at once and kills the worker of a running one; either ends
 ``cancelled`` with the notice ``job_cancelled``. A worker that dies during a run is
-replaced too, and the run ends with ``internal_error``. A worker may report the
+replaced too, and the run ends with ``internal_error``. The cause of an unexpected
+failure comes beside the document of the run and goes to the log, under the
+``error_id`` the document has (:mod:`szkarpawa._remote`). A worker may report the
 progress of a run (``commands batch``), which reaches the run's ``progress`` callback.
 
 Threads, not processes, wait for the workers, so a :class:`~concurrent.futures.Future`
@@ -20,6 +22,7 @@ future of a queued run (the client went away) drops the run.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import importlib.util
 import json
 import logging
@@ -36,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
+from szkarpawa._remote import Failure, log_failures
 from szkarpawa.catalog.envelope import result_schema
 from szkarpawa.catalog.notices import FRAMEWORK_NOTICES
 from szkarpawa.exceptions import SzkarpawaError, error_document
@@ -87,7 +91,8 @@ class Job:
     command : str
         Catalog name (``"calc add"``).
     options : Mapping
-        The options, paths already absolute inside ``root``.
+        The options, paths already absolute inside ``root``. A queued run keeps only
+        their JSON text, which takes a fraction of the memory.
     root : str
         The one allowed directory of the run.
     check : bool
@@ -105,10 +110,39 @@ class Job:
 
 @dataclass(frozen=True)
 class Outcome:
-    """How a run ended: an envelope (also ``cancelled``) or an error document."""
+    """How a run ended: an envelope (also ``cancelled``) or an error document.
 
-    document: dict[str, Any]
+    Attributes
+    ----------
+    text : bytes
+        The document as compact UTF-8 JSON, a tenth of the memory of its objects.
+    error : bool
+        It is an error document.
+    status : str or None
+        ``status`` of the envelope; the ``code`` of an error document.
+    check : bool
+        It is the envelope of a plan.
+    """
+
+    text: bytes
     error: bool = False
+    status: str | None = None
+    check: bool = False
+
+    @classmethod
+    def of(cls, document: Mapping[str, Any], *, error: bool = False) -> Outcome:
+        """Return the outcome of a document the server made itself."""
+        text = json.dumps(
+            document, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        status = document.get("code" if error else "status")
+        return cls(text.encode("utf-8"), error, status, bool(document.get("check")))
+
+    @property
+    def document(self) -> dict[str, Any]:
+        """The document, parsed anew."""
+        parsed: dict[str, Any] = json.loads(self.text)
+        return parsed
 
 
 def superseded_notice() -> dict[str, Any]:
@@ -166,7 +200,7 @@ def cancelled(tool: Tool, job: Job, notice: Mapping[str, Any]) -> Outcome:
     Outcome
         The ``<tool>-result/1`` envelope with ``status`` ``cancelled`` and no result.
     """
-    return Outcome(
+    return Outcome.of(
         {
             "schema": result_schema(tool.name),
             "tool": tool.name,
@@ -181,7 +215,8 @@ def cancelled(tool: Tool, job: Job, notice: Mapping[str, Any]) -> Outcome:
 
 
 def _failed(tool: Tool, job: Job, exc: SzkarpawaError) -> Outcome:
-    return Outcome(error_document(exc, job.command, "pl", tool=tool.name), error=True)
+    document = error_document(exc, job.command, "pl", tool=tool.name)
+    return Outcome.of(document, error=True)
 
 
 def _stopped(tool: Tool, job: Job) -> Outcome:
@@ -227,6 +262,18 @@ def _environment(tool: Tool) -> dict[str, str]:
     return environment
 
 
+def _request(job: Job) -> bytes:
+    """Return the line of the worker's protocol that runs ``job``."""
+    request = {
+        "command": job.command,
+        "options": dict(job.options),
+        "root": job.root,
+        "check": job.check,
+    }
+    line = json.dumps(request, ensure_ascii=False, allow_nan=False)
+    return line.encode("utf-8") + b"\n"
+
+
 class _Crashed(Exception):
     """The worker process ended or its pipe broke."""
 
@@ -266,7 +313,7 @@ class _Worker:
                 cwd=cwd,
                 start_new_session=True,
             )
-        self._lines: queue.Queue[bytes | None] = queue.Queue()
+        self._messages: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self._reader = threading.Thread(
             target=self._read,
             name=f"{tool.name}-server-reader-{self.process.pid}",
@@ -288,11 +335,17 @@ class _Worker:
         assert stdout is not None
         try:
             for line in stdout:
-                self._lines.put(line)
+                message = json.loads(line)
+                if "size" in message:  # the document follows its line
+                    message["text"] = stdout.read(message["size"])
+                    if len(message["text"]) < message["size"]:
+                        break
+                self._messages.put(message)
+                del message
         except (OSError, ValueError):  # the pipe was closed by stop()
             pass
         finally:
-            self._lines.put(None)
+            self._messages.put(None)
 
     def _exit_code(self) -> int | None:
         try:
@@ -311,25 +364,22 @@ class _Worker:
             If it is not ready within ``timeout_s``.
         """
         try:
-            line = self._lines.get(timeout=timeout_s)
+            message = self._messages.get(timeout=timeout_s)
         except queue.Empty as exc:
             raise TimeoutError(f"not ready within {timeout_s:g} s") from exc
-        if line is None:
+        if message is None:
             raise _Crashed(self._exit_code())
-        if json.loads(line).get("ready") is not True:
+        if message.get("ready") is not True:
             raise _Crashed(None)
 
     def call(
         self,
-        job: Job,
+        item: _Item,
         timeout_s: float,
-        *,
-        progress: Progress | None = None,
-        stop: threading.Event | None = None,
     ) -> Outcome | None:
-        """Run ``job``; return ``None`` if it takes longer than ``timeout_s``.
+        """Run ``item``; return ``None`` if it takes longer than ``timeout_s``.
 
-        Lines ``{"progress": {"done", "total"}}`` before the answer go to
+        Lines ``{"progress": {"done", "total"}}`` before the answer go to the item's
         ``progress``.
 
         Raises
@@ -337,36 +387,29 @@ class _Worker:
         _Crashed
             If the process ends or its pipe breaks during the run.
         _Cancelled
-            If ``stop`` is set while the run waits.
+            If the item is stopped while the run waits.
         """
-        request = {
-            "command": job.command,
-            "options": dict(job.options),
-            "root": job.root,
-            "check": job.check,
-        }
-        line = json.dumps(request, ensure_ascii=False, allow_nan=False)
+        progress = item.progress
         stdin = self.process.stdin
         assert stdin is not None
         try:
-            stdin.write(line.encode("utf-8") + b"\n")
+            stdin.write(item.request)
             stdin.flush()
         except (OSError, ValueError) as exc:
             raise _Crashed(self._exit_code()) from exc
         deadline = time.monotonic() + timeout_s
         while True:
-            if stop is not None and stop.is_set():
+            if item.stop.is_set():
                 raise _Cancelled
             left = deadline - time.monotonic()
             if left <= 0:
                 return None
             try:
-                reply = self._lines.get(timeout=min(left, POLL_S))
+                message = self._messages.get(timeout=min(left, POLL_S))
             except queue.Empty:
                 continue
-            if reply is None:
+            if message is None:
                 raise _Crashed(self._exit_code())
-            message = json.loads(reply)
             if "progress" in message:
                 if progress is not None:
                     done = message["progress"].get("done", 0)
@@ -374,7 +417,11 @@ class _Worker:
                     with contextlib.suppress(Exception):
                         progress(int(done), None if total is None else int(total))
                 continue
-            return Outcome(message["document"], error=bool(message["error"]))
+            failures = [Failure(**kept) for kept in message.get("failures", ())]
+            log_failures(_LOG, repr(item.job.command), failures)
+            return Outcome(
+                message["text"], message["error"], message["status"], message["check"]
+            )
 
     def stop(self) -> None:
         """Kill the process and close its pipes."""
@@ -391,6 +438,7 @@ class _Worker:
 @dataclass(eq=False)
 class _Item:
     job: Job
+    request: bytes
     channel: Hashable | None
     progress: Progress | None = None
     future: Future[Outcome] = field(default_factory=Future)
@@ -485,7 +533,9 @@ class Runner:
         concurrent.futures.Future
             Its :class:`Outcome`; cancel it to drop the run while it is queued.
         """
-        item = _Item(job, channel, progress, started=started)
+        request = _request(job)
+        job = dataclasses.replace(job, options={})
+        item = _Item(job, request, channel, progress, started=started)
         replaced: _Item | None = None
         with self._lock:
             if self._closed:
@@ -649,12 +699,7 @@ class Runner:
         """Run an item on ``worker``; ``None`` for a timeout, a stop or a cancel."""
         job = item.job
         try:
-            return worker.call(
-                job,
-                job.timeout_s or self.timeout_s,
-                progress=item.progress,
-                stop=item.stop,
-            )
+            return worker.call(item, job.timeout_s or self.timeout_s)
         except _Cancelled:
             return None
         except _Crashed as crash:

@@ -265,6 +265,10 @@
       "signature": "(categories: tuple[type[Warning], ...] = (builtins.UserWarning,)) -> collections.abc.Iterator[list[szkarpawa.catalog.envelope.Notice]]"
     },
     {
+      "name": "check_work",
+      "signature": "(option: str, count: int, maximum: int, what: str) -> None"
+    },
+    {
       "name": "checked_inputs",
       "signature": "(spec: szkarpawa.nogat_formulas.FormulaSpec, /, **inputs: object) -> szkarpawa.nogat_formulas.Values"
     },
@@ -901,7 +905,7 @@
         },
         {
           "name": "ServerState",
-          "signature": "class (tool: 'Tool', runner: 'Runner', job_runner: 'Runner', jobs: 'JobStore', cache: 'ProviderCache[Outcome]', root: 'Path', body_max_bytes: 'int', job_timeout_s: 'float', page: 'Page | None' = None, started: 'float' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
+          "signature": "class (tool: 'Tool', runner: 'Runner', job_runner: 'Runner', jobs: 'JobStore', cache: 'ProviderCache[Outcome]', root: 'Path', bodies: 'Bodies', answers: 'Answers', job_timeout_s: 'float', page: 'Page | None' = None, started: 'float' = <dataclasses._HAS_DEFAULT_FACTORY_CLASS>)"
         },
         {
           "name": "create_app",
