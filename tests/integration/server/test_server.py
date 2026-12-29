@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import shlex
 import shutil
 import time
@@ -29,12 +30,17 @@ import pytest
 
 pytest.importorskip("starlette")
 
+from starlette.routing import Route  # noqa: E402
+
+from szkarpawa._remote import UNEXPECTED  # noqa: E402
 from szkarpawa.cli import main as cli  # noqa: E402
 from szkarpawa.exceptions import InvalidParameterError  # noqa: E402
 from szkarpawa.schemas import error_registry, validator  # noqa: E402
-from szkarpawa.server import create_app  # noqa: E402
-from szkarpawa.server._app import MAX_AGE_S, build_app  # noqa: E402
+from szkarpawa.server import _answers, _bodies, _jobs, create_app  # noqa: E402
+from szkarpawa.server._app import MAX_AGE_S, Page, build_app  # noqa: E402
+from szkarpawa.server._bodies import ELEMENTS_MAX  # noqa: E402
 from tests.integration.server._client import local_client  # noqa: E402
+from tests.integration.server._failing_worker import MODEL, SECRET  # noqa: E402
 from tests.toy import TOOL  # noqa: E402
 
 KEY = "test-key"
@@ -572,6 +578,26 @@ def test_an_ended_job_expires_after_its_hour():
         assert unknown.json()["details"]["reason"] == "no_job"
 
 
+def test_the_oldest_results_go_first_when_they_need_too_much_memory(monkeypatch):
+    monkeypatch.setattr(_jobs, "RESULTS_BYTES", 1)
+    body = {"command": "slow count", "options": {"steps": 1}}
+    with local_client(_app(workers=1)) as made:
+        first = made.post("/api/v1/jobs", json=body).json()["id"]
+        _wait(made, f"jobs/{first}")
+        alone = made.get(f"/api/v1/jobs/{first}/result")
+        second = made.post("/api/v1/jobs", json=body).json()["id"]
+        _wait(made, f"jobs/{second}")
+        dropped = made.get(f"/api/v1/jobs/{first}/result")
+        job = made.get(f"/api/v1/jobs/{first}")
+        last = made.get(f"/api/v1/jobs/{second}/result")
+
+    assert alone.status_code == last.status_code == 200
+    assert dropped.status_code == 404
+    validator("error-1").validate(dropped.json())
+    assert dropped.json()["details"]["reason"] == "job_expired"
+    assert job.json()["state"] == "succeeded"
+
+
 def test_two_active_jobs_per_client_counted_behind_a_trusted_proxy():
     app = _app(workers=1, trusted_proxies="192.0.2.1")
     with local_client(app, client=("192.0.2.1", 50000)) as made:
@@ -747,6 +773,170 @@ def test_the_api_page_is_no_operation_and_its_other_paths_stay_problems(client):
     # no other documentation page: the server never served one at /docs or /redoc
     assert client.get("/docs").status_code == 404
     assert client.get("/redoc").status_code == 404
+
+
+# --- what a client learns of a failure ------------------------------------------------
+
+
+FAILING = "tests.integration.server._failing_worker"
+HIDDEN = (MODEL, SECRET, "RuntimeError", "FileNotFoundError", "Traceback")
+
+
+def _logged(caplog, error_id):
+    """Return the one record of the server's log under ``error_id``."""
+    (record,) = [r for r in caplog.records if error_id in r.getMessage()]
+    assert record.levelname == "ERROR"
+    return record.getMessage()
+
+
+def _assert_unexpected(document, caplog, *causes):
+    """Check the document of a defect: an id for the client, the cause in the log."""
+    validator("error-1").validate(document)
+    assert document["code"] == "internal_error"
+    assert document["message"] == UNEXPECTED
+    error_id = document["details"]["error_id"]
+    assert error_id in document["hint"]
+    assert not [text for text in HIDDEN if text in json.dumps(document)]
+    logged = _logged(caplog, error_id)
+    assert "Traceback" in logged
+    assert all(cause in logged for cause in causes)
+
+
+def test_a_defect_answers_an_id_and_its_text_goes_to_the_log_only(caplog):
+    with local_client(_app(workers=1, worker_module=FAILING)) as made:
+        answer = made.get("/api/v1/calc/add?a=1&b=2")
+        job = made.post("/api/v1/jobs", json={"command": "slow count", "options": {}})
+        ended = _wait(made, job.headers["location"])
+        result = made.get(f"/api/v1/{job.headers['location']}/result")
+        batch = made.post(
+            "/api/v1/commands/batch",
+            json={
+                "calls": [
+                    {"command": "calc add", "options": {"a": 1, "b": 2}},
+                    {"command": "slow count", "options": {}},
+                ]
+            },
+            headers={"X-API-Key": KEY},
+        )
+
+    assert answer.status_code == result.status_code == 500
+    assert ended["state"] == "failed"
+    _assert_unexpected(answer.json(), caplog, MODEL, SECRET)
+    _assert_unexpected(result.json(), caplog, MODEL, "FileNotFoundError")
+    assert not [text for text in HIDDEN if text in batch.text]
+    defect, missing = batch.json()["result"]["results"]
+    _assert_unexpected(defect, caplog, MODEL, SECRET)
+    _assert_unexpected(missing, caplog, MODEL, "FileNotFoundError")
+
+
+def test_an_error_a_caller_can_act_on_keeps_its_hint_without_the_servers_paths(caplog):
+    with local_client(_app(workers=1, worker_module=FAILING)) as made:
+        answer = made.post("/api/v1/calc/mean", json={"values": [1, 2]})
+
+    document = answer.json()
+    validator("error-1").validate(document)
+    assert document["code"] == "io_error"
+    name = ".config/nogat/keys/toy-provider.key"
+    assert document["details"] == {"reason": "key_file_open", "path": name}
+    written = name.replace("/", os.sep)  # in a sentence a path stays as written
+    assert document["hint"] == f"Run chmod 600 {written}."
+    assert document["message"] == (
+        f"the key file {written} is open to others: set its mode to 0600"
+    )
+    assert not caplog.records
+
+
+def test_a_defect_of_the_server_itself_answers_an_id_too(caplog):
+    async def broken(request):
+        raise RuntimeError(f"cannot map {MODEL}")
+
+    page = Page(routes=[Route("/api/v1x", broken)])
+    app = _app(page=page)
+    with local_client(app, raise_server_exceptions=False) as made:
+        answer = made.get("/api/v1x")
+
+    assert answer.status_code == 500
+    _assert_unexpected(answer.json(), caplog, MODEL)
+
+
+# --- the bodies -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["/api/v1/calc/mean", "/api/v1/jobs"])
+def test_a_body_of_too_many_values_is_refused(client, path):
+    body = b'{"values":[' + b"[]," * (ELEMENTS_MAX // 2) + b"[]]}"
+    answer = client.post(
+        path, content=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert answer.status_code == 400
+    validator("error-1").validate(answer.json())
+    assert answer.json()["details"] == {
+        "reason": "too_many_elements",
+        "limit": ELEMENTS_MAX,
+    }
+
+
+def test_the_longest_series_a_body_can_hold_is_computed(client):
+    """A time and a reading take 28 bytes: 20 MiB of them stay within the limit."""
+    rows = 20 * (1 << 20) // 28
+    assert 2 * rows < ELEMENTS_MAX
+
+    answer = client.post("/api/v1/calc/mean", json={"values": [1.5] * 1_400_000})
+
+    assert answer.status_code == 200
+    assert answer.json()["result"]["mean"] == 1.5
+
+
+def test_a_body_larger_than_the_limit_is_refused_declared_or_not():
+    def chunks():
+        yield b" " * 200
+
+    app = _app(workers=1, body_max_bytes=100)
+    json_type = {"Content-Type": "application/json"}
+    with local_client(app) as made:
+        declared = made.post("/api/v1/calc/mean", content=b" " * 200, headers=json_type)
+        streamed = made.post("/api/v1/calc/mean", content=chunks(), headers=json_type)
+
+    for answer in (declared, streamed):
+        assert answer.status_code == 400
+        assert answer.json()["details"] == {"reason": "too_large", "limit_bytes": 100}
+
+
+def test_a_large_body_without_a_place_is_told_when_to_come_back(monkeypatch):
+    monkeypatch.setattr(_bodies, "LARGE_AT_ONCE", 0)
+    monkeypatch.setattr(_bodies, "PLACE_WAIT_S", 0.01)
+    large = {"values": [0.123456789] * 100_000}
+    with local_client(_app(workers=1)) as made:
+        refused = made.post("/api/v1/calc/mean", json=large)
+        small = made.post("/api/v1/calc/mean", json={"values": [1, 2]})
+
+    assert small.status_code == 200
+    assert refused.status_code == 429
+    assert int(refused.headers["retry-after"]) > 0
+    validator("error-1").validate(refused.json())
+    assert refused.json()["code"] == "rate_limited"
+    assert refused.json()["details"]["reason"] == "large_bodies"
+
+
+# --- the answers ----------------------------------------------------------------------
+
+
+def test_large_answers_take_a_bounded_memory_together(monkeypatch):
+    monkeypatch.setattr(_answers, "LARGE_BYTES", 0)
+    app = _app(workers=1)
+    with local_client(app) as made:
+        sent = made.get("/api/v1/calc/add?a=1&b=2")
+        left = app.state.server.answers.sending
+        monkeypatch.setattr(_answers, "SENDING_BYTES", 0)
+        refused = made.get("/api/v1/calc/add?a=1&b=2")
+
+    assert sent.json()["result"]["sum"] == 3
+    assert left == 0
+    assert refused.status_code == 429
+    assert int(refused.headers["retry-after"]) > 0
+    validator("error-1").validate(refused.json())
+    assert refused.json()["details"]["reason"] == "large_answers"
 
 
 # --- the app's settings ---------------------------------------------------------------

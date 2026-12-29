@@ -65,7 +65,6 @@ import contextlib
 import functools
 import hashlib
 import json
-import logging
 import os
 import shutil
 import tempfile
@@ -89,7 +88,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from tuga import ClientKeys, Layer, Problem, ProviderCache, caller
 
 from szkarpawa._errors import BY_CODE
-from szkarpawa._inputs import parse_json
 from szkarpawa._settings import tuga_errors
 from szkarpawa.catalog.spec import API_BASE, Command
 from szkarpawa.exceptions import (
@@ -99,7 +97,15 @@ from szkarpawa.exceptions import (
     error_schema,
 )
 from szkarpawa.nogat_logging import AccessLog, ServerLog
+from szkarpawa.server._answers import Answers
 from szkarpawa.server._api_docs import api_docs_routes
+from szkarpawa.server._bodies import (
+    BODY_MAX_BYTES,
+    Bodies,
+    BodiesBusy,
+    options_of,
+    release,
+)
 from szkarpawa.server._jobs import JobStore, ServerJob
 from szkarpawa.server._openapi import (
     API_KEY_HEADER,
@@ -141,9 +147,6 @@ __all__ = [
     "build_app",
 ]
 
-MIB: Final = 1 << 20
-BODY_MAX_BYTES: Final = 20 * MIB
-"""The largest body of a request [B]: a long series inline, a network, a batch."""
 MAX_AGE_S: Final = 3600
 """``max-age`` of a ``GET`` answer of a read-only command without network [s]."""
 JOB_TIMEOUT_S: Final = 600.0
@@ -152,6 +155,8 @@ JOB_KEEP_S: Final = 3600.0
 """How long an ended job is kept [s] by default (AGI-6.10: at least an hour)."""
 JOB_RETRY_S: Final = 10
 """``Retry-After`` of a job refused by the limit of active jobs [s]."""
+BUSY_RETRY_S: Final = 10
+"""``Retry-After`` of a large body that got no place in time [s]."""
 PROVIDED_S: Final = 86_400.0
 """How long a provider's answer to a ``network`` command is kept [s] (a day)."""
 TRUSTED_PROXIES: Final = "FORWARDED_ALLOW_IPS"
@@ -165,7 +170,6 @@ _TRUE: Final = frozenset({"true", "1"})
 _FALSE: Final = frozenset({"false", "0"})
 _JOB_FIELDS: Final = frozenset({"command", "options"})
 _NO_STORE: Final = "no-store"
-_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -227,7 +231,8 @@ class ServerState:
     jobs: JobStore
     cache: ProviderCache[Outcome]
     root: Path
-    body_max_bytes: int
+    bodies: Bodies
+    answers: Answers
     job_timeout_s: float
     page: Page | None = None
     started: float = field(default_factory=time.monotonic)
@@ -241,7 +246,7 @@ class ServerState:
 
 def _ok(outcome: Outcome) -> bool:
     """Tell whether a run ended ``ok``: such an answer is counted and kept."""
-    return not outcome.error and outcome.document.get("status") == "ok"
+    return not outcome.error and outcome.status == "ok"
 
 
 def _encoded(document: Any) -> bytes:
@@ -286,18 +291,35 @@ def _error_response(
     """
     lang = language_of(request.headers.get("accept-language"))
     path = request.url.path
-    if not isinstance(error, SzkarpawaError | OSError):
-        _LOG.error("The server failed on %s", path, exc_info=error)
     body = problem(
         error, tool=tool, instance=path, lang=lang, command=command, location=location
     )
     return _problem_response(body, lang)
 
 
+def _busy_response(
+    request: Request, reason: str, text: str, tool: str, command: str | None = None
+) -> Response:
+    """Return the ``429`` of a large request or answer the server has no room for."""
+    lang = language_of(request.headers.get("accept-language"))
+    body = rest_problem(
+        "rate_limited",
+        text,
+        {"reason": reason, "retry_after_s": BUSY_RETRY_S},
+        tool=tool,
+        instance=request.url.path,
+        lang=lang,
+        hint=f"Send the request again after {BUSY_RETRY_S} s.",
+        command=command,
+    )
+    return _problem_response(body, lang, {"Retry-After": str(BUSY_RETRY_S)})
+
+
 def _outcome_response(
     outcome: Outcome,
     request: Request,
     *,
+    answers: Answers,
     tool: str,
     location: Location,
     cache_control: str = _NO_STORE,
@@ -314,7 +336,11 @@ def _outcome_response(
             location=location,
         )
         return _problem_response(body, lang)
-    payload = _encoded(outcome.document)
+    payload = outcome.text
+    if not answers.fits(len(payload)):
+        return _busy_response(
+            request, "large_answers", "The server is sending other large results", tool
+        )
     headers = {
         "Content-Language": "en",
         "Cache-Control": cache_control,
@@ -326,7 +352,7 @@ def _outcome_response(
         wanted = request.headers.get("if-none-match", "")
         if tag in [item.strip() for item in wanted.split(",")] or wanted == "*":
             return Response(status_code=304, headers=headers)
-    return Response(payload, media_type=_JSON, headers=headers)
+    return answers.response(payload, headers)
 
 
 async def _disconnected(receive: Receive) -> None:
@@ -406,46 +432,30 @@ class _Server:
         )
         return self.refused(refusal, served.command.name, challenge)
 
-    async def body(self, request: Request) -> dict[str, Any]:
-        """Return the JSON object of the body (an empty body: no options).
+    def busy(self, request: Request, command: str | None = None) -> Response:
+        """Return the refusal of a large body that got no place in time."""
+        text = "The server is busy with other large requests"
+        return _busy_response(request, "large_bodies", text, self.tool.name, command)
 
-        Raises
-        ------
-        InvalidParameterError
-            A body larger than the limit (``too_large``), no JSON (``invalid_json``)
-            or JSON that is no object (``wrong_type``).
-        """
-        limit = self.state.body_max_bytes
-        declared = request.headers.get("content-length", "")
-        too_large = InvalidParameterError(
-            f"The request is larger than {limit} bytes",
-            details={"reason": "too_large", "limit_bytes": limit},
+    def outcome(
+        self,
+        outcome: Outcome,
+        request: Request,
+        *,
+        location: Location = "body",
+        cache_control: str = _NO_STORE,
+        extra: Mapping[str, str] | None = None,
+    ) -> Response:
+        """Return the answer of an outcome (:func:`_outcome_response`)."""
+        return _outcome_response(
+            outcome,
+            request,
+            answers=self.state.answers,
+            tool=self.tool.name,
+            location=location,
+            cache_control=cache_control,
+            extra=extra,
         )
-        if declared.isdigit() and int(declared) > limit:
-            raise too_large
-        chunks: list[bytes] = []
-        size = 0
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > limit:
-                raise too_large
-            chunks.append(chunk)
-        data = b"".join(chunks)
-        if not data.strip():
-            return {}
-
-        try:
-            value = await anyio.to_thread.run_sync(parse_json, data)
-        except (ValueError, RecursionError) as exc:
-            raise InvalidParameterError(
-                f"The body is not valid JSON: {exc}", details={"reason": "invalid_json"}
-            ) from exc
-        if not isinstance(value, dict):
-            raise InvalidParameterError(
-                "The body must be a JSON object of the options",
-                details={"reason": "wrong_type", "expected": "object"},
-            )
-        return value
 
     @staticmethod
     def check_of(request: Request, command: Command) -> bool:
@@ -493,46 +503,68 @@ class _Server:
             and command.effects.read_only
         )
 
+        cached = command.network and not served.rest.key
+
+        def submit(
+            options: dict[str, Any], check: bool
+        ) -> tuple[Future[Outcome] | None, dict[str, Any]]:
+            """Check the options and queue their run, except a cached command's."""
+            if check:
+                options["check"] = True
+            refuse_paths(served, options)
+            normalized = self.tool.validate_command(command, options)
+            if cached:
+                return None, normalized
+            return self.state.runner.submit(self.job(called, options)), {}
+
         async def endpoint(request: Request) -> Response:
             if (refusal := self.run_refused(request, served)) is not None:
                 return refusal
             try:
+                async with self.state.bodies.place(request):
+                    return await answer(request)
+            except BodiesBusy:
+                return self.busy(request, command.name)
+            except SzkarpawaError as error:  # a body declared larger than the limit
+                return self.error(error, request, command=command.name)
+
+        async def answer(request: Request) -> Response:
+            try:
                 if location == "query":
                     options = query_options(served, request.query_params.multi_items())
+                    future, normalized = await anyio.to_thread.run_sync(
+                        submit, options, False
+                    )
                 else:
                     check = self.check_of(request, command)
-                    options = await self.body(request)
-                    if check:
-                        options["check"] = True
-                refuse_paths(served, options)
-                normalized = await anyio.to_thread.run_sync(
-                    functools.partial(self.tool.validate_command, command, options)
-                )
+                    data = await self.state.bodies.read(request)
+                    async with self.state.bodies.turn(data):
+                        options = await anyio.to_thread.run_sync(options_of, data)
+                        del data
+                        future, normalized = await anyio.to_thread.run_sync(
+                            submit, options, check
+                        )
             except SzkarpawaError as error:
+                release(error)
                 return self.error(
                     error, request, command=command.name, location=location
                 )
             except ClientDisconnect:
                 return Response(status_code=400)
-            if command.network and not served.rest.key:
+            if future is None:
                 return await self.cached(
                     request, command, options, normalized, location
                 )
-            outcome = await _waited(
-                request, self.state.runner.submit(self.job(called, options))
-            )
+            del options  # the queued run has its text
+            outcome = await _waited(request, future)
             if outcome is None:  # the client went away; nobody reads this
                 return Response(status_code=400)
             ok = _ok(outcome)
-            if ok and not outcome.document.get("check"):
+            if ok and not outcome.check:
                 self.computed(command.name)
             control = f"public, max-age={MAX_AGE_S}" if cacheable and ok else _NO_STORE
-            return _outcome_response(
-                outcome,
-                request,
-                tool=self.tool.name,
-                location=location,
-                cache_control=control,
+            return self.outcome(
+                outcome, request, location=location, cache_control=control
             )
 
         return endpoint
@@ -560,13 +592,8 @@ class _Server:
             extra = {"Age": str(int(provided.age))}
         else:
             control, extra = _NO_STORE, {}
-        return _outcome_response(
-            outcome,
-            request,
-            tool=self.tool.name,
-            location=location,
-            cache_control=control,
-            extra=extra,
+        return self.outcome(
+            outcome, request, location=location, cache_control=control, extra=extra
         )
 
     def computed(self, command: str) -> None:
@@ -590,9 +617,24 @@ class _Server:
 
     async def start_job(self, request: Request) -> Response:
         """``POST /api/v1/jobs``: ``202``, ``Location: jobs/<id>`` and the job."""
+        bodies = self.state.bodies
+        try:
+            async with bodies.place(request):
+                data = await bodies.read(request)
+                async with bodies.turn(data):
+                    return await self.queue_job(request, data)
+        except BodiesBusy:
+            return self.busy(request)
+        except SzkarpawaError as error:
+            return self.error(error, request)
+        except ClientDisconnect:
+            return Response(status_code=400)
+
+    async def queue_job(self, request: Request, data: bytes) -> Response:
+        """Check the body of a job and queue its run."""
         name: str | None = None
         try:
-            body = await self.body(request)
+            body = await anyio.to_thread.run_sync(options_of, data)
             unknown = sorted(set(body) - _JOB_FIELDS)
             if unknown:
                 raise InvalidParameterError(
@@ -636,9 +678,8 @@ class _Server:
                 functools.partial(self.tool.validate_command, command, options)
             )
         except SzkarpawaError as error:
+            release(error)
             return self.error(error, request, command=name)
-        except ClientDisconnect:
-            return Response(status_code=400)
         who = caller(request.scope)
         slot = who.start_job()
         if slot is None:
@@ -646,7 +687,7 @@ class _Server:
             return self.refused(who.job_limit_reached(request.scope), name, wait)
         with slot:
             job = self.state.jobs.create(name, slot)
-            self.submit_job(job, command, options)
+            await anyio.to_thread.run_sync(self.submit_job, job, command, options)
             slot.keep()
         return JSONResponse(
             job.document(),
@@ -695,7 +736,7 @@ class _Server:
             outcome = self.state.jobs.result(job)
         except SzkarpawaError as error:
             return self.error(error, request)
-        return _outcome_response(outcome, request, tool=self.tool.name, location="body")
+        return self.outcome(outcome, request)
 
     async def cancel_job(self, request: Request) -> Response:
         """``POST /api/v1/jobs/<id>/cancel``: ``202`` and the job."""
@@ -889,7 +930,8 @@ def build_app(
             clock=clock,
         ),
         root=root,
-        body_max_bytes=body_max_bytes,
+        bodies=Bodies(body_max_bytes),
+        answers=Answers(),
         job_timeout_s=job_timeout_s,
         page=page,
     )

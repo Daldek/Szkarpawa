@@ -31,6 +31,7 @@ from szkarpawa._outputs import (
     plan_outputs,
     refuse_input_as_output,
 )
+from szkarpawa._remote import current_client
 from szkarpawa._serialization import JsonResultMixin
 from szkarpawa.catalog.dispatch import (
     call_allowed_dirs,
@@ -915,8 +916,8 @@ def _run_line(
     except Exception as exc:
         name = None if command is None else command.name
         document = error_document(exc, name, tool=tool.name)
-        if document["code"] == "internal_error":
-            _LOG.error(
+        if document["code"] == "internal_error" and current_client() is None:
+            _LOG.error(  # a server logs it itself, under the error_id of the document
                 "Call %d of the batch failed with an internal error",
                 number,
                 exc_info=exc,

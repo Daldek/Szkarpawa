@@ -69,7 +69,11 @@ def main() -> None:
             "result": result,
             "notices": [],
         }
-        send({"document": envelope, "error": False})
+        text = json.dumps(envelope).encode("utf-8")
+        head = {"error": False, "status": "ok", "check": envelope["check"]}
+        send({**head, "size": len(text)})
+        out.write(text)
+        out.flush()
 
 
 if __name__ == "__main__":

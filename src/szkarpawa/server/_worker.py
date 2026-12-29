@@ -10,10 +10,16 @@ answers each request line with one response line (UTF-8 JSON):
 * request ``{"command": "calc add", "options": {...}, "root": "<directory>",
   "check": false}`` -- :meth:`~szkarpawa.Tool.run_command` (or
   :meth:`~szkarpawa.Tool.check_command`) with ``allowed_dirs=[root]``;
-* response ``{"document": {...}, "error": false}`` with the ``<tool>-result/1``
-  envelope, or ``"error": true`` with the ``<tool>-error/1`` document (Polish
-  ``title``); every path inside ``root`` is relative to it in both
-  (:func:`relative_paths`), so no path of the server reaches a client;
+* response ``{"error": false, "status": "ok", "check": false, "size": 1234}`` and after
+  the line ``size`` bytes: the ``<tool>-result/1`` envelope as the server sends it, or
+  with ``"error": true`` the ``<tool>-error/1`` document (Polish ``title``), its code
+  being the ``status``;
+  every path inside ``root`` is relative to it in both (:func:`relative_paths`) and an
+  error names no other directory of the server (:func:`server_directories`), so no path
+  of the server reaches a client;
+* the text of an unexpected failure does not reach one either: the document has an
+  ``error_id`` (:mod:`szkarpawa._remote`), and the response, beside it, ``"failures":
+  [{"error_id", "report"}]`` with the traceback, for the server's log;
 * before the response, a run that reports its progress (``commands batch``,
   :mod:`szkarpawa._progress`) writes lines ``{"progress": {"done": 3, "total": 40}}``.
 
@@ -25,18 +31,31 @@ the terminal is the server's, not the worker's.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import functools
 import json
 import os
 import signal
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Final
 
 if TYPE_CHECKING:
     from szkarpawa.tool import Tool
 
-__all__ = ["MEMORY_LIMIT_BYTES", "handle", "main", "relative_paths", "warm"]
+__all__ = [
+    "MEMORY_LIMIT_BYTES",
+    "RESULT_MAX_BYTES",
+    "handle",
+    "main",
+    "relative_paths",
+    "server_directories",
+    "warm",
+]
 
+RESULT_MAX_BYTES: Final = 32 << 20
+"""The largest document of a run [B]: a million ordinates with their times."""
 MEMORY_LIMIT_BYTES: Final = 2 << 30
 """Address space of a worker on POSIX [B] (``RLIMIT_AS``, 2 GiB)."""
 _USAGE: Final = "usage: python -m szkarpawa.server._worker <module>:<attribute>"
@@ -81,6 +100,40 @@ def relative_paths(value: Any, directory: str) -> Any:
     return rewrite(value)
 
 
+def server_directories(tool: Tool, root: str) -> list[str]:
+    """Return the directories of the server that no error may name to a client.
+
+    Parameters
+    ----------
+    tool : Tool
+        The tool of the server.
+    root : str
+        The one allowed directory of the run.
+
+    Returns
+    -------
+    list of str
+        ``root``, the user's home and configuration directory, the directories of
+        ``nogat.toml``, the data, the state and the tool's store, and those of Python
+        and of the installed packages.
+    """
+    import platformdirs
+
+    from szkarpawa._settings import ROOT, config_path, load_file, resolve_setting
+
+    settings = load_file(config_path())
+    keys = ["data_dir", "state_dir", *([ROOT] if tool.store is not None else [])]
+    return [
+        root,
+        os.path.expanduser("~"),
+        platformdirs.user_config_dir("nogat"),
+        str(config_path().parent),
+        *(resolve_setting(key, tool=tool, file_data=settings).value for key in keys),
+        sys.prefix,
+        sys.base_prefix,
+    ]
+
+
 def handle(
     tool: Tool,
     request: Mapping[str, Any],
@@ -101,9 +154,11 @@ def handle(
     -------
     dict
         ``{"document": <envelope or error document>, "error": <bool>}``, with the
-        paths inside ``root`` relative to it.
+        paths inside ``root`` relative to it, and ``failures`` when there were any
+        unexpected ones (a batch may have several).
     """
     from szkarpawa._progress import reporting
+    from szkarpawa._remote import for_client
     from szkarpawa.exceptions import error_document
 
     command = str(request["command"])
@@ -114,13 +169,18 @@ def handle(
         if progress is not None
         else contextlib.nullcontext()
     )
-    try:
-        with context:
-            envelope = run(command, request["options"], allowed_dirs=[root]).to_dict()
-    except Exception as exc:  # every failure of a run is an error document
-        document = error_document(exc, command, "pl", tool=tool.name)
-        return {"document": relative_paths(document, root), "error": True}
-    return {"document": relative_paths(envelope, root), "error": False}
+    with for_client(functools.partial(server_directories, tool, root)) as failures:
+        try:
+            with context:
+                result = run(command, request["options"], allowed_dirs=[root])
+                document, error = result.to_dict(), False
+        except Exception as exc:  # every failure of a run is an error document
+            document = error_document(exc, command, "pl", tool=tool.name)
+            error = True
+    reply = {"document": relative_paths(document, root), "error": error}
+    if failures:
+        reply["failures"] = [dataclasses.asdict(failure) for failure in failures]
+    return reply
 
 
 def warm(tool: Tool) -> None:
@@ -142,16 +202,55 @@ def warm(tool: Tool) -> None:
             load_function(command)
 
 
-def _send(stream: BinaryIO, message: Mapping[str, Any]) -> None:
-    text = json.dumps(message, ensure_ascii=False, allow_nan=False)
-    stream.write(text.encode("utf-8") + b"\n")
+def _encoded(message: Mapping[str, Any]) -> bytes:
+    text = json.dumps(
+        message, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    )
+    return text.encode("utf-8")
+
+
+def _send(stream: BinaryIO, message: Mapping[str, Any], text: bytes = b"") -> None:
+    stream.write(_encoded(message) + b"\n")
+    stream.write(text)
     stream.flush()
 
 
+def _answer(tool: Tool, request: Mapping[str, Any], reply: dict[str, Any]) -> bytes:
+    """Return the reply's document as text, or its refusal: too large to send."""
+    from szkarpawa.exceptions import InvalidParameterError, error_document
+
+    text = _encoded(reply["document"])
+    if len(text) <= RESULT_MAX_BYTES:
+        return text
+    refused = InvalidParameterError(
+        f"The result takes {len(text)} bytes; the server sends at most "
+        f"{RESULT_MAX_BYTES}",
+        details={
+            "reason": "result_too_large",
+            "size_bytes": len(text),
+            "limit_bytes": RESULT_MAX_BYTES,
+        },
+        hint="Ask for a shorter period or a longer time step, or run the command on "
+        "your computer.",
+    )
+    command = str(request["command"])
+    reply["document"] = error_document(refused, command, "pl", tool=tool.name)
+    reply["error"] = True
+    return _encoded(reply["document"])
+
+
 def _limit_memory() -> None:
-    """Cap the address space at :data:`MEMORY_LIMIT_BYTES` (POSIX only)."""
+    """Cap the address space at :data:`MEMORY_LIMIT_BYTES` (POSIX only).
+
+    On Linux the worker also asks to be the first process ended when the memory of the
+    server's unit, container or computer runs out: it is replaced and its run answers
+    ``internal_error``, while the server and its other runs go on.
+    """
     if sys.platform == "win32":
         return
+    if sys.platform == "linux":
+        with contextlib.suppress(OSError):
+            Path("/proc/self/oom_score_adj").write_text("1000", encoding="ascii")
     import resource
 
     _, hard = resource.getrlimit(resource.RLIMIT_AS)
@@ -195,7 +294,16 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     _send(protocol, {"ready": True, "pid": os.getpid()})
     for line in sys.stdin.buffer:
-        _send(protocol, handle(tool, json.loads(line), progress))
+        request = json.loads(line)
+        reply = handle(tool, request, progress)
+        text = _answer(tool, request, reply)
+        document = reply.pop("document")
+        reply["status"] = document.get("code" if reply["error"] else "status")
+        reply["check"] = bool(document.get("check"))
+        reply["size"] = len(text)
+        del request, document  # the text alone while it is sent
+        _send(protocol, reply, text)
+        del reply, text
 
 
 if __name__ == "__main__":

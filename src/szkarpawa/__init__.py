@@ -25,7 +25,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 _EXPORTS: dict[str, tuple[str, str]] = {
     # the tool
@@ -82,6 +82,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "MissingDependencyError": ("szkarpawa.exceptions", "MissingDependencyError"),
     "NotFoundError": ("szkarpawa.exceptions", "NotFoundError"),
     "OutputError": ("szkarpawa.exceptions", "OutputError"),
+    "check_work": ("szkarpawa.exceptions", "check_work"),
     "error_document": ("szkarpawa.exceptions", "error_document"),
     "error_schema": ("szkarpawa.exceptions", "error_schema"),
     # warnings
@@ -239,6 +240,7 @@ __all__ = [
     "current_attribution",
     "current_tool",
     "describe_input",
+    "check_work",
     "error_document",
     "error_schema",
     "gui_addresses",
@@ -397,6 +399,7 @@ if TYPE_CHECKING:
         NotFoundError,
         OutputError,
         SzkarpawaError,
+        check_work,
         error_document,
         error_schema,
     )

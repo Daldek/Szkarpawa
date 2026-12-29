@@ -8,7 +8,9 @@ envelope (or ``failed`` with an error document), ``cancelled`` when its client c
 it or the job's time limit stops it (its envelope then says which), or
 ``interrupted`` when the server stops first. An ended job is kept
 :attr:`JobStore.keep_s` (an hour by default), its options and result in memory only
-(ECO-059); then it answers ``not_found`` with the reason ``job_expired``. An active job
+(ECO-059); then it answers ``not_found`` with the reason ``job_expired``. The results of
+all ended jobs take at most :data:`RESULTS_BYTES`: above it the oldest go first, whose
+``/result`` answers ``job_expired`` while the job itself stays. An active job
 holds its client's place among its active jobs (Tuga's ``JobSlot``, AGI-6.10) and gives
 it back when it ends.
 
@@ -44,6 +46,7 @@ if TYPE_CHECKING:
 __all__ = [
     "ACTIVE",
     "JOB_SCHEMA",
+    "RESULTS_BYTES",
     "JobState",
     "JobStore",
     "ServerJob",
@@ -57,6 +60,8 @@ ACTIVE: Final = frozenset({"queued", "running"})
 """The states of a job that has not ended."""
 EXPIRED_KEPT: Final = 10_000
 """How many ids of expired jobs the store remembers, to answer ``job_expired``."""
+RESULTS_BYTES: Final = 64 << 20
+"""How much the results of the ended jobs take together [B]; the last one stays."""
 
 _LOG = logging.getLogger(__name__)
 _STATES: Final[Mapping[str, JobState]] = {
@@ -77,7 +82,7 @@ def _stamp(moment: datetime | None) -> str | None:
 
 @dataclass(eq=False)
 class ServerJob:
-    """One job: what ``nogat-job/1`` says of it, and its outcome once it ended."""
+    """One job: what ``nogat-job/1`` says of it, and its result once it ended."""
 
     id: str
     tool: str
@@ -90,7 +95,8 @@ class ServerJob:
     finished_at: datetime | None = None
     done: int | None = None
     total: int | None = None
-    outcome: Outcome | None = None
+    result: Outcome | None = None
+    result_dropped: bool = False
     future: Future[Outcome] | None = None
     ended: float | None = None
     """The monotonic time it ended [s]."""
@@ -137,10 +143,8 @@ def state_of(outcome: Outcome) -> JobState:
         error, else the state of the envelope's ``status``.
     """
     if outcome.error:
-        return (
-            "interrupted" if outcome.document.get("code") == "terminated" else "failed"
-        )
-    return _STATES.get(str(outcome.document.get("status")), "failed")
+        return "interrupted" if outcome.status == "terminated" else "failed"
+    return _STATES.get(str(outcome.status), "failed")
 
 
 class JobStore:
@@ -302,13 +306,27 @@ class JobStore:
         if job.slot is not None:  # first: a client that sees the end may start another
             job.slot.release()
         with self._lock:
-            job.outcome = outcome
+            job.result = outcome
+            job.future = None  # it holds the outcome too
             job.state = state_of(outcome)
             job.finished_at = _now()
             job.ended = self._clock()
             if job.state in ("succeeded", "partial") and job.total is not None:
                 job.done = job.total
+            self._drop_results(job)
             self._write()
+
+    def _drop_results(self, last: ServerJob) -> None:
+        """Drop the oldest results above :data:`RESULTS_BYTES` (the lock is held)."""
+        kept = [job for job in self._jobs.values() if job.result is not None]
+        kept.sort(key=lambda job: job.ended or 0.0)
+        size = sum(len(job.result.text) for job in kept if job.result is not None)
+        for job in kept:
+            if size <= RESULTS_BYTES:
+                return
+            if job is not last and job.result is not None:
+                size -= len(job.result.text)
+                job.result, job.result_dropped = None, True
 
     def get(self, job_id: str) -> ServerJob:
         """Return a job that is kept.
@@ -348,7 +366,7 @@ class JobStore:
             )
 
     def result(self, job: ServerJob) -> Outcome:
-        """Return the outcome of an ended job.
+        """Return the result of an ended job.
 
         Parameters
         ----------
@@ -365,9 +383,11 @@ class JobStore:
         ConflictError
             ``job_running`` before it ends; ``job_interrupted`` for a job a stop of
             the server ended, which has no result.
+        NotFoundError
+            ``job_expired`` for a result dropped to make room for newer ones.
         """
         with self._lock:
-            state, outcome = job.state, job.outcome
+            state, result, dropped = job.state, job.result, job.result_dropped
         if state in ACTIVE:
             raise ConflictError(
                 f"The job {job.id} is {state}; its result comes when it ends",
@@ -375,14 +395,21 @@ class JobStore:
                 hint="Follow GET jobs/<id> until its state is no longer queued or "
                 "running.",
             )
-        if outcome is None:
+        if dropped:
+            raise NotFoundError(
+                f"The result of the job {job.id} is no longer kept: newer results "
+                "needed its place",
+                details={"reason": "job_expired", "job": job.id},
+                hint="Start the job again and read its result once it ends.",
+            )
+        if result is None:
             raise ConflictError(
                 f"The job {job.id} was interrupted by a stop of the server and has no "
                 "result",
                 details={"reason": "job_interrupted", "job": job.id},
                 hint="Start the job again.",
             )
-        return outcome
+        return result
 
     def active(self) -> list[ServerJob]:
         """Return the jobs that have not ended.
