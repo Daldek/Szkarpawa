@@ -43,6 +43,13 @@ All notable changes to Szkarpawa. The format follows
   `large_answers`, with `Retry-After`) and refuses a result above 32 MiB
   (`validation_error`, `result_too_large`).
 
+### The server: a bound on the work of a call
+
+- `szkarpawa.check_work(option, count, maximum, what)`: an operation counts the work a
+  call asks for and refuses too much of it (`validation_error`, `too_much_work`, with the
+  `count` and the `maximum`), only for a client of a server. The command line, Python and
+  MCP over stdio have no such limit: there the computer is the caller's own.
+
 ### The server: a worker, not the server, ends when memory runs out
 
 - On Linux a worker asks to be the first process ended (`oom_score_adj` 1000). It is

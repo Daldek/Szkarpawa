@@ -214,6 +214,19 @@ way. A worker has at most 2 GiB of addresses. Where a unit of systemd has a `Mem
 give it `OOMPolicy=continue` too: then a run that takes the last of the memory ends
 alone, and the server goes on.
 
+**Work** is bounded by the operations, for a client of the server alone. One that a few
+numbers can keep busy for hours counts the work first:
+
+```python
+from szkarpawa import check_work
+
+check_work("subreaches", 20 * 1440, 1_000_000, "ordinates of all sub-reaches")
+```
+
+Above the maximum the client gets `validation_error`, `too_much_work`. On the command
+line, in Python and over MCP on stdio the call passes: the computer is the caller's own.
+Take a maximum of at least five times the largest use you know.
+
 **Keys** stand in files of mode `0600`, never in a variable (Nogat DEV-13.1): the fixed
 one in nogat's configuration directory (`~/.config/nogat/` on Linux), else the one the
 variable names. After a change the server is started again.

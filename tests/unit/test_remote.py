@@ -8,7 +8,9 @@ import pytest
 from szkarpawa._remote import UNEXPECTED, for_client
 from szkarpawa.exceptions import (
     InputDataError,
+    InvalidParameterError,
     SzkarpawaError,
+    check_work,
     error_document,
 )
 
@@ -91,3 +93,19 @@ def test_a_path_outside_the_known_directories_keeps_its_name():
 
     assert document["message"] == "a.key is empty"
     assert document["details"] == {"path": "a.key"}
+
+
+def test_only_a_client_of_a_server_has_a_limit_of_work():
+    check_work("steps", 10**12, 100, "steps")
+
+    with for_client():
+        check_work("steps", 100, 100, "steps")
+        with pytest.raises(InvalidParameterError) as caught:
+            check_work("steps", 101, 100, "steps")
+
+    assert caught.value.details == {
+        "option": "steps",
+        "reason": "too_much_work",
+        "count": 101,
+        "maximum": 100,
+    }

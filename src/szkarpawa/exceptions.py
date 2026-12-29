@@ -49,6 +49,7 @@ __all__ = [
     "SzkarpawaError",
     "NotFoundError",
     "OutputError",
+    "check_work",
     "error_document",
     "error_schema",
 ]
@@ -217,6 +218,45 @@ class InvalidParameterError(SzkarpawaError, ValueError):
     """
 
     default_code: ClassVar[ErrorCode] = "validation_error"
+
+
+def check_work(option: str, count: int, maximum: int, what: str) -> None:
+    """Refuse a call of a server's client that asks for too much work.
+
+    A few numbers of a call can ask for hours of computation or gigabytes of memory. On
+    a server they are somebody else's, so an operation counts the work first. On the
+    command line, in Python and over MCP on stdio the computer is the caller's own, and
+    this function lets everything through.
+
+    Parameters
+    ----------
+    option : str
+        Name of the option that asks for it (``details["option"]``).
+    count : int
+        How many there are.
+    maximum : int
+        The most a client of a server may ask for: at least five times the largest use.
+    what : str
+        What is counted, in the plural.
+
+    Raises
+    ------
+    InvalidParameterError
+        In a run for a client of a server, with the reason ``too_much_work``, the
+        ``count`` and the ``maximum``.
+    """
+    if count > maximum and current_client() is not None:
+        raise InvalidParameterError(
+            f"Option {option!r}: {count} {what} (at most {maximum} on a server)",
+            details={
+                "option": option,
+                "reason": "too_much_work",
+                "count": count,
+                "maximum": maximum,
+            },
+            hint="Ask for less, or run the command on your own computer, where it has "
+            "no such limit.",
+        )
 
 
 class ConflictError(SzkarpawaError):
